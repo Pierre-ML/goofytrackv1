@@ -16,7 +16,7 @@ pub const GARAGE_CHUNK: &str = "604.bundle.js";
 /// Shown on the home screen, with the version.
 pub const MOD_NAME: &str = "GoofyTrack";
 /// The GitHub repository whose releases the app installs and the game checks at launch (apex-update.js).
-pub const GITHUB_REPO: &str = "galmichedany7-jpg/goofytrackv1";
+pub const GITHUB_REPO: &str = "Pierre-ML/goofytrackv1";
 
 const DEFAULT_SERVER_URL: &str = "https://goofytrack.onrender.com/";
 

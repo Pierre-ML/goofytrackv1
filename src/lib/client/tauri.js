@@ -2,7 +2,7 @@
 import { invoke } from '@tauri-apps/api/core';
 
 export const GAME_URL = '/game/index.html';
-export const RELEASES_URL = 'https://github.com/galmichedany7-jpg/goofytrackv1/releases/latest';
+export const RELEASES_URL = 'https://github.com/Pierre-ML/goofytrackv1/releases/latest';
 
 export const inTauri = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
 

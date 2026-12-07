@@ -5,7 +5,7 @@ Vue d'ensemble technique : `docs/ARCHITECTURE.md`.
 ## Projet
 
 - GoofyTrack : jeu de course (moteur PolyTrack 0.6.3 en JS, modifié par un mod) dans une app de bureau Tauri 2, avec un launcher Astro.
-- Dépôt GitHub : `galmichedany7-jpg/goofytrackv1`. Branche de travail : `main`.
+- Dépôt GitHub : `Pierre-ML/goofytrackv1`. Branche de travail : `main`.
 - Le moteur de course reste celui de PolyTrack (fichiers compilés distribués avec l'accord de Kodub, `game/base/`). Les `apex-*.js` (`game/mod/`) sont les accroches du mod : on n'y touche que pour le mod du jeu.
 
 ## Commandes

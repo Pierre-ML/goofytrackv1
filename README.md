@@ -1,6 +1,6 @@
 # GoofyTrack
 
-Jeu de course pour Windows, macOS et Linux, né de [PolyTrack](https://www.kodub.com) 0.6.3. Une application [Tauri](https://tauri.app) à installer depuis les [Releases](https://github.com/galmichedany7-jpg/goofytrackv1/releases/latest) : elle contient le jeu et se met à jour toute seule.
+Jeu de course pour Windows, macOS et Linux, né de [PolyTrack](https://www.kodub.com) 0.6.3. Une application [Tauri](https://tauri.app) à installer depuis les [Releases](https://github.com/Pierre-ML/goofytrackv1/releases/latest) : elle contient le jeu et se met à jour toute seule.
 
 > GoofyTrack part des fichiers de PolyTrack 0.6.3, distribués ici avec l'accord de Kodub ([`game/base/`](game/base/)). Ils sont dans l'application : pas besoin d'installer PolyTrack.
 
@@ -101,7 +101,7 @@ Le détail de chaque version est dans [PATCHNOTES.md](docs/PATCHNOTES.md), et da
 
 ### Pour jouer
 
-1. Téléchargez la dernière version sur la page des [Releases](https://github.com/galmichedany7-jpg/goofytrackv1/releases/latest) : l'installeur Windows (`GoofyTrack-Setup.exe`, lien stable : `.../releases/latest/download/GoofyTrack-Setup.exe`), le `.dmg` pour macOS, ou l'`AppImage` / le `.deb` pour Linux.
+1. Téléchargez la dernière version sur la page des [Releases](https://github.com/Pierre-ML/goofytrackv1/releases/latest) : l'installeur Windows (`GoofyTrack-Setup.exe`, lien stable : `.../releases/latest/download/GoofyTrack-Setup.exe`), le `.dmg` pour macOS, ou l'`AppImage` / le `.deb` pour Linux.
 2. Installez-la et lancez **GoofyTrack**. Pas besoin de PolyTrack, de Node.js ni de quoi que ce soit d'autre : tout est dans l'application.
 3. Les mises à jour se font toutes seules : à chaque lancement, l'écran d'accueil de l'application vérifie s'il y a une nouvelle version, la télécharge, l'installe et relance le jeu.
 

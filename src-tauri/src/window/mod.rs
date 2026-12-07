@@ -20,7 +20,7 @@ pub(crate) fn main_window(app: &AppHandle) -> Result<WebviewWindow, String> {
 pub(crate) fn is_external_allowed(url: &str) -> bool {
     url.starts_with("https://www.kodub.com/")
         || url == "https://opengameart.org/content/sci-fi-theme-1"
-        || url.starts_with("https://github.com/galmichedany7-jpg/goofytrackv1")
+        || url.starts_with("https://github.com/Pierre-ML/goofytrackv1")
 }
 
 /// Only the app's own pages (the launcher, the game, reloads): never another site.
@@ -84,7 +84,7 @@ mod tests {
     fn external_urls() {
         assert!(is_external_allowed("https://www.kodub.com/polytrack"));
         assert!(is_external_allowed("https://opengameart.org/content/sci-fi-theme-1"));
-        assert!(is_external_allowed("https://github.com/galmichedany7-jpg/goofytrackv1/releases"));
+        assert!(is_external_allowed("https://github.com/Pierre-ML/goofytrackv1/releases"));
         assert!(!is_external_allowed("https://opengameart.org/content/other"));
         assert!(!is_external_allowed("https://evil.com/https://www.kodub.com/"));
         assert!(!is_external_allowed("http://www.kodub.com/"));

@@ -1,7 +1,7 @@
 // New version available: at launch, the game asks GitHub for the latest GoofyTrack release (the same one
-// GoofyTrack Launcher installs, sources/update.js) and, when it is newer than this build, says so in a popup.
+// the app installs, with tauri-plugin-updater) and, when it is newer than this build, says so in a popup.
 // An older build no longer meets the others in the rooms and its progress may not be kept, so the popup offers to
-// quit and open the launcher (electron/main.js), or to play on anyway. Once per launch: the account reloads the
+// open the app's update screen (window.electron.openLauncher, compat of the Tauri app), or to play on anyway. Once per launch: the account reloads the
 // page once the save is written (apex-account.js), which must not show it again.
 //
 // build.js puts the version of this build in window.GOOFY_VERSION and the repository in window.GOOFY_REPO, in
@@ -11,7 +11,7 @@
 
   const SHOWN_KEY = 'goofytrack_update_shown';   // sessionStorage: survives the account's reload, not a new launch
   const french = () => String(window.apexLanguage || navigator.language || '').toLowerCase().startsWith('fr');
-  // "V2.4.1" -> [2, 4, 1]; compares numerically, a missing part counting as 0 (as update.js does)
+  // "V2.4.1" -> [2, 4, 1]; compares numerically, a missing part counting as 0
   const parts = v => String(v).replace(/^v/i, '').split('.').map(n => parseInt(n, 10) || 0);
   const newer = (a, b) => {
     const x = parts(a), y = parts(b);
@@ -63,8 +63,8 @@
       ? `GoofyTrack ${latest} est sorti (vous avez la ${window.GOOFY_VERSION}).`
       : `GoofyTrack ${latest} is out (you have ${window.GOOFY_VERSION}).`;
     panel.appendChild(document.createElement('p')).textContent = fr
-      ? 'Pour continuer à enregistrer votre progression et jouer en multijoueur, quittez le jeu et lancez GoofyTrack Launcher pour mettre à jour.'
-      : 'To keep saving your progress and play multiplayer, quit the game and open GoofyTrack Launcher to update.';
+      ? 'Pour continuer à enregistrer votre progression et jouer en multijoueur, ouvrez l\'écran de mise à jour de GoofyTrack.'
+      : 'To keep saving your progress and play multiplayer, open GoofyTrack\'s update screen.';
     const error = panel.appendChild(document.createElement('p'));
     error.className = 'error';
     const buttons = panel.appendChild(document.createElement('div'));
@@ -76,13 +76,13 @@
     if (desktop) {
       const go = buttons.appendChild(document.createElement('button'));
       go.className = 'go';
-      go.textContent = fr ? 'Quitter et ouvrir le launcher' : 'Quit and open the launcher';
+      go.textContent = fr ? 'Mettre à jour' : 'Update';
       go.addEventListener('click', async () => {
         go.disabled = true;
-        const failure = await window.electron.openLauncher();   // quits the game once the launcher is open
+        const failure = await window.electron.openLauncher();   // goes to the update screen of the app (/?update=1)
         if (failure) {
           go.disabled = false;
-          error.textContent = fr ? `Impossible d'ouvrir le launcher : ${failure}` : `Could not open the launcher: ${failure}`;
+          error.textContent = fr ? `Impossible d'ouvrir l'écran de mise à jour : ${failure}` : `Could not open the update screen: ${failure}`;
         }
       });
       setTimeout(() => go.focus(), 0);

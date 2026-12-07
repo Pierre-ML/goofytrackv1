@@ -1,4 +1,4 @@
-// Makes the macOS icon (images/goofytrack_icon.icns, given to GoofyTrack.app by setup.js) from the PNG images of
+// Makes the macOS icon (images/goofytrack_icon.icns, available for the app icons) from the PNG images of
 // the Windows one (images/goofytrack_icon.ico): an .icns is a list of PNGs, each tagged with its size. Run it
 // again after changing the .ico; the .icns is committed.
 //

@@ -1,8 +1,8 @@
 # GoofyTrack
 
-Jeu de course pour Windows et macOS, né de [PolyTrack](https://www.kodub.com) 0.6.3. Tout tient dans ce dossier : le jeu (`GoofyTrack.exe`, ou `GoofyTrack.app` sur Mac), tous ses fichiers et son lanceur, qui l'installe et le met à jour.
+Jeu de course pour Windows, macOS et Linux, né de [PolyTrack](https://www.kodub.com) 0.6.3. Une application [Tauri](https://tauri.app) à installer depuis les [Releases](https://github.com/galmichedany7-jpg/goofytrackv1/releases/latest) : elle contient le jeu et se met à jour toute seule.
 
-> GoofyTrack part des fichiers de PolyTrack 0.6.3, distribués ici avec l'accord de Kodub ([`sources/game/`](sources/game/)). Ils sont dans le dossier : la première installation ne télécharge que le moteur de l'application (Electron, depuis GitHub). Pas besoin d'installer PolyTrack.
+> GoofyTrack part des fichiers de PolyTrack 0.6.3, distribués ici avec l'accord de Kodub ([`sources/game/`](sources/game/)). Ils sont dans l'application : pas besoin d'installer PolyTrack.
 
 **Version actuelle : 2.30** 
 Le détail de chaque version est dans les [patch notes](sources/PATCHNOTES.md).
@@ -99,78 +99,48 @@ Le détail de chaque version est dans [PATCHNOTES.md](sources/PATCHNOTES.md), et
 
 ## Installation
 
-Il faut une connexion internet pour la première installation (Electron, environ 130 Mo). Pas besoin de PolyTrack, ni d'installer Node.js : les scripts du jeu tournent avec [Node.js](https://nodejs.org), et si le PC n'en a pas (version 18 ou plus récente), le lanceur télécharge sa propre copie de Node.js depuis nodejs.org (environ 30 Mo, vérifiée avec les sommes SHA-256 de la release) dans `sources/runtime/`. Rien n'est installé sur le système.
+### Pour jouer
 
-1. Téléchargez le code de la dernière release (ou `git clone https://github.com/galmichedany7-jpg/goofytrackv1.git GoofyTrack`).
-2. Ouvrez **`GoofyTrack Launcher.exe`** et cliquez sur **Installer** : le jeu se télécharge et se construit tout seul.
-3. Cliquez sur **Jouer** (ou lancez `GoofyTrack.exe`).
+1. Téléchargez la dernière version sur la page des [Releases](https://github.com/galmichedany7-jpg/goofytrackv1/releases/latest) : l'installeur Windows (`.msi` ou `.exe`), le `.dmg` pour macOS, ou l'`AppImage` / le `.deb` pour Linux.
+2. Installez-la et lancez **GoofyTrack**. Pas besoin de PolyTrack, de Node.js ni de quoi que ce soit d'autre : tout est dans l'application.
+3. Les mises à jour se font toutes seules : à chaque lancement, l'écran d'accueil de l'application vérifie s'il y a une nouvelle version, la télécharge, l'installe et relance le jeu.
 
-En ligne de commande : `node sources/build.js`.
+**Si vous veniez de l'ancienne version (Electron)** : au premier lancement, l'application reprend automatiquement vos sauvegardes (temps, pistes, réglages) de l'ancien GoofyTrack, qu'elle trouve dans `%APPDATA%\GoofyTrack` (Mac : `~/Library/Application Support/GoofyTrack`). L'ancien dossier n'est pas modifié ; vous pouvez le supprimer ensuite. Si votre ancien updater lance la construction, il affiche le message qui renvoie vers la page des Releases.
 
-### Le lanceur
+Sur Mac et Linux, l'application n'est pas signée par un éditeur reconnu : macOS peut demander de l'ouvrir depuis **Réglages Système > Confidentialité et sécurité** (**Ouvrir quand même**). Pour désinstaller, utilisez le désinstalleur du système (ou supprimez l'application).
 
-`GoofyTrack Launcher.exe` affiche la version installée et la dernière release publiée sur GitHub (le dépôt est public : ni compte ni token), et propose selon le cas :
+### Pour développer
 
-- **Installer** : la première fois, télécharge le jeu dans le dossier GoofyTrack et le construit ;
-- **Mettre à jour** : quand une nouvelle release est publiée, la télécharge et reconstruit le jeu ;
-- **Reconstruire** : reconstruit le jeu à partir du code de `sources/` (après une modification) ;
-- **Jouer** : lance `GoofyTrack.exe`.
-
-Il ne fait que lancer `sources/update.js` et `sources/build.js` avec Node.js, et affiche leur journal. Son code est [`sources/launcher/Launcher.cs`](sources/launcher/Launcher.cs) ; après l'avoir modifié, recompilez-le avec `node sources/launcher/build_launcher.js` (le compilateur C# fourni avec Windows suffit) et commitez l'exe.
-
-### Sur Mac
-
-Il faut internet pour la première installation. Pas besoin de PolyTrack ni de Node.js : si le Mac n'en a pas, le lanceur télécharge sa propre copie de Node.js dans `sources/runtime/`.
-
-1. Téléchargez le code de la dernière release et décompressez-le.
-2. Double-cliquez sur **`GoofyTrack Launcher.command`** : il s'ouvre dans le Terminal et affiche le même menu que le lanceur Windows (Installer, Mettre à jour, Reconstruire, Jouer), à choisir en tapant son numéro.
-   - **Rien ne s'ouvre, ou macOS dit que vous n'avez pas l'autorisation / qu'il ne peut pas vérifier le fichier** (fréquent avec un ZIP fait sur Windows, et depuis macOS 15 le clic droit > Ouvrir ne suffit plus) : ouvrez l'app **Terminal**, tapez `bash ` (avec l'espace), glissez `GoofyTrack Launcher.command` dans la fenêtre, puis appuyez sur Entrée. Le menu s'ouvre de la même façon.
-   - Pour que le double-clic remarche ensuite, une fois dans le Terminal : `chmod +x ` puis glissez le fichier, Entrée. Si macOS bloque encore le double-clic, allez dans **Réglages Système > Confidentialité et sécurité** et cliquez **Ouvrir quand même** en bas de la page.
-   - Le plus simple reste de cloner le dépôt avec git (`git clone https://github.com/galmichedany7-jpg/goofytrackv1.git GoofyTrack`) : le lanceur y garde ses droits.
-3. **Installer** télécharge le moteur de l'application (Electron) et construit le jeu.
-4. **Jouer** ouvre `GoofyTrack.app`, qui est dans le dossier GoofyTrack. Vous pouvez aussi l'ouvrir vous-même ou la mettre dans le Dock.
-
-L'application (Electron) devient `GoofyTrack.app`, avec le nom et l'icône de GoofyTrack. Modifier une app casse sa signature, que macOS vérifie à l'ouverture : à la fin de chaque build, `GoofyTrack.app` est donc signée à nouveau, pour votre Mac seulement (`codesign --sign -`), et la marque « téléchargé depuis Internet » est retirée. Il ne faut ni compte développeur Apple, ni rien installer d'autre.
-
-Le menu est [`sources/launcher/menu.js`](sources/launcher/menu.js), que `GoofyTrack Launcher.command` lance avec Node.js. En ligne de commande : `node sources/build.js`.
-
-### Le dossier GoofyTrack
-
-Dans l'explorateur (ou le Finder), on ne voit que deux choses :
-
-| | |
-|---|---|
-| `GoofyTrack.exe` (Mac : `GoofyTrack.app`) | Le jeu |
-| `GoofyTrack Launcher.exe` (Mac : `GoofyTrack Launcher.command`) | Installe, met à jour et reconstruit le jeu |
-
-Le reste est masqué (attribut « caché » de Windows, ou de macOS avec `chflags hidden`, comme `.git`), y compris le lanceur de l'autre système, par [`sources/layout.js`](sources/layout.js) à chaque build : `sources/`, qui contient tout le code du mod, ses pistes, son serveur et ses outils (pour l'ouvrir, tapez `sources` au bout du chemin dans la barre d'adresse de l'explorateur, ou cochez **Affichage > Afficher > Éléments masqués**), les fichiers du jeu, qui doivent rester à côté de `GoofyTrack.exe` (`*.dll`, `*.pak`, `locales/`, `resources/`…), et quelques fichiers qui doivent être en haut du dépôt (`README.md`, `LICENSE`, `.gitignore`, `render.yaml`). Restent aussi, masqués, `build.js` et `config.js` : ils relaient vers `sources/` pour l'updater de la 2.17 et des versions précédentes, qui lit la version dans `./config.js` puis lance `./build.js` (le build les tient à jour, puis retire les fichiers de l'ancienne organisation).
-
-Les fichiers du jeu sont dans [`sources/game/`](sources/game/) : ceux de PolyTrack 0.6.3 (code, sons, modèles, pistes, images), avec les textes affichés renommés en GoofyTrack et le moteur physique appelé `goofytrack_physics`. Les préfixes des codes de piste (`PolyTrack1`, `PolyTrack2`) restent, pour que les pistes exportées se chargent toujours. [`build.js`](sources/build.js) les copie dans `resources/app`, puis y applique le mod.
-
-La première fois, seul le moteur de l'application est téléchargé dans le dossier GoofyTrack (fichiers ignorés par git), par [`goofytrack_core.js`](sources/goofytrack_core.js) :  [Electron](https://www.electronjs.org) 39.1.1, le moteur libre (licence MIT) de l'application, depuis sa release officielle sur GitHub, vérifiée avec ses sommes SHA-256. `electron.exe` devient `GoofyTrack.exe`, avec l'icône et le nom de GoofyTrack. Les installations jusqu'à la 2.28 partaient d'une archive `resources/app.asar.original` : le build la supprime.
-
-Le dossier de l'application ([`sources/electron/`](sources/electron/main.js)) est le nôtre : fenêtre, plein écran (F11, Alt+Entrée), liens vers kodub.com ouverts dans le navigateur. L'application s'appelle « GoofyTrack » et garde ses sauvegardes (temps, pistes, réglages) dans son propre dossier, `%APPDATA%\GoofyTrack` (Mac : `~/Library/Application Support/GoofyTrack`). Au premier lancement, celles de `%APPDATA%\PolyTrack` (installations jusqu'à la 2.28) y sont copiées ; le dossier de PolyTrack n'est pas modifié.
-
-L'archive d'origine du jeu est gardée sous le nom `resources/app.asar.original` et décompressée dans `resources/app`, que le jeu charge à la place. Relancer le build reconstruit tout à partir de l'archive d'origine : c'est aussi ce qu'il faut faire après avoir modifié le code (jeu fermé).
-
-Pour désinstaller, supprimez le dossier.
-
-### Mises à jour automatiques
-
-Le jeu aussi : au lancement, `GoofyTrack.exe` demande à GitHub la dernière release et, si elle est plus récente que la version installée, une fenêtre propose de quitter le jeu et d'ouvrir GoofyTrack Launcher pour continuer à enregistrer sa progression et jouer en multijoueur (ou de jouer quand même). Sans internet, rien ne s'affiche ([`apex-update.js`](sources/apex-update.js)).
-
-Le lanceur vérifie à chaque ouverture si une nouvelle release est publiée. En ligne de commande :
+Prérequis : [Node.js](https://nodejs.org) 18 ou plus récent, [Rust](https://www.rust-lang.org/tools/install), et les dépendances système de [Tauri 2](https://v2.tauri.app/start/prerequisites/) (sous Windows, WebView2, déjà présent sur Windows 10 et 11 ; sous Linux, webkit2gtk et ses outils).
 
 ```bash
-node sources/update.js [--check] [--status] [--play] [--force]
+node sources/build.js          # construit le jeu dans app/public/game/
+cd app
+npm install
+npm run tauri dev              # lance l'application
+npm run tauri build            # fabrique les installeurs (dans app/src-tauri/target/release/bundle/)
 ```
 
-- Dossier cloné avec git : `git pull` (les derniers commits) avec vos identifiants git, refusé s'il y a des modifications locales.
-- Dossier téléchargé en ZIP : le code de la dernière release est copié par-dessus le dossier. Le dépôt est public : aucun token n'est demandé.
-- Sans connexion, le jeu se lance quand même (`--play`).
-- Venant d'une version où le mod était installé dans le dossier de PolyTrack : la mise à jour installe le jeu dans le dossier GoofyTrack la première fois, sans rien reprendre au dossier de PolyTrack.
+`node sources/build.js` reconstruit les fichiers modifiés à partir de `sources/game/` : relancez-le après chaque modification du code du mod. Il garde aussi la version de `app/package.json` égale à `MOD_VERSION` (`2.30` devient `2.30.0`). Les scripts du jeu ne demandent que Node.js ; le jeu construit est servi par l'application sous `/game/index.html` (l'écran d'accueil est à `/`).
 
-Pour les releases : le tag doit être `V` + `MOD_VERSION` de `sources/config.js` (`V2.7` pour `2.7`), c'est lui qui est comparé à la version installée. Lancez le build après avoir changé `MOD_VERSION` et avant de commiter : il recopie la version dans le relais `config.js` du haut du dossier, que l'updater de la 2.17 et des versions précédentes lit pour savoir s'il doit reconstruire le jeu.
+### Le dépôt
+
+Les fichiers du jeu sont dans [`sources/game/`](sources/game/) : ceux de PolyTrack 0.6.3 (code, sons, modèles, pistes, images), avec les textes affichés renommés en GoofyTrack et le moteur physique appelé `goofytrack_physics`. Les préfixes des codes de piste (`PolyTrack1`, `PolyTrack2`) restent, pour que les pistes exportées se chargent toujours. [`build.js`](sources/build.js) les copie dans `app/public/game/`, puis y applique le mod.
+
+L'application (`app/`) est faite avec [Tauri 2](https://tauri.app) : une fenêtre qui affiche le jeu avec la vue web du système (WebView2 sous Windows). Elle donne au jeu un `window.electron` de compatibilité (quitter, plein écran, arguments, journal, retour à l'écran de mise à jour), pour que le code du jeu et des `apex-*.js` reste le même qu'avec l'ancienne application. Plein écran : F11, Alt+Entrée. Les sauvegardes (temps, pistes, réglages) restent dans le stockage de l'application.
+
+### Publier une version
+
+1. Changez `MOD_VERSION` dans [`sources/config.js`](sources/config.js) (et la ligne `// MOD_VERSION` de `config.js`, au haut du dépôt, que lit l'ancien updater), ajoutez les [patch notes](sources/PATCHNOTES.md), lancez `node sources/build.js` (il met `app/package.json` à jour) et commitez.
+2. Poussez un tag `vX.Y.Z` (`v2.30.0` pour `2.30`) : la CI [`.github/workflows/release.yml`](.github/workflows/release.yml) construit l'application pour Windows, macOS et Linux et publie la release sur GitHub, avec les fichiers de mise à jour.
+3. Les joueurs reçoivent la version à leur prochain lancement. Le jeu compare aussi sa version au dernier tag au lancement (`apex-update.js`) : `2.30` et `2.30.0` sont la même version.
+
+Secrets à définir dans les réglages du dépôt (**Settings > Secrets and variables > Actions**) :
+
+- `TAURI_SIGNING_PRIVATE_KEY` et `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` : la clé qui signe les mises à jour ;
+- `TAURI_UPDATER_PUBKEY` : la clé publique correspondante, que l'application utilise pour vérifier les mises à jour.
+
+Les deux clés se génèrent avec `npx tauri signer generate` (depuis `app/`). Gardez la clé privée : sans elle, plus aucune mise à jour ne peut être publiée pour les applications déjà installées.
 
 ## Compatibilité en ligne
 
@@ -184,14 +154,14 @@ La partie elle-même se joue en pair-à-pair (WebRTC entre l'hôte et chaque jou
 
 - **Codes** : six caractères (sans 0/O ni 1/I), valables tant que l'hôte reste connecté. Minuscules, espaces et tirets sont acceptés à la saisie.
 - **Liste des rooms** ([`apex-lobby.js`](sources/apex-lobby.js)) : le jeu qui héberge envoie toutes les 3 s, sur sa connexion au serveur, ce que la liste montre de la room (`roomInfo` : hôte, piste, mode, joueurs, phase de course, visible ou non). `GET /rooms?mod=<build>` rend les rooms visibles de ce build ; l'écran Multijoueur l'interroge toutes les 4 s et rejoint une room en remplissant son code à la place du joueur.
-- **Build** : à chaque `node sources/build.js`, une empreinte des fichiers du mod est calculée (affichée par le build, et dans l'infobulle de la première ligne en bas du menu). Le serveur refuse un joueur dont l'empreinte diffère de celle de l'hôte, avec un message clair dans le jeu. Après une modification, tout le monde doit donc refaire `node sources/build.js` avec les mêmes fichiers.
+- **Build** : à chaque `node sources/build.js`, une empreinte des fichiers du mod est calculée (affichée par le build, et dans l'infobulle de la première ligne en bas du menu). Le serveur refuse un joueur dont l'empreinte diffère de celle de l'hôte, avec un message clair dans le jeu. Après une modification, tout le monde doit donc installer la même version.
 - **Adresse** : `SERVER_URL` dans [`config.js`](sources/config.js). La variable d'environnement `GOOFY_SERVER` la remplace le temps d'un build (par exemple `http://localhost:8787/` pour un test local).
 
 ### Mettre le serveur en ligne (Render, gratuit)
 
 1. Poussez ce dépôt sur GitHub.
 2. Sur [render.com](https://render.com), créez un compte, puis **New > Blueprint** et choisissez le dépôt : le fichier [`render.yaml`](render.yaml) décrit le service (dossier `sources/server/`, offre gratuite).
-3. Une fois le service déployé, copiez son adresse (`https://<nom>.onrender.com/`, avec la barre oblique finale) dans `SERVER_URL` de `sources/config.js`, puis relancez `node sources/build.js` chez chaque joueur.
+3. Une fois le service déployé, copiez son adresse (`https://<nom>.onrender.com/`, avec la barre oblique finale) dans `SERVER_URL` de `sources/config.js`, puis publiez une nouvelle version (voir [Publier une version](#publier-une-version)).
 
 Sur l'offre gratuite, le serveur s'endort après 15 minutes sans connexion et met jusqu'à une minute à se réveiller. Le jeu l'appelle dès son lancement pour qu'il soit prêt quand vous ouvrez le multijoueur. Une room déjà ouverte n'est pas concernée : la connexion de l'hôte le garde éveillé.
 
@@ -228,7 +198,7 @@ Le serveur fournit des serveurs STUN publics (Google, Cloudflare), qui suffisent
 cd sources/server && npm install && node server.js
 ```
 
-Dans un autre terminal, construisez une copie du jeu pointée sur ce serveur (`GOOFYTRACK_DIR="C:\chemin\vers\copie" GOOFY_SERVER=http://localhost:8787/ node sources/build.js`, le premier build y télécharge le jeu), servez-la avec `node sources/serve.js "C:\chemin\vers\copie"`, et ouvrez-la deux fois : `http://localhost:8765` et `http://127.0.0.1:8765` (deux adresses différentes donnent deux profils de joueur différents).
+Dans un autre terminal, construisez le jeu pointé sur ce serveur (`GOOFY_SERVER=http://localhost:8787/ node sources/build.js`), servez-le avec `node sources/serve.js`, et ouvrez-le deux fois : `http://localhost:8765` et `http://127.0.0.1:8765` (deux adresses différentes donnent deux profils de joueur différents). Pour l'essayer dans l'application, lancez `cd app && npm run tauri dev` après le build.
 
 ## Limites connues
 
@@ -239,23 +209,23 @@ Dans un autre terminal, construisez une copie du jeu pointée sur ce serveur (`G
 - Les temps de course sont mesurés sur l'horloge de chaque joueur depuis l'extinction des feux, à quelques centièmes près selon la latence.
 - Le fantôme est reconstruit à partir des positions reçues pendant que vous êtes dans la room (20 par seconde). Un record établi avant votre arrivée n'a pas de fantôme.
 - L'aileron avant dépasse la boîte de collision d'origine et peut traverser un mur lors d'un choc frontal.
-- La version macOS n'a été vérifiée que par simulation sous Windows (copie de l'app, `Info.plist`, signature) : le premier lancement sur un vrai Mac reste à confirmer.
+- La version macOS n'a pas été vérifiée sur un vrai Mac : le premier lancement (et le message de macOS sur une app non signée par Apple) reste à confirmer.
 - Le mod cible exactement la version 0.6.3 : les modifications du code s'appuient sur le code minifié de cette version et le script s'arrête si elles ne s'appliquent pas.
 
 ## Organisation du code
 
-Tout est dans `sources/`, sauf `GoofyTrack Launcher.exe` et les fichiers masqués du haut du dossier (voir [Le dossier GoofyTrack](#le-dossier-goofytrack)).
+Le code du mod est dans `sources/` ; l'application de bureau (Tauri 2) est dans `app/`, et la CI dans `.github/workflows/`. Les fichiers `build.js` et `config.js` du haut du dépôt ne sont que des relais pour l'updater des anciennes installations.
+
+| Dossier | Rôle |
+|---|---|
+| `app/` | L'application Tauri 2 : écran d'accueil, mise à jour automatique, fenêtre du jeu (`src/`, `src-tauri/`) ; le jeu construit y va dans `public/game/` (jamais commité) |
+| `sources/` | Tout le reste : voir le tableau ci-dessous |
 
 | Fichier | Rôle |
 |---|---|
-| `build.js` | Construction du jeu |
+| `build.js` | Construction du jeu dans `app/public/game/` (et synchronisation de la version de `app/package.json`) |
 | `game/` | Les fichiers de base du jeu (issus de PolyTrack 0.6.3), que le build copie puis modifie |
-| `goofytrack_core.js`, `electron/` | Première installation : téléchargement d'Electron (GitHub) ; notre application de bureau |
-| `setup.js`, `tools/rebrand_exe.ps1` | `GoofyTrack.exe` (ou `GoofyTrack.app`) avec son icône et son nom ; sur Mac, nouvelle signature de l'app après chaque build |
-| `update.js` | Mises à jour automatiques |
-| `launcher/` | Les lanceurs : `GoofyTrack Launcher.exe` (son code `Launcher.cs` et sa compilation `build_launcher.js`) et, pour Mac, le menu `menu.js` que lance `GoofyTrack Launcher.command` |
-| `layout.js` | Le dossier GoofyTrack : fichiers masqués, relais pour les anciens updaters, rangement après la mise à jour depuis la 2.17 |
-| `config.js`, `asar.js` | Emplacement du jeu, lecture de l'archive |
+| `config.js` | Emplacement du jeu construit, version, adresse du serveur |
 | `build_car.js`, `meshlib.js` | Génération procédurale du modèle 3D de la voiture |
 | `models/laguna.bin`, `tools/make_laguna.js` | Carrosserie Laguna Coupé : le modèle 3D de la Renault Laguna Coupé 2008 (OBJ) réduit à sa carrosserie, classée par matière (peinture, noir, chrome, vitres, phares, feux), que `build_car.js` cale sur les roues du jeu |
 | `build_patterns.js` | Génération des 16 livrées |
@@ -264,7 +234,7 @@ Tout est dans `sources/`, sauf `GoofyTrack Launcher.exe` et les fichiers masqué
 | `apex-tournament.js` | Onglet Tournois : tournois chrono (liste, création, classement, bandeau en piste, envoi des temps, victoires comptées) |
 | `apex-endurance.js` | Tournoi endurance : choix de la stratégie, essence, pneus, arrêts aux stands (page du jeu et moteur physique) |
 | `apex-show.js` | Présentation du circuit avant les feux et podium à la fin d'une course |
-| `apex-update.js` | Au lancement du jeu, la fenêtre « Mise à jour disponible » quand une release plus récente est publiée (le bouton qui ouvre le lanceur passe par `electron/main.js`) |
+| `apex-update.js` | Au lancement du jeu, la fenêtre « Mise à jour disponible » quand une release plus récente est publiée (le bouton renvoie à l'écran de mise à jour de l'app, par `window.electron.openLauncher`) |
 | `PATCHNOTES.md`, `apex-notes.js` | Notes de version, et le bouton « Patch notes » du menu principal qui les affiche (sans les paragraphes « Mise à jour » ni les sections « Outils ») |
 | `apex-gfx.js` | Rendu : ombres, ciel, ambiances, ombrage lissé des pièces de piste |
 | `apex-hud.js` | Mini-carte et écart en direct ; noms des touches selon le clavier (AZERTY) |
@@ -281,7 +251,7 @@ Tout est dans `sources/`, sauf `GoofyTrack Launcher.exe` et les fichiers masqué
 | `tools/make_stunt.js`, `tracks/coaster/` | Goofy Coaster : la piste décrite mouvement par mouvement, et les fichiers produits |
 | `tools/*_osm.json`, `tools/spa_gps.json`, `tools/spa_heights.json`, `tracks/<circuit>/` | Leurs données (plans réduits, relevé et altitudes de Spa) et les fichiers produits |
 | `apex-theme.css` | Thème de l'interface |
-| `images/` | Icône du jeu (`goofytrack_icon.svg`, sa version `.ico` pour Windows et `.icns` pour Mac, faite à partir du `.ico` par `tools/make_icns.js`), icônes de l'environnement Riviera |
+| `images/` | Icône du jeu (`goofytrack_icon.svg`, sa version `.ico`, et `.icns` pour Mac, faite à partir du `.ico` par `tools/make_icns.js` ; l'app Tauri s'en sert pour ses icônes), icônes de l'environnement Riviera |
 | `goofytrack-logo.svg` | Logo du menu principal |
 | `audio/` | Musiques du jeu, de Teknah (menus : « Vroum Vroum » et « GALACTIV » à tour de rôle ; « WAITING » au choix des pistes, « SPACING OUT » au garage, « EMPTY » à la Boutique, « RÉSULTATS » aux résultats) ; le lecteur « En cours » du menu : `apex-music.js` |
 | `tracks/` | Pistes du mod (catégorie Circuits) : liste, codes, miniatures, générateur du circuit de test |

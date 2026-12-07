@@ -1,0 +1,166 @@
+---
+import '../styles/global.css';
+import logo from '../assets/goofytrack-logo.svg';
+---
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>GoofyTrack</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@600;700;800&display=swap" rel="stylesheet" />
+  </head>
+  <body class="stripes">
+    <main class="min-h-full flex flex-col items-center justify-center gap-3 sm:gap-5 p-3 sm:p-6">
+      <div class="w-full max-w-xl border border-line-strong bg-ink-900 border-t-4 border-t-accent p-4 sm:p-8 flex flex-col gap-3 sm:gap-6">
+        <header class="flex flex-col items-start gap-2">
+          <img src={logo.src} alt="GoofyTrack" class="h-8 sm:h-14 w-auto max-w-full" />
+          <p class="font-cond uppercase tracking-widest text-fg-muted text-sm sm:text-base">
+            Version installée <span id="version" class="text-fg font-bold">…</span>
+          </p>
+        </header>
+
+        <button id="play" autofocus class="font-cond font-extrabold uppercase tracking-widest text-3xl sm:text-5xl bg-accent text-white py-3 sm:py-5 rounded-sm hover:brightness-110 active:brightness-90 cursor-pointer">
+          Jouer
+        </button>
+
+        <section id="update-zone" class="border border-line bg-ink-850 p-3 sm:p-4 flex flex-col gap-2">
+          <h2 class="font-cond uppercase tracking-widest text-fg-subtle text-xs sm:text-sm">Mises à jour</h2>
+          <p id="update-status" class="text-fg-muted text-sm sm:text-base">Recherche…</p>
+          <div id="progress" class="hidden h-2 bg-ink-700 rounded-sm overflow-hidden">
+            <div id="progress-bar" class="h-full w-0 bg-good"></div>
+          </div>
+          <button id="update-btn" class="hidden font-cond font-bold uppercase tracking-widest text-lg bg-good text-ink-950 py-2 rounded-sm hover:brightness-110 cursor-pointer">Mettre à jour</button>
+          <a id="releases" href="https://github.com/galmichedany7-jpg/goofytrackv1/releases/latest" class="hidden text-sm text-warn underline">Voir les versions publiées</a>
+        </section>
+
+        <label class="flex items-center gap-2 text-sm text-fg-muted cursor-pointer select-none">
+          <input id="skip" type="checkbox" class="size-4 accent-[#e00a14]" />
+          Lancer directement le jeu
+        </label>
+
+        <footer class="flex gap-2 border-t border-line pt-3 sm:pt-4">
+          <button id="fullscreen" class="flex-1 font-cond font-semibold uppercase tracking-widest border border-line-strong py-2 rounded-sm hover:bg-ink-700 cursor-pointer">Plein écran</button>
+          <button id="quit" class="flex-1 font-cond font-semibold uppercase tracking-widest border border-line-strong py-2 rounded-sm hover:bg-accent-soft hover:border-accent cursor-pointer">Quitter</button>
+        </footer>
+      </div>
+    </main>
+
+    <script>
+      import { invoke } from '@tauri-apps/api/core';
+      import { getVersion } from '@tauri-apps/api/app';
+      import { check } from '@tauri-apps/plugin-updater';
+      import { relaunch } from '@tauri-apps/plugin-process';
+
+      const GAME = '/game/index.html';
+      const RELEASES = 'https://github.com/galmichedany7-jpg/goofytrackv1/releases/latest';
+      const KEY = 'goofytrack:launcher-skip';
+      const inTauri = '__TAURI_INTERNALS__' in window;
+      const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+
+      const params = new URLSearchParams(location.search);
+      const forceUpdate = params.get('update') === '1';
+      let navigating = false;
+
+      const play = () => { navigating = true; window.location.href = GAME; };
+      const setStatus = (text: string, cls = 'text-fg-muted') => {
+        const el = $('update-status');
+        el.textContent = text;
+        el.className = `${cls} text-sm sm:text-base`;
+      };
+
+      const skip = $<HTMLInputElement>('skip');
+      try { skip.checked = localStorage.getItem(KEY) === '1'; } catch {}
+      skip.addEventListener('change', () => {
+        try { localStorage.setItem(KEY, skip.checked ? '1' : '0'); } catch {}
+      });
+
+      $('play').addEventListener('click', play);
+      $('play').focus();
+      window.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' && !(e.target instanceof HTMLButtonElement || e.target instanceof HTMLAnchorElement)) play();
+      });
+
+      async function openExternal(url: string) {
+        if (inTauri) { try { await invoke('open_external', { url }); return; } catch {} }
+        window.open(url, '_blank', 'noopener');
+      }
+      $('releases').addEventListener('click', (e) => { e.preventDefault(); openExternal(RELEASES); });
+
+      $('quit').addEventListener('click', async () => {
+        if (inTauri) await invoke('quit'); else window.close();
+      });
+      $('fullscreen').addEventListener('click', async () => {
+        if (inTauri) {
+          const on = await invoke<boolean>('is_fullscreen');
+          await invoke('set_fullscreen', { on: !on });
+        } else if (document.fullscreenElement) await document.exitFullscreen();
+        else await document.documentElement.requestFullscreen();
+      });
+
+      if (forceUpdate) {
+        $('update-zone').classList.replace('border-line', 'border-accent');
+        $('update-zone').classList.add('ring-2', 'ring-accent');
+        $('update-zone').scrollIntoView({ block: 'center' });
+      }
+
+      function unavailable() {
+        setStatus('Mises à jour indisponibles', 'text-warn');
+        $('releases').classList.remove('hidden');
+      }
+
+      // Returns true if an update is available (the game must not start then).
+      async function checkUpdate(): Promise<boolean> {
+        if (!inTauri) { unavailable(); return false; }
+        try {
+          const update = await check();
+          if (!update) { setStatus('À jour', 'text-good'); return false; }
+          setStatus(`Version ${update.version} disponible`, 'text-fg');
+          const btn = $<HTMLButtonElement>('update-btn');
+          btn.classList.remove('hidden');
+          btn.addEventListener('click', async () => {
+            btn.disabled = true;
+            btn.classList.add('opacity-50');
+            $('progress').classList.remove('hidden');
+            let total = 0, done = 0;
+            try {
+              await update.downloadAndInstall((ev) => {
+                if (ev.event === 'Started') { total = ev.data.contentLength ?? 0; setStatus('Téléchargement…'); }
+                else if (ev.event === 'Progress') {
+                  done += ev.data.chunkLength;
+                  if (total) $('progress-bar').style.width = `${Math.min(100, (done / total) * 100)}%`;
+                } else if (ev.event === 'Finished') {
+                  $('progress-bar').style.width = '100%';
+                  setStatus('Installation…');
+                }
+              });
+              setStatus('Redémarrage…', 'text-good');
+              await relaunch();
+            } catch {
+              setStatus('Échec de la mise à jour', 'text-bad');
+              $('releases').classList.remove('hidden');
+              btn.disabled = false;
+              btn.classList.remove('opacity-50');
+            }
+          });
+          return true;
+        } catch {
+          unavailable();
+          return false;
+        }
+      }
+
+      (async () => {
+        try { $('version').textContent = inTauri ? await getVersion() : 'navigateur'; } catch { $('version').textContent = '?'; }
+        let args: string[] = [];
+        if (inTauri) { try { args = await invoke<string[]>('app_args'); } catch {} }
+        const auto = !forceUpdate && (skip.checked || args.includes('--play'));
+        const timeout = new Promise<'timeout'>((r) => setTimeout(() => r('timeout'), 4000));
+        const result = await Promise.race([checkUpdate(), timeout]);
+        if (auto && result === false && !navigating) play();
+      })();
+    </script>
+  </body>
+</html>

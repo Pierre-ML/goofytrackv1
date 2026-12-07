@@ -111,7 +111,7 @@
     rawRemove.call(this, key);
     if (old != null) { touched(String(key), old, null); watched(key); }
   };
-  // a window that refuses to reload (the desktop app of 2.24 and older, electron/main.js) must not leave the storage
+  // a window that refuses to reload (the Electron app of 2.24 and older) must not leave the storage
   // frozen: the changes made since would be lost (the name, the records…)
   const reload = () => {
     reloading = true;

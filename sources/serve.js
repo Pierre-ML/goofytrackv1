@@ -1,13 +1,12 @@
-// Development helper: serves the built game (the GoofyTrack folder, or another copy) over http so it can be tested in a browser.
+// Development helper: serves the built game (app/public/game) over http so it can be tested in a browser.
 //
-//   node serve.js ["C:\path\to\another\copy"] [port]
+//   node sources/serve.js [port]
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
 
-if (process.argv[2]) process.env.GOOFYTRACK_DIR = process.argv[2];
 const { APP } = require('./config');
-const PORT = Number(process.argv[3]) || 8765;
+const PORT = Number(process.argv[2]) || 8765;
 
 const TYPES = {
   '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml',

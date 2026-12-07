@@ -1,34 +1,48 @@
-// Builds GoofyTrack: the game in the GoofyTrack folder, above this one (GoofyTrack.exe, or GoofyTrack.app on macOS).
+// Builds GoofyTrack: the game goes to app/public/game/, which the Tauri app (app/) copies and serves at /game/index.html.
 //
-//   node sources/build.js                  (or the launcher's "Reconstruire")
+//   node sources/build.js                  then: cd app && npm run tauri dev
 //
 // Everything the game is made of is in this folder: its base files (game/, from PolyTrack 0.6.3, distributed with
-// Kodub's agreement) and the mod. Only the app runtime is downloaded, the first time: Electron, from its official GitHub
-// release (goofytrack_core.js). The game goes to resources/app, which the app loads. Every run rebuilds the modified
-// files from game/, so it is safe to run again after editing the code.
+// Kodub's agreement) and the mod. Every run rebuilds the modified files from game/, so it is safe to run again after
+// editing the code. It also keeps the version of app/package.json equal to MOD_VERSION.
 const fs = require('fs');
 const path = require('path');
 const { execFileSync } = require('child_process');
 
-const { GAME, EXE, ARCHIVE, ARCHIVE_BACKUP, APP, GAME_FILES, ORIGINALS, MOD_NAME, MOD_VERSION, SERVER_URL, EDITOR_CHUNK, GARAGE_CHUNK, GITHUB_REPO } = require('./config');
-const setup = require('./setup');
-const layout = require('./layout');
+const { ROOT, APP, GAME_FILES, ORIGINALS, MOD_NAME, MOD_VERSION, SERVER_URL, EDITOR_CHUNK, GARAGE_CHUNK, GITHUB_REPO } = require('./config');
 
-// The files the layout of 2.17 and older left at the top of the folder (layout.js)
-layout.tidy();
-
-// 0. The app (Electron), the first time: downloaded from GitHub (its progress shown as it goes)
-if (!fs.existsSync(EXE)) {
-  try { execFileSync(process.execPath, [path.join(__dirname, 'goofytrack_core.js')], { stdio: 'inherit' }); }
-  catch { console.error(`${path.basename(EXE)} could not be installed in ${GAME} (see above)`); process.exit(1); }
+// An old install (Electron: resources/app, GoofyTrack.exe or GoofyTrack.app next to this folder) whose old updater has
+// just downloaded this code and runs the build: GoofyTrack is now a Tauri app, to install from the releases.
+// GOOFYTRACK_FORCE_BUILD=1 skips this check.
+const RELEASES = `https://github.com/${GITHUB_REPO}/releases/latest`;
+if (!process.env.GOOFYTRACK_FORCE_BUILD && ['resources/app', 'GoofyTrack.exe', 'GoofyTrack.app'].some(f => fs.existsSync(path.join(ROOT, f)))) {
+  console.log('\nGoofyTrack passe à Tauri : cette installation (Electron) ne se met plus à jour ici.');
+  console.log('Installez la nouvelle version depuis la page des releases :');
+  console.log('  ' + RELEASES + '\n');
+  try {
+    if (process.platform === 'win32') execFileSync('cmd', ['/c', 'start', '', RELEASES], { stdio: 'ignore' });
+    else execFileSync(process.platform === 'darwin' ? 'open' : 'xdg-open', [RELEASES], { stdio: 'ignore' });
+  } catch { /* no browser: the address is above */ }
+  process.exit(0);
 }
 
-// 1. The game's base files, copied over resources/app (the mod's files already there are kept, then rebuilt below).
-// An archive next to it would be loaded instead: the PolyTrack one installs up to 2.28 kept goes.
-for (const archive of [ARCHIVE, ARCHIVE_BACKUP]) if (fs.existsSync(archive)) { fs.rmSync(archive, { force: true }); console.log(`Removed ${path.basename(archive)} (no longer used)`); }
+// 1. The game's base files, copied over app/public/game (the mod's files already there are kept, then rebuilt below).
+fs.mkdirSync(APP, { recursive: true });
 for (const old of [path.join(APP, 'lib', 'polytrack_physics.js'), path.join(APP, 'polytrack_physics.wasm')]) fs.rmSync(old, { force: true });
 fs.cpSync(GAME_FILES, APP, { recursive: true, force: true });
-fs.writeFileSync(path.join(APP, 'package.json'), JSON.stringify({ name: 'goofytrack', productName: MOD_NAME, version: MOD_VERSION, private: true, main: 'electron/main.js' }, null, 2) + '\n');
+
+// The app's version follows the mod's ('2.30' -> '2.30.0'): the tag of a release is v + this
+const appPackage = path.join(ROOT, 'app', 'package.json');
+if (fs.existsSync(appPackage)) {
+  const semver = MOD_VERSION.split('.').concat(['0', '0']).slice(0, 3).join('.');
+  const text = fs.readFileSync(appPackage, 'utf8');
+  const json = JSON.parse(text);
+  if (json.version !== semver) {
+    json.version = semver;
+    fs.writeFileSync(appPackage, JSON.stringify(json, null, 2) + (text.endsWith('\n') ? '\n' : ''));
+    console.log(`app/package.json: version ${semver}`);
+  }
+}
 
 // 2. Copies of the files the build transforms
 fs.mkdirSync(ORIGINALS, { recursive: true });
@@ -115,11 +129,7 @@ for (const icon of ['riviera.svg', 'riviera_colored.svg']) fs.copyFileSync(path.
 fs.copyFileSync(path.join(__dirname, 'images', 'wing.svg'), path.join(APP, 'images', 'wing.svg'));   // the garage's Wing tab
 fs.copyFileSync(path.join(__dirname, 'images', 'body.svg'), path.join(APP, 'images', 'body.svg'));   // the garage's Body tab
 fs.copyFileSync(path.join(__dirname, 'images', 'crate_stands.jpg'), path.join(APP, 'images', 'crate_stands.jpg'));   // the crates' scene: the Monaco GP pits (apex-economy.js)
-// The desktop app: our own (electron/), in place of the one of PolyTrack's archive
-fs.mkdirSync(path.join(APP, 'electron'), { recursive: true });
-for (const file of ['main.js', 'preload.js']) fs.copyFileSync(path.join(__dirname, 'electron', file), path.join(APP, 'electron', file));
-// App icon: the window (taskbar, Alt+Tab) uses the .ico (electron/main.js), the web manifest the .svg
-fs.copyFileSync(path.join(__dirname, 'images', 'goofytrack_icon.ico'), path.join(APP, 'images', 'goofytrack_icon.ico'));
+// App icon: the web manifest's .svg
 fs.copyFileSync(path.join(__dirname, 'images', 'goofytrack_icon.svg'), path.join(APP, 'images', 'icons', 'icon.svg'));
 for (const track of require('./tracks')) {
   fs.copyFileSync(path.join(__dirname, 'tracks', track.file), path.join(APP, 'tracks', 'official', track.file));
@@ -140,20 +150,11 @@ let html = fs.readFileSync(path.join(ORIGINALS, 'index.html'), 'utf8');
 if (!html.includes(mainScript) || !html.includes('<head>') || !html.includes('</head>')) throw new Error('index.html does not look like the supported game version');
 // wake the GoofyTrack server as the game starts: a free host can take ~30 s to come out of sleep
 const wake = '<script>fetch(' + JSON.stringify(SERVER_URL + 'health') + ').catch(()=>{})</script>';
-// <title>: the window's name (Electron would otherwise show the app's, "PolyTrack")
+// <title>: the window's name
 html = html.replace('<head>', `<head><title>${MOD_NAME}</title>`).replace(mainScript, wake + MOD_SCRIPTS.map(file => `<script defer="defer" src="${file}"></script>`).join('') + mainScript).replace('</head>', '<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700;800&family=Barlow+Condensed:wght@500;600;700;800&display=swap"/><link rel="stylesheet" href="apex-theme.css"/></head>');
 // the GoofyGames card, the page's first paint (apex-splash.html)
 if (!html.includes('<body>')) throw new Error('index.html has no <body>');
 html = html.replace('<body>', () => '<body>' + fs.readFileSync(path.join(__dirname, 'apex-splash.html'), 'utf8').replace(/^<!--[\s\S]*?-->\s*/, ''));
 fs.writeFileSync(path.join(APP, 'index.html'), html);
 console.log(`${MOD_NAME} ${MOD_VERSION} installed: apex-theme.css, ${MOD_SCRIPTS.join(', ')}, goofytrack-logo.svg, goofytrack_music.mp3, goofytrack_waiting.mp3, goofytrack_garage.mp3, goofytrack_results.mp3, goofytrack_galactiv.mp3, goofytrack_shop.mp3, ` + require('./tracks').map(t => t.file).join(', '));
-// The exe carries the version in its properties: refresh them when it changes (or could not be, the game being open)
-if (setup.exeVersion() !== setup.fullVersion(MOD_VERSION)) {
-  try { setup.rebrand(MOD_VERSION); } catch { console.warn(`Could not update the version shown in ${path.basename(EXE)}'s properties (is the game running?)`); }
-}
-// macOS: the app was just changed, so it is signed again (setup.js)
-setup.seal();
-// Only the game and the launcher stay in sight (layout.js)
-layout.writeRelays();
-layout.hide();
-console.log(`Done. Start ${EXE}`);
+console.log('Done. Run: cd app && npm run tauri dev');

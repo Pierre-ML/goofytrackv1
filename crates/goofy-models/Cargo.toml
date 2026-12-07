@@ -1,0 +1,11 @@
+[package]
+name = "goofy-models"
+version = "0.1.0"
+edition = "2021"
+description = "Génération des modèles 3D (car.glb) et des motifs de livrée du mod GoofyTrack"
+publish = false
+
+[dependencies]
+anyhow = "1"
+libm = "0.2"
+serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }

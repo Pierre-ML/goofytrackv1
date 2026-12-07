@@ -1,0 +1,14 @@
+[package]
+name = "goofy-build"
+version = "0.0.0"
+description = "Builds the GoofyTrack game (public/game/) from the PolyTrack base files and the mod's sources"
+edition = "2021"
+publish = false
+
+[dependencies]
+anyhow = "1"
+goofy-models = { path = "../goofy-models" }
+regex = "1"
+ryu-js = "1"
+serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }
+sha2 = "0.10"

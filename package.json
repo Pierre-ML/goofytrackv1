@@ -1,0 +1,37 @@
+{
+  "name": "goofytrack",
+  "version": "2.30.0",
+  "private": true,
+  "description": "GoofyTrack : jeu de course low-poly (moteur PolyTrack) en app de bureau Tauri 2 avec launcher Astro.",
+  "license": "MIT",
+  "author": "Pierre Mouilleseaux Lhuillier",
+  "keywords": ["goofytrack", "polytrack", "racing", "game", "tauri", "astro", "rust"],
+  "type": "module",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "dev": "astro dev --port 4321",
+    "build": "astro build",
+    "check": "astro check",
+    "astro": "astro",
+    "tauri": "tauri",
+    "desktop:dev": "tauri dev",
+    "desktop:build": "tauri build",
+    "game:build": "cargo run -p goofy-build --release",
+    "version:set": "node scripts/set-version.mjs"
+  },
+  "dependencies": {
+    "@tailwindcss/vite": "^4",
+    "@tauri-apps/api": "^2",
+    "@tauri-apps/plugin-process": "^2",
+    "@tauri-apps/plugin-updater": "^2",
+    "astro": "^5",
+    "tailwindcss": "^4"
+  },
+  "devDependencies": {
+    "@astrojs/check": "^0.9",
+    "@tauri-apps/cli": "^2",
+    "typescript": "^5"
+  }
+}

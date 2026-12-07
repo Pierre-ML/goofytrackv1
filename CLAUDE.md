@@ -1,0 +1,36 @@
+# Guide du projet GoofyTrack
+
+Vue d'ensemble technique : `docs/ARCHITECTURE.md`.
+
+## Projet
+
+- GoofyTrack : jeu de course (moteur PolyTrack 0.6.3 en JS, modifié par un mod) dans une app de bureau Tauri 2, avec un launcher Astro.
+- Dépôt GitHub : `galmichedany7-jpg/goofytrackv1`. Branche de travail : `tauri`.
+- Le moteur de course reste celui de PolyTrack (fichiers compilés distribués avec l'accord de Kodub, `game/base/`). Les `apex-*.js` (`game/mod/`) sont les accroches du mod : on n'y touche que pour le mod du jeu.
+
+## Commandes
+
+- Une fois : `rustup target add wasm32-unknown-unknown` (le build du jeu compile `goofy-logic` en WebAssembly).
+- `npm install` puis `npm run desktop:dev` : lance l'app (construit le jeu, Astro, Tauri).
+- `npm run dev` : launcher seul dans un navigateur (port 4321).
+- `npm run build`, `npm run check` : build et types du launcher.
+- `npm run game:build` : construit le jeu dans `public/game/` (`cargo run -p goofy-build --release`).
+- `npm run desktop:build` : installeurs.
+- `npm run version:set 2.31.0` : change la version (`package.json` est la seule source).
+- `cargo run -p goofy-server` : serveur en local. `cargo run -p goofy-circuits -- circuit spa` (aussi `monaco`, `stunt`, `forest`, `osm`, `heights`) et `cargo run -p goofy-assets -- engine-sound` (aussi `calibra`, `laguna`, `livery-map`, `icns`).
+- `cargo test -p goofytrack` (app) ou `cargo test --workspace` : tests Rust. Si `dist/` manque, `mkdir dist`.
+
+## Où est quoi
+
+- `src/` : launcher Astro (`layouts/`, `components/`, `lib/client/`, `pages/index.astro`, `styles/global.css`).
+- `src-tauri/src/` : Rust, un dossier par module (`window/`, `migration/`, `shim/`), `lib.rs` ne fait que brancher.
+- `crates/goofy-build` : construit le jeu. `crates/goofy-logic` : calculs du mod (collisions, sable, endurance, boîte de vitesses) en WebAssembly, chargés par `game/mod/apex-logic.js`. `crates/goofy-models` : voiture et livrées. `crates/goofy-server` : serveur multijoueur (Render). `crates/goofy-assets` : outils d'assets. `crates/goofy-circuits` : outils de circuits.
+- `game/base/` : jeu de PolyTrack. `game/mod/` : scripts du mod (`game/mod/dev/` : scripts à coller dans la console du jeu). `assets/` : audio, images, modèles, pistes, cartes. `docs/` : documentation et patch notes. `public/game/` et `dist/` : générés, jamais commités.
+- `scripts/` : outils Node (`set-version.mjs`). `.github/workflows/build.yml` : CI.
+
+## Règles
+
+- Logique en Rust, interface en Astro et Tailwind (JS vanilla dans `src/lib/client`).
+- Les noms de commandes Tauri (`quit`, `log_message`, `set_fullscreen`, `is_fullscreen`, `open_external`, `app_args`, `mark_storage_migrated`) et l'événement `fullscreen-change` sont utilisés par le jeu : ne pas les renommer.
+- Commits fréquents et clairs, sans co-auteur ni mention de Claude.
+- Textes visibles et documentation en français.

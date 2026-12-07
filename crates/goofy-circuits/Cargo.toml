@@ -1,0 +1,23 @@
+[package]
+name = "goofy-circuits"
+version = "0.1.0"
+edition = "2021"
+description = "Builds the circuits of the GoofyTrack mod (road models, data, maps, heights) from their real or drawn lines"
+publish = false
+
+[[bin]]
+name = "goofy-circuits"
+path = "src/main.rs"
+
+[lib]
+name = "goofy_circuits"
+path = "src/lib.rs"
+
+[dependencies]
+anyhow = "1"
+libm = "0.2"
+serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }
+reqwest = { version = "0.13", default-features = false, features = ["rustls", "blocking"] }
+
+[dev-dependencies]
+sha2 = "0.10"

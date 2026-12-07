@@ -1,28 +1,16 @@
-﻿# Pristine game files extracted from your own install by build.js (never commit these)
-original/
 node_modules/
-# Node.js downloaded by the launcher when the PC has none (GoofyTrack Launcher)
-sources/runtime/
-sources/server/records.json
-sources/server/accounts.json
-sources/server/tournaments.json
-sources/update-settings.json
-# where the updater of 2.17 and older kept its settings (moved to sources/ by update.js)
-/update-settings.json
 
-# points handed to tools/heights.js (tools/make_circuit.js <circuit> --points)
-sources/tools/*_points.json
+# points de la route d'un circuit (goofy-circuits circuit <circuit> --points, puis goofy-circuits heights)
+assets/maps/*_points.json
 
-# The game itself, copied from PolyTrack by setup.js (never commit these)
-/GoofyTrack.exe
-/GoofyTrack.app/
-/*.dll
-/*.pak
-/*.bin
-/icudtl.dat
-/locales/
-/resources/
-/version
-/vk_swiftshader_icd.json
-/LICENSE.electron
-/LICENSES.chromium.html
+# Le jeu construit et les fichiers de build de l'app Tauri (jamais commités)
+public/game/
+dist/
+.astro/
+target/
+src-tauri/gen/schemas/
+
+# État du serveur GoofyTrack (goofy-server, lancé depuis la racine du dépôt)
+/records.json
+/accounts.json
+/tournaments.json

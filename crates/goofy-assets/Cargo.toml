@@ -1,0 +1,17 @@
+[package]
+name = "goofy-assets"
+version = "0.1.0"
+edition = "2021"
+description = "Outils de fabrication des assets du mod GoofyTrack (modèles, sons de moteur, cartes de livrée, icône macOS)"
+publish = false
+
+[dependencies]
+anyhow = "1"
+flate2 = "1"
+goofy-models = { path = "../goofy-models" }
+libm = "0.2"
+ryu-js = "1"
+serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }
+
+[dev-dependencies]
+tempfile = "3"

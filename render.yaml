@@ -1,17 +1,22 @@
-# Render blueprint for the GoofyTrack multiplayer server (see README, "Serveur multijoueur")
+# Render blueprint for the GoofyTrack multiplayer server (see README, "Serveur multijoueur"): the Rust server of
+# crates/goofy-server, built from the Cargo workspace at the root of the repository
 services:
   - type: web
     name: goofytrack
-    runtime: node
+    runtime: rust
     plan: free
-    rootDir: sources/server
-    buildCommand: npm install
-    startCommand: node server.js
+    buildCommand: cargo build --release -p goofy-server
+    startCommand: ./target/release/goofy-server
     healthCheckPath: /health
+    buildFilter:
+      paths:
+        - crates/goofy-server/**
+        - Cargo.toml
+        - Cargo.lock
     envVars:
       - key: ICE_SERVERS   # optional TURN servers, JSON array
         sync: false
       - key: GITHUB_TOKEN  # keeps the mod tracks' records and the accounts in secret gists (token with the "gist" scope)
         sync: false
-      - key: UNLOCKS       # who owns the garage's icons, by account number: "mp4_7a:7777+42" (sources/server/accounts.js)
+      - key: UNLOCKS       # who owns the garage's icons, by account number: "mp4_7a:7777+42" (crates/goofy-server/src/accounts/config.rs)
         sync: false

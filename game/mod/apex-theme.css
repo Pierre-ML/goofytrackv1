@@ -2078,6 +2078,27 @@ html dialog.message-box-ui > div > p {
   opacity: 0.8;
 }
 
+/* FPS counter (Settings > Graphics > Show FPS, apex-hud.js): bottom right, above the speedometer */
+.apex-fps {
+	position: fixed;
+	right: calc(16px + var(--safe-area-horizontal, 0px));
+	bottom: 96px;
+	z-index: 30;
+	min-width: 72px;
+	padding: 4px 10px 3px 12px;
+	border-radius: 0;
+	background-color: var(--apx-glass-strong);
+	box-shadow: inset 3px 0 0 var(--apx-accent), inset 0 0 0 1px var(--apx-line);
+	color: var(--apx-fg);
+	font-family: var(--apx-font-cond);
+	font-size: 18px;
+	font-weight: 700;
+	letter-spacing: 0.08em;
+	font-variant-numeric: tabular-nums;
+	text-align: right;
+	pointer-events: none;
+}
+
 /* Settings > Players: the other settings while the player UI is off (patch_bundle.js, apex-hud.js) */
 #ui .settings-menu-ui .setting.apex-disabled {
 	opacity: 0.4;

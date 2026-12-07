@@ -18,12 +18,12 @@ pub fn name_tags(ctx: &Ctx) -> Result<Vec<Patch>> {
         Patch::replace(
             r"name tags: new settings",
             r#"e[e.TouchSteeringSide=23]="TouchSteeringSide"}"#,
-            r#"e[e.TouchSteeringSide=23]="TouchSteeringSide",e[e.ApexNameTags=24]="ApexNameTags",e[e.ApexNameTagOpacity=25]="ApexNameTagOpacity",e[e.ApexNameTagName=26]="ApexNameTagName",e[e.ApexNameTagTime=27]="ApexNameTagTime"}"#,
+            r#"e[e.TouchSteeringSide=23]="TouchSteeringSide",e[e.ApexNameTags=24]="ApexNameTags",e[e.ApexNameTagOpacity=25]="ApexNameTagOpacity",e[e.ApexNameTagName=26]="ApexNameTagName",e[e.ApexNameTagTime=27]="ApexNameTagTime",e[e.ApexShowFps=28]="ApexShowFps"}"#,
         ),
         Patch::replace(
             r"name tags: shown in full (name and time), fully opaque by default",
             r#"[P.A.TouchSteeringSide,"true"]])}defaultKeyBindings"#,
-            r#"[P.A.TouchSteeringSide,"true"],[P.A.ApexNameTags,"true"],[P.A.ApexNameTagOpacity,"1"],[P.A.ApexNameTagName,"true"],[P.A.ApexNameTagTime,"true"]])}defaultKeyBindings"#,
+            r#"[P.A.TouchSteeringSide,"true"],[P.A.ApexNameTags,"true"],[P.A.ApexNameTagOpacity,"1"],[P.A.ApexNameTagName,"true"],[P.A.ApexNameTagTime,"true"],[P.A.ApexShowFps,"false"]])}defaultKeyBindings"#,
         ),
         Patch::insert(
             r"name tags: the settings can be read by apex-hud.js",
@@ -35,6 +35,12 @@ pub fn name_tags(ctx: &Ctx) -> Result<Vec<Patch>> {
             r#"name tags: "Players" section of the settings menu, after the audio"#,
             r#"P.A.GhostCarSoundsEnabled),(0,R.gn)(this,qs,"m",go)"#,
             r#"P.A.GhostCarSoundsEnabled),window.ApexHud&&(()=>{const apexBox=(0,R.gn)(this,to,"f"),apexRows=[],apexOnOff=[{title:Ks.getFromLanguage((0,R.gn)(this,so,"f"),"Off"),value:"false"},{title:Ks.getFromLanguage((0,R.gn)(this,so,"f"),"On"),value:"true"}];(0,R.gn)(this,qs,"m",go).call(this,window.ApexHud.tagLabel("section")),(0,R.gn)(this,qs,"m",vo).call(this,window.ApexHud.tagLabel("tags"),apexOnOff,P.A.ApexNameTags,(()=>window.ApexHud.syncTagRows(apexRows))),(0,R.gn)(this,qs,"m",vo).call(this,window.ApexHud.tagLabel("name"),apexOnOff,P.A.ApexNameTagName),apexRows.push(apexBox.lastElementChild),(0,R.gn)(this,qs,"m",vo).call(this,window.ApexHud.tagLabel("time"),apexOnOff,P.A.ApexNameTagTime),apexRows.push(apexBox.lastElementChild),(0,R.gn)(this,qs,"m",Ao).call(this,window.ApexHud.tagLabel("opacity"),P.A.ApexNameTagOpacity,.1,1),apexRows.push(apexBox.lastElementChild),window.ApexHud.syncTagRows(apexRows)})(),(0,R.gn)(this,qs,"m",go)"#,
+        ),
+        // "Show FPS" (apex-hud.js draws the counter): a row of the Graphics section, after the anti-aliasing
+        Patch::replace(
+            r#"fps counter: "Show FPS" row of the Graphics section"#,
+            r#"P.A.Antialiasing),(0,R.gn)(this,qs,"m",go).call(this,Ks.getFromLanguage((0,R.gn)(this,so,"f"),"Audio"))"#,
+            r#"P.A.Antialiasing),window.ApexHud&&(0,R.gn)(this,qs,"m",vo).call(this,window.ApexHud.tagLabel("fps"),[{title:Ks.getFromLanguage((0,R.gn)(this,so,"f"),"Off"),value:"false"},{title:Ks.getFromLanguage((0,R.gn)(this,so,"f"),"On"),value:"true"}],P.A.ApexShowFps),(0,R.gn)(this,qs,"m",go).call(this,Ks.getFromLanguage((0,R.gn)(this,so,"f"),"Audio"))"#,
         ),
         // every slider of the settings menu shows its value, 0 to 100, on its right
         Patch::replace(

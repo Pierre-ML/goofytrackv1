@@ -51,6 +51,7 @@
     tags: { en: 'Show player UI', ar: 'إظهار واجهة اللاعبين', 'de-DE': 'Spieler-UI anzeigen', 'es-ES': 'Mostrar la interfaz de los jugadores', 'fr-FR': 'Afficher l\'UI des joueurs', 'it-IT': 'Mostra l\'interfaccia dei giocatori', 'ja-JP': 'プレイヤーUIを表示', 'ko-KR': '플레이어 UI 표시', 'pl-PL': 'Pokaż interfejs graczy', 'pt-BR': 'Mostrar a interface dos jogadores', 'pt-PT': 'Mostrar a interface dos jogadores', 'ru-RU': 'Показывать интерфейс игроков', 'tr-TR': 'Oyuncu arayüzünü göster', 'uk-UA': 'Показувати інтерфейс гравців', 'zh-CN': '显示玩家界面', 'zh-TW': '顯示玩家介面' },
     name: { en: 'Show name', ar: 'إظهار الاسم', 'de-DE': 'Namen anzeigen', 'es-ES': 'Mostrar el nombre', 'fr-FR': 'Montrer le nom', 'it-IT': 'Mostra il nome', 'ja-JP': '名前を表示', 'ko-KR': '이름 표시', 'pl-PL': 'Pokaż nazwę', 'pt-BR': 'Mostrar o nome', 'pt-PT': 'Mostrar o nome', 'ru-RU': 'Показывать имя', 'tr-TR': 'İsmi göster', 'uk-UA': 'Показувати ім\'я', 'zh-CN': '显示名称', 'zh-TW': '顯示名稱' },
     time: { en: 'Show time', ar: 'إظهار الوقت', 'de-DE': 'Zeit anzeigen', 'es-ES': 'Mostrar el tiempo', 'fr-FR': 'Montrer le temps', 'it-IT': 'Mostra il tempo', 'ja-JP': 'タイムを表示', 'ko-KR': '기록 표시', 'pl-PL': 'Pokaż czas', 'pt-BR': 'Mostrar o tempo', 'pt-PT': 'Mostrar o tempo', 'ru-RU': 'Показывать время', 'tr-TR': 'Süreyi göster', 'uk-UA': 'Показувати час', 'zh-CN': '显示时间', 'zh-TW': '顯示時間' },
+    fps: { en: 'Show FPS', ar: 'إظهار FPS', 'de-DE': 'FPS anzeigen', 'es-ES': 'Mostrar los FPS', 'fr-FR': 'Afficher les FPS', 'it-IT': 'Mostra gli FPS', 'ja-JP': 'FPSを表示', 'ko-KR': 'FPS 표시', 'pl-PL': 'Pokaż FPS', 'pt-BR': 'Mostrar os FPS', 'pt-PT': 'Mostrar os FPS', 'ru-RU': 'Показывать FPS', 'tr-TR': 'FPS göster', 'uk-UA': 'Показувати FPS', 'zh-CN': '显示FPS', 'zh-TW': '顯示FPS' },
     opacity: { en: 'UI opacity', ar: 'عتامة الواجهة', 'de-DE': 'UI-Deckkraft', 'es-ES': 'Opacidad de la interfaz', 'fr-FR': 'Opacité de l\'UI', 'it-IT': 'Opacità dell\'interfaccia', 'ja-JP': 'UIの不透明度', 'ko-KR': 'UI 불투명도', 'pl-PL': 'Krycie interfejsu', 'pt-BR': 'Opacidade da interface', 'pt-PT': 'Opacidade da interface', 'ru-RU': 'Непрозрачность интерфейса', 'tr-TR': 'Arayüz opaklığı', 'uk-UA': 'Непрозорість інтерфейсу', 'zh-CN': '界面不透明度', 'zh-TW': '介面不透明度' },
   };
   // the game's language (none for English), else the system's: the exact code first, then the language alone
@@ -263,6 +264,39 @@
     delta.classList.toggle('ahead', value < 0);
     delta.textContent = (value < 0 ? '−' : '+') + Math.abs(value).toFixed(3);   // to the thousandth (2.26)
   }
+
+  // ================================================================== FPS counter
+  // Settings > Graphics > "Show FPS". Frames counted with requestAnimationFrame, shown twice a second
+  // (average over the window), bottom right above the speedometer; menus and race alike.
+  (() => {
+    const WINDOW_MS = 500;
+    let el = null, start = 0, count = 0;
+    const enabled = () => {
+      const s = window.ApexSettings;
+      return s != null && s.manager.getSetting(s.ids.ApexShowFps) === 'true';
+    };
+    const tick = now => {
+      requestAnimationFrame(tick);
+      if (!enabled()) {
+        if (el) { el.remove(); el = null; }
+        count = 0; start = 0;
+        return;
+      }
+      if (!el) {
+        el = document.createElement('div');
+        el.className = 'apex-fps';
+        el.textContent = '-- FPS';
+        document.body.appendChild(el);
+      }
+      if (start === 0) { start = now; count = 0; return; }
+      count++;
+      if (now - start >= WINDOW_MS) {
+        el.textContent = Math.round(count * 1000 / (now - start)) + ' FPS';
+        start = now; count = 0;
+      }
+    };
+    requestAnimationFrame(tick);
+  })();
 
   // ================================================================== hooks called by the game
   window.ApexHud = {

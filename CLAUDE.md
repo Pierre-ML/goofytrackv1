@@ -6,7 +6,7 @@ Vue d'ensemble technique : `docs/ARCHITECTURE.md`.
 
 - GoofyTrack : jeu de course (moteur PolyTrack 0.6.3 en JS, modifié par un mod) dans une app de bureau Tauri 2, avec un launcher Astro.
 - Dépôt GitHub : `galmichedany7-jpg/goofytrackv1`. Branche de travail : `tauri`.
-- Le moteur de course reste celui de PolyTrack (fichiers compilés distribués avec l'accord de Kodub, `sources/game/`). Les `apex-*.js` (`sources/`) sont les accroches du mod : on n'y touche que pour le mod du jeu.
+- Le moteur de course reste celui de PolyTrack (fichiers compilés distribués avec l'accord de Kodub, `game/base/`). Les `apex-*.js` (`game/mod/`) sont les accroches du mod : on n'y touche que pour le mod du jeu.
 
 ## Commandes
 
@@ -23,7 +23,7 @@ Vue d'ensemble technique : `docs/ARCHITECTURE.md`.
 - `src/` : launcher Astro (`layouts/`, `components/`, `lib/client/`, `pages/index.astro`, `styles/global.css`).
 - `src-tauri/src/` : Rust, un dossier par module (`window/`, `migration/`, `shim/`), `lib.rs` ne fait que brancher.
 - `crates/goofy-build` : construit le jeu. `crates/goofy-models` : voiture et livrées. `crates/goofy-server` : serveur multijoueur (Render).
-- `sources/` : jeu de base et scripts du mod. `public/game/` et `dist/` : générés, jamais commités.
+- `game/base/` : jeu de PolyTrack. `game/mod/` : scripts du mod. `assets/` : audio, images, modèles, pistes, cartes. `docs/` : documentation et patch notes. `sources/` : anciens scripts Node. `public/game/` et `dist/` : générés, jamais commités.
 - `scripts/` : outils Node (`set-version.mjs`). `.github/workflows/build.yml` : CI.
 
 ## Règles

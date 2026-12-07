@@ -9,7 +9,7 @@ sources/update-settings.json
 /update-settings.json
 
 # points handed to tools/heights.js (tools/make_circuit.js <circuit> --points)
-sources/tools/*_points.json
+assets/maps/*_points.json
 
 # The built game and the Tauri app's build files (never commit these)
 public/game/

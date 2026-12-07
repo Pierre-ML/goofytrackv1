@@ -6,8 +6,9 @@ use crate::config::MOD_NAME;
 use crate::js;
 
 /// The mod's scripts, loaded before the game in this order (the game calls into them from the hooks of the
-/// patches). The account is first: it watches the storage from the start.
-pub const MOD_SCRIPTS: [&str; 24] = [
+/// patches). The logic (wasm) is first, then the account: it watches the storage from the start.
+pub const MOD_SCRIPTS: [&str; 25] = [
+    "apex-logic.js",
     "apex-account.js",
     "apex-gfx.js",
     "apex-hud.js",
@@ -86,7 +87,7 @@ mod tests {
         let html = build(PAGE, "http://localhost:8080/", "<!-- note -->\n  <div id=\"splash\"></div>").unwrap();
         assert!(html.starts_with("<!doctype html><html><head><title>GoofyTrack</title><meta"));
         assert!(html.contains(
-            r#"<script>fetch("http://localhost:8080/health").catch(()=>{})</script><script defer="defer" src="apex-account.js"></script>"#
+            r#"<script>fetch("http://localhost:8080/health").catch(()=>{})</script><script defer="defer" src="apex-logic.js"></script><script defer="defer" src="apex-account.js"></script>"#
         ));
         assert!(html.contains(r#"<script defer="defer" src="apex-screens.js"></script><script defer="defer" src="main.bundle.js">"#));
         assert!(html.contains(r#"<link rel="stylesheet" href="apex-theme.css"/></head><body><div id="splash"></div><div id="ui">"#));

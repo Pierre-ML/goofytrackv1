@@ -17,72 +17,33 @@
 (() => {
   'use strict';
 
-  // ------------------------------------------------------------------ shared: car footprint
-  // The cars are tested as rectangles seen from above (collision mesh plus wheels), when they are
-  // at about the same height. Forward is +z in the car's own frame.
-  const HALF_WIDTH = 0.86, HALF_LENGTH = 1.97;
-  const HEIGHT = 0.9;                // metres; cars further apart vertically pass over each other
-
-  // Rectangle a against rectangle b: false when apart (hit.gap says by how much), else hit holds
-  // the way out for a. Each is { x, z, fx, fz } (centre, unit forward direction).
-  // The way out is the shallowest of the four sides, unless one is given (`side`, as returned in
-  // hit.side): a contact keeps the side it started on, or two cars deep into each other would
-  // suddenly be thrown out sideways.
-  const AXES = [0, 0, 0, 0, 0, 0, 0, 0];
-  const hit = { nx: 0, nz: 0, depth: 0, gap: 0, side: -1 };
-  function overlap(a, b, side = -1) {
-    AXES[0] = a.fx; AXES[1] = a.fz; AXES[2] = a.fz; AXES[3] = -a.fx;
-    AXES[4] = b.fx; AXES[5] = b.fz; AXES[6] = b.fz; AXES[7] = -b.fx;
-    const dx = a.x - b.x, dz = a.z - b.z;
-    let best = Infinity;
-    for (let k = 0; k < 8; k += 2) {
-      const lx = AXES[k], lz = AXES[k + 1];
-      const d = dx * lx + dz * lz;
-      const reach = HALF_LENGTH * (Math.abs(a.fx * lx + a.fz * lz) + Math.abs(b.fx * lx + b.fz * lz))
-        + HALF_WIDTH * (Math.abs(a.fz * lx - a.fx * lz) + Math.abs(b.fz * lx - b.fx * lz));
-      const depth = reach - Math.abs(d);
-      if (depth <= 0) { hit.gap = -depth; return false; }
-      if (side === k || (side < 0 && depth < best)) { best = depth; const s = d < 0 ? -1 : 1; hit.nx = lx * s; hit.nz = lz * s; hit.side = k; }
-    }
-    hit.depth = best;
-    return true;
+  // ------------------------------------------------------------------ shared: the calculation
+  // The cars are tested as rectangles seen from above (collision mesh plus wheels), when they are at about the
+  // same height. Forward is +z in the car's own frame. All the maths (footprints, contact, push, dead reckoning,
+  // smoothing) are written in Rust and compiled to WebAssembly (crates/goofy-logic/src/collide.rs, loaded by
+  // apex-logic.js); this file keeps the messages, the physics memory and the game's records. The page has no
+  // exports until ApexLogic.ready is resolved: until then nothing is solid and the remote cars are left to the game.
+  const logic = () => (self.ApexLogic != null ? self.ApexLogic.exports : null);
+  const f64 = (ptr, len) => self.ApexLogic.f64(ptr, len);
+  const buffers = new Map();         // name -> pointer of a buffer of the module, allocated on first use
+  function buffer(name, len) {
+    let ptr = buffers.get(name);
+    if (ptr == null) { ptr = logic().alloc_f64(len); buffers.set(name, ptr); }
+    return ptr;
   }
 
-  // Where the two rectangles touch, given the way out (nx, nz) for a: the middle of the stretch
-  // they share along the contact, halfway between the two faces.
-  const point = { x: 0, z: 0 };
-  const reach = (r, lx, lz) => HALF_LENGTH * Math.abs(r.fx * lx + r.fz * lz) + HALF_WIDTH * Math.abs(r.fz * lx - r.fx * lz);
-  function contactPoint(a, b, nx, nz) {
-    const tx = -nz, tz = nx;
-    const at = a.x * tx + a.z * tz, bt = b.x * tx + b.z * tz, ar = reach(a, tx, tz), br = reach(b, tx, tz);
-    const along = (Math.max(at - ar, bt - br) + Math.min(at + ar, bt + br)) / 2;
-    const across = (a.x * nx + a.z * nz - reach(a, nx, nz) + b.x * nx + b.z * nz + reach(b, nx, nz)) / 2;
-    point.x = tx * along + nx * across; point.z = tz * along + nz * across;
-  }
-
-  // Direction a car points to, seen from above (falls back to the last known one when it stands on its nose)
-  function heading(q, out) {
-    const fx = 2 * (q.x * q.z + q.w * q.y), fz = 1 - 2 * (q.x * q.x + q.y * q.y);
-    const l = Math.hypot(fx, fz);
-    if (l > 0.2) { out.fx = fx / l; out.fz = fz / l; }
-  }
+  // Direction a car points to, seen from above, from its quaternion q: written in out (a pointer to fx, fz),
+  // which keeps the last known one when the car stands on its nose
+  const heading = (q, out) => logic().collide_heading(q.x, q.y, q.z, q.w, out);
 
   const MESSAGE = 'apexObstacles', STATUS = 'apexCollideStatus';
 
   // ================================================================== physics worker
   if (typeof importScripts === 'function') {
-    // Contact response. A contact is a stiff damped spring along the way out, at 1000 steps a second.
-    const STIFFNESS = 900;           // 1/s²: 10 m/s of closing speed is stopped in about 0.3 m
-    const DAMPING = 28;              // 1/s: takes the bounce out
-    const MAX_PUSH = 1500;           // m/s² cap on what one contact can do
-    const FRICTION = 0.3;            // rubbing along the other car
-    const SPIN = 0.5;                // share of the physical spin a hit gives (1 would be a free body)
-    const ARM_GAP = 0.25;            // metres apart before a car that appeared inside yours turns solid
-    const STALE_MS = 120;            // without news for this long, a car stops being moved ahead
-    const SIDEWAYS = 0.15;           // share of a sideways push a car on its tyres gives way to
-    const EXPECTED_MS = 400;         // an expected reaction of the other car that never shows up fades out
-    const SHIFT_MS = 250;            // and so does the distance it was expected to cover
+    // Contact response (a stiff damped spring along the way out, at 1000 steps a second) is in Rust.
     const TELEPORT = 5;              // metres in one step: a respawn
+    const OB_LEN = 16;               // f64 in an obstacle record of the module
+    const PROBE_UNARMED = 2, PROBE_CONTACT = 3;   // what collide_ob_probe says besides "not touching" (0, 1)
 
     // Where the car's rigid body (Bullet's btRigidBody) keeps its data, found by looking at the
     // memory of PolyTrack 0.6.3's physics and checked again on every use.
@@ -101,10 +62,9 @@
     const FLAGS = 11, STATE_BYTES = 227, MAX_IMPULSES = 4;
     const SOUND_STEPS = 55;          // long enough to be in one network update (every 50 steps)
 
-    const obstacles = new Map();     // player id -> obstacle
+    const obstacles = new Map();     // player id -> { epoch, ptr: the obstacle's record in the module }
     const body = { carId: null, address: 0, wait: 0 };
-    const own = { x: 0, z: 0, fx: 0, fz: 1 }, ownQ = { x: 0, y: 0, z: 0, w: 1 };
-    let view = null, last = null, sound = null;
+    let view = null, last = null, sound = null, ownPtr = 0, outPtr = 0;   // the player's car and a result, in the module
     // what happened lately, sent to the page once a second (shown by ApexCollide.debug())
     const status = { steps: 0, near: 0, unarmed: 0, contacts: 0, scans: 0, failedScans: 0, address: 0, cars: 0 };
 
@@ -138,26 +98,18 @@
       // Messages from the page; true when the message was one of ours.
       message(data) {
         if (data == null || data.messageType !== MESSAGE) return false;
+        const X = logic();
+        if (X == null) return true;                // no calculation module: nothing is solid
         const seen = new Set();
         for (const o of data.cars) {
           seen.add(o.id);
           let ob = obstacles.get(o.id);
-          if (ob == null || ob.epoch !== o.epoch) {
-            ob = { epoch: o.epoch, armed: false, side: -1, px: 0, pz: 0, cx: 0, cz: 0, vx: o.vx, vz: o.vz };
-            obstacles.set(o.id, ob);
-          }
-          // The reaction we expected from this car (px, pz) now shows in its real speed: what has
-          // arrived is no longer expected.
-          const expected = Math.hypot(ob.px, ob.pz);
-          if (expected > 1e-6) {
-            const arrived = ((o.vx - ob.vx) * ob.px + (o.vz - ob.vz) * ob.pz) / expected;
-            const left = Math.max(0, expected - Math.max(0, arrived)) / expected;
-            ob.px *= left; ob.pz *= left;
-          }
-          ob.x = o.x + ob.cx; ob.y = o.y; ob.z = o.z + ob.cz; ob.fx = o.fx; ob.fz = o.fz;
-          ob.vx = o.vx; ob.vz = o.vz; ob.spin = o.spin; ob.age = 0;
+          if (ob == null) { ob = { epoch: o.epoch, ptr: X.alloc_f64(OB_LEN) }; obstacles.set(o.id, ob); X.collide_ob_new(ob.ptr, o.vx, o.vz); }
+          else if (ob.epoch !== o.epoch) { ob.epoch = o.epoch; X.collide_ob_new(ob.ptr, o.vx, o.vz); }
+          // the reaction we expected from this car now shows in its real speed; where it is, and where it points
+          X.collide_ob_update(ob.ptr, o.x, o.y, o.z, o.fx, o.fz, o.vx, o.vz, o.spin);
         }
-        for (const id of [...obstacles.keys()]) if (!seen.has(id)) obstacles.delete(id);
+        for (const [id, ob] of [...obstacles]) if (!seen.has(id)) { X.free_f64(ob.ptr, OB_LEN); obstacles.delete(id); }
         return true;
       },
 
@@ -175,38 +127,31 @@
         const finished = (u8[ptr + FLAGS] & 2) !== 0;
         const at = ptr + FLAGS + 1 + (finished ? 3 : 0) + 2;
         const x = view.getFloat32(at, true), y = view.getFloat32(at + 4, true), z = view.getFloat32(at + 8, true);
-        ownQ.x = view.getFloat32(at + 12, true); ownQ.y = view.getFloat32(at + 16, true);
-        ownQ.z = view.getFloat32(at + 20, true); ownQ.w = view.getFloat32(at + 24, true);
+        const qx = view.getFloat32(at + 12, true), qy = view.getFloat32(at + 16, true);
+        const qz = view.getFloat32(at + 20, true), qw = view.getFloat32(at + 24, true);
+        const X = logic();
+        if (ownPtr === 0) { ownPtr = buffer('own', 5); outPtr = buffer('out', 4); f64(ownPtr, 5)[4] = 1; }   // facing +z until known
 
         // a respawn puts the car anywhere, maybe inside another one: nothing is solid until clear of it
-        if (last == null || last.id !== car.id || Math.hypot(x - last.x, y - last.y, z - last.z) > TELEPORT) {
-          for (const ob of obstacles.values()) ob.armed = false;
+        if (last == null || last.id !== car.id || X.collide_distance3(x, y, z, last.x, last.y, last.z) > TELEPORT) {
+          for (const ob of obstacles.values()) X.collide_ob_disarm(ob.ptr);
           sound = null;
         }
         last = { id: car.id, x, y, z };
         if (sound != null) { addImpulse(u8, ptr, finished, sound.value); if (--sound.steps <= 0) sound = null; }
         if (finished) return;
 
-        own.x = x; own.z = z;
-        heading(ownQ, own);
+        const own = f64(ownPtr, 5);
+        own[0] = x; own[1] = y; own[2] = z;
+        X.collide_heading(qx, qy, qz, qw, ownPtr + 24);   // own[3], own[4]
 
         let address = 0;                            // looked up only when a car is close
         for (const ob of obstacles.values()) {
-          // the other car keeps moving between two messages from the page
-          if (ob.age < STALE_MS) {
-            ob.age++;
-            ob.x += (ob.vx + ob.px) * 0.001; ob.z += (ob.vz + ob.pz) * 0.001;
-            const c = Math.cos(ob.spin * 0.001), s = Math.sin(ob.spin * 0.001), fx = ob.fx;
-            ob.fx = fx * c + ob.fz * s; ob.fz = ob.fz * c - fx * s;
-          }
-          ob.cx = (ob.cx + ob.px * 0.001) * (1 - 1 / SHIFT_MS); ob.cz = (ob.cz + ob.pz * 0.001) * (1 - 1 / SHIFT_MS);
-          ob.px *= 1 - 1 / EXPECTED_MS; ob.pz *= 1 - 1 / EXPECTED_MS;
-
-          const dx = x - ob.x, dz = z - ob.z;
-          if (dx * dx + dz * dz > 25 || Math.abs(y - ob.y) > HEIGHT) { ob.armed = true; ob.side = -1; continue; }
-          if (!overlap(own, ob, ob.side)) { if (hit.gap > ARM_GAP) ob.armed = true; ob.side = -1; continue; }
+          // the other car moves ahead, then is tested against ours: 0 far, 1 apart, 2 touching but not solid yet, 3 contact
+          const probe = X.collide_ob_probe(ob.ptr, ownPtr);
+          if (probe < PROBE_UNARMED) continue;
           status.near++;
-          if (!ob.armed) { status.unarmed++; continue; }
+          if (probe !== PROBE_CONTACT) { status.unarmed++; continue; }
 
           if (address === 0) {
             address = body.carId === car.id ? body.address : 0;
@@ -221,34 +166,15 @@
             }
           }
           const lv = (address + LINEAR_VELOCITY) >> 2, av = (address + ANGULAR_VELOCITY) >> 2;
-          const nx = hit.nx, nz = hit.nz, depth = hit.depth;
-          contactPoint(own, ob, nx, nz);
-          const rx = point.x - x, rz = point.z - z, ox = point.x - ob.x, oz = point.z - ob.z;
-          // speed of each car at the contact point (v + spin x r, seen from above)
-          const sx = F[lv] + F[av + 1] * rz, sz = F[lv + 2] - F[av + 1] * rx;
-          const tx = ob.vx + ob.px + ob.spin * oz, tz = ob.vz + ob.pz - ob.spin * ox;
-          const closing = (sx - tx) * nx + (sz - tz) * nz;   // negative while the cars close in
-          let push = Math.min(MAX_PUSH, STIFFNESS * depth - DAMPING * closing);
-          if (ob.side < 0) {
-            ob.side = hit.side;
-            if (closing < -1.5) sound = { value: Math.min(4000, -closing * 400), steps: SOUND_STEPS };
-          }
+          // the push of the contact, from the car's speed and spin in the physics memory
+          const pushed = X.collide_ob_response(ob.ptr, ownPtr, F[lv], F[lv + 2], F[av + 1],
+            F[(address + INVERSE_MASS) >> 2], F[(address + INVERSE_INERTIA_Y) >> 2], outPtr);
+          const out = f64(outPtr, 4);
+          if (out[3] >= 0) sound = { value: out[3], steps: SOUND_STEPS };   // a contact that has just started
           status.contacts++;
-          if (push <= 0) continue;
-          push *= 0.001;                            // m/s gained in this step
-          const sliding = -(sx - tx) * nz + (sz - tz) * nx;  // along the other car
-          const rub = Math.max(-FRICTION * push, Math.min(FRICTION * push, -sliding));
-          const dvx = nx * push - nz * rub, dvz = nz * push + nx * rub;
-          F[lv] += dvx; F[lv + 2] += dvz;
-          // the same impulse, applied at the contact point, turns the car
-          const mass = 1 / F[(address + INVERSE_MASS) >> 2];
-          F[av + 1] += SPIN * F[(address + INVERSE_INERTIA_Y) >> 2] * mass * (rz * dvx - rx * dvz);
-          // The other car is pushed just as hard the other way. Its own machine does that, and we only
-          // see it a little later: until then, count on it. Without this each car would take the whole
-          // hit on its own screen and they would swap speeds like billiard balls.
-          // Pushed along its length it rolls away; pushed sideways its tyres hold most of it.
-          const along = dvx * ob.fx + dvz * ob.fz, across = (dvx * ob.fz - dvz * ob.fx) * SIDEWAYS;
-          ob.px -= ob.fx * along + ob.fz * across; ob.pz -= ob.fz * along - ob.fx * across;
+          if (pushed === 0) continue;
+          F[lv] += out[0]; F[lv + 2] += out[1];     // the speed gained, and the spin the same impulse gives at the contact point
+          F[av + 1] += out[2];
         }
       },
     };
@@ -256,34 +182,13 @@
   }
 
   // ================================================================== game page
-  const LATENCY_MS = 50;             // guess for the trip of an update through the host
-  const MAX_AHEAD_MS = 250;          // never draw a car further ahead of its last update than this
-  const CATCH_UP = 10;               // 1/s: how fast the drawn car moves to the predicted one
   const JUMP = 12;                   // metres between two updates: a respawn
-  const MAX_SPIN = 6;                // rad/s
   const STALE_FRAMES = 1000;         // an update this much older than the last one is late, not a restart
 
   const tracks = new Map();          // player id -> what we know about that car
   const ids = new WeakMap();         // the game's record of a remote car -> player id
   let physics = null, listening = null;   // last status of the worker, and the worker we listen to
   let active = false, sentEmpty = true, solid = new Set();   // solid: ids of the cars handed to the physics
-
-  const mul = (a, b) => ({
-    x: a.w * b.x + a.x * b.w + a.y * b.z - a.z * b.y, y: a.w * b.y - a.x * b.z + a.y * b.w + a.z * b.x,
-    z: a.w * b.z + a.x * b.y - a.y * b.x + a.z * b.w, w: a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z,
-  });
-  const normalize = q => { const l = Math.hypot(q.x, q.y, q.z, q.w) || 1; return { x: q.x / l, y: q.y / l, z: q.z / l, w: q.w / l }; };
-  // q turned by the spin w (rad/s, world frame) for t seconds
-  const turned = (q, w, t) => {
-    const rate = Math.hypot(w.x, w.y, w.z), angle = rate * t;
-    if (angle < 1e-6) return q;
-    const s = Math.sin(angle / 2) / rate;
-    return normalize(mul({ x: w.x * s, y: w.y * s, z: w.z * s, w: Math.cos(angle / 2) }, q));
-  };
-  const blend = (a, b, k) => {
-    const s = a.x * b.x + a.y * b.y + a.z * b.z + a.w * b.w < 0 ? -1 : 1;
-    return normalize({ x: a.x + (b.x * s - a.x) * k, y: a.y + (b.y * s - a.y) * k, z: a.z + (b.z * s - a.z) * k, w: a.w + (b.w * s - a.w) * k });
-  };
 
   function newTrack(resetCounter) {
     return { reset: resetCounter, last: null, v: { x: 0, y: 0, z: 0 }, w: { x: 0, y: 0, z: 0 }, offset: Infinity, epoch: 0, shown: null, snap: true };
@@ -297,10 +202,12 @@
 
     // A network update of another player's car
     remote(id, resetCounter, state) {
+      const X = logic();
+      if (X == null) return;                        // the calculation module is not loaded yet: nothing known
       let t = tracks.get(id);
       if (t == null) { t = newTrack(resetCounter); tracks.set(id, t); }
       const now = performance.now(), prev = t.last;
-      const jumped = prev != null && Math.hypot(state.position.x - prev.position.x, state.position.y - prev.position.y, state.position.z - prev.position.z) > JUMP;
+      const jumped = prev != null && X.collide_distance3(state.position.x, state.position.y, state.position.z, prev.position.x, prev.position.y, prev.position.z) > JUMP;
       // Updates travel on an unordered channel: one that arrives after a newer one is dropped,
       // it is not a restart.
       if (prev != null && resetCounter === t.reset && !jumped && state.frames < prev.frames && prev.frames - state.frames < STALE_FRAMES) return;
@@ -309,17 +216,17 @@
         t.v = { x: 0, y: 0, z: 0 }; t.w = { x: 0, y: 0, z: 0 };
       } else if (state.frames > prev.frames) {
         const dt = (state.frames - prev.frames) / 1000;
-        t.v = { x: (state.position.x - prev.position.x) / dt, y: (state.position.y - prev.position.y) / dt, z: (state.position.z - prev.position.z) / dt };
-        // spin from the change of orientation
-        const p = prev.quaternion;
-        let d = mul(state.quaternion, { x: -p.x, y: -p.y, z: -p.z, w: p.w });
-        if (d.w < 0) d = { x: -d.x, y: -d.y, z: -d.z, w: -d.w };
-        const sin = Math.hypot(d.x, d.y, d.z);
-        const rate = sin < 1e-6 ? 0 : Math.min(MAX_SPIN, 2 * Math.atan2(sin, d.w) / dt) / sin;
-        t.w = { x: d.x * rate, y: d.y * rate, z: d.z * rate };
+        // velocity and spin (from the change of orientation), worked out by the module
+        const ptr = buffer('velocity', 21), io = f64(ptr, 21);
+        const a = prev.position, b = state.position, p = prev.quaternion, q = state.quaternion;
+        io[0] = a.x; io[1] = a.y; io[2] = a.z; io[3] = p.x; io[4] = p.y; io[5] = p.z; io[6] = p.w;
+        io[7] = b.x; io[8] = b.y; io[9] = b.z; io[10] = q.x; io[11] = q.y; io[12] = q.z; io[13] = q.w; io[14] = dt;
+        X.collide_velocity(ptr);
+        t.v = { x: io[15], y: io[16], z: io[17] };
+        t.w = { x: io[18], y: io[19], z: io[20] };
       } else return;                                // same instant again: nothing new
       // The car's clock (frames) against ours: the smallest difference seen is the quickest trip.
-      if (state.hasStarted && state.frames > 0) t.offset = Math.min(t.offset + 2, now - state.frames);
+      if (state.hasStarted && state.frames > 0) t.offset = X.collide_offset(t.offset, now, state.frames);
       else t.offset = Infinity;
       t.last = state;
     },
@@ -330,21 +237,22 @@
       const t = tracks.get(ids.get(entry));
       if (t == null || t.last == null) return;
       const s = t.last;
+      const X = logic();
       let ahead = 0;
-      if (s.hasStarted && s.finishFrames == null && t.offset !== Infinity)
-        ahead = Math.max(0, Math.min(MAX_AHEAD_MS, performance.now() - t.offset - s.frames + LATENCY_MS)) / 1000;
-      const target = {
-        p: { x: s.position.x + t.v.x * ahead, y: s.position.y + t.v.y * ahead, z: s.position.z + t.v.z * ahead },
-        q: turned(s.quaternion, t.w, ahead),
-      };
+      if (s.hasStarted && s.finishFrames == null && t.offset !== Infinity) ahead = X.collide_ahead(performance.now(), t.offset, s.frames);
+      // the pose to show: the prediction at once (snap), else the one shown so far moved to it, by the module
       const snap = t.snap || t.shown == null;
-      if (snap) t.shown = target;
-      else {
-        const k = 1 - Math.exp(-dt * CATCH_UP), p = t.shown.p;
-        p.x += t.v.x * dt; p.y += t.v.y * dt; p.z += t.v.z * dt;
-        p.x += (target.p.x - p.x) * k; p.y += (target.p.y - p.y) * k; p.z += (target.p.z - p.z) * k;
-        t.shown.q = blend(turned(t.shown.q, t.w, dt), target.q, k);
+      const ptr = buffer('place', 20), io = f64(ptr, 20);
+      const sp = s.position, sq = s.quaternion;
+      io[0] = sp.x; io[1] = sp.y; io[2] = sp.z; io[3] = sq.x; io[4] = sq.y; io[5] = sq.z; io[6] = sq.w;
+      io[7] = t.v.x; io[8] = t.v.y; io[9] = t.v.z; io[10] = t.w.x; io[11] = t.w.y; io[12] = t.w.z;
+      if (!snap) {
+        const shown = t.shown;
+        io[13] = shown.p.x; io[14] = shown.p.y; io[15] = shown.p.z;
+        io[16] = shown.q.x; io[17] = shown.q.y; io[18] = shown.q.z; io[19] = shown.q.w;
       }
+      X.collide_place(ptr, ahead, dt, snap ? 1 : 0);
+      t.shown = { p: { x: io[13], y: io[14], z: io[15] }, q: { x: io[16], y: io[17], z: io[18], w: io[19] } };
       t.snap = false;
       entry.car.setCarState({ ...s, position: { ...t.shown.p }, quaternion: { ...t.shown.q } }, snap);
     },
@@ -354,7 +262,7 @@
     // (moving: only cars that have started count).
     frame(session) {
       const worker = window.ApexSimWorker;
-      active = session != null && worker != null;
+      active = session != null && worker != null && logic() != null;
       if (worker != null && listening !== worker) {
         listening = worker;
         worker.addEventListener('message', e => { if (e.data != null && e.data.messageType === STATUS) physics = e.data.status; });
@@ -367,15 +275,16 @@
         if (session == null) tracks.clear();
         return;
       }
-      const cars = [], f = { fx: 0, fz: 1 };
+      const cars = [], hp = buffer('heading', 2), f = f64(hp, 2);
+      f[0] = 0; f[1] = 1;
       for (const [id, entry] of session.remotes) {
         ids.set(entry, id);
         const t = tracks.get(id);
         if (t == null || t.shown == null || t.last.finishFrames != null || !session.solid(id)) continue;
         if (session.moving && !t.last.hasStarted) continue;
-        heading(t.shown.q, f);
+        heading(t.shown.q, hp);
         const moving = t.last.hasStarted;
-        cars.push({ id, epoch: t.epoch, x: t.shown.p.x, y: t.shown.p.y, z: t.shown.p.z, fx: f.fx, fz: f.fz,
+        cars.push({ id, epoch: t.epoch, x: t.shown.p.x, y: t.shown.p.y, z: t.shown.p.z, fx: f[0], fz: f[1],
           vx: moving ? t.v.x : 0, vz: moving ? t.v.z : 0, spin: moving ? t.w.y : 0 });
       }
       for (const id of [...tracks.keys()]) if (!session.remotes.has(id)) tracks.delete(id);

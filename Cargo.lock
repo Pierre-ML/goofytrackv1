@@ -1604,6 +1604,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "goofy-logic"
+version = "0.1.0"
+
+[[package]]
 name = "goofy-models"
 version = "0.1.0"
 dependencies = [

@@ -17,7 +17,7 @@ pub fn worker(ctx: &Ctx) -> Result<Vec<Patch>> {
         Patch::replace(
             r"collision and gravel code are loaded next to the physics (renamed goofytrack_physics by the build)",
             r#"importScripts("lib/polytrack_physics.js");"#,
-            r#"importScripts("lib/goofytrack_physics.js","apex-collide.js","apex-sand.js","apex-endurance.js");"#,
+            r#"importScripts("lib/goofytrack_physics.js","apex-logic.js","apex-collide.js","apex-sand.js","apex-endurance.js");"#,
         ),
         Patch::replace(
             r"the worker receives the other cars from the page",

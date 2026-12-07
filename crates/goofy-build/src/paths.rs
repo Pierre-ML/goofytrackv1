@@ -118,6 +118,22 @@ pub fn originals() -> PathBuf {
 
 // ---------------------------------------------------------------- outputs
 
+/// The wasm module `cargo build -p goofy-logic --release --target wasm32-unknown-unknown` makes (`CARGO_TARGET_DIR` respected).
+pub fn logic_wasm() -> PathBuf {
+    let target = match std::env::var_os("CARGO_TARGET_DIR") {
+        Some(dir) if !dir.is_empty() => {
+            let dir = PathBuf::from(dir);
+            if dir.is_absolute() {
+                dir
+            } else {
+                std::env::current_dir().unwrap_or_default().join(dir)
+            }
+        }
+        _ => root().join("target"),
+    };
+    target.join("wasm32-unknown-unknown").join("release").join("goofy_logic.wasm")
+}
+
 /// The built game: `public/game/`, which the Tauri app copies and serves at `/game/index.html`.
 /// `GOOFY_GAME_OUT` builds it somewhere else.
 pub fn out() -> PathBuf {

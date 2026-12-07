@@ -21,12 +21,16 @@
 // page works the fuel and the tyres out from the car's state, and tells the worker what to let through.
 // Endurance laps are never records (apex-room.js), so filtering the controls changes no record.
 //
+// The calculation (the setup curves, the fuel and the tyre wear, the filter of the controls, the limits told to the worker)
+// is written in Rust (crates/goofy-logic/src/endurance.rs, compiled to goofy_logic.wasm and loaded by apex-logic.js, which
+// gives ApexLogic.exports.endurance_*). This file keeps the glue: the messages page <-> worker, the pit lane state machine
+// with its texts, the gauge and the setup picker.
+//
 // The same file is loaded by the page (index.html) and by the physics worker (importScripts, patch_bundle.js).
 (() => {
   'use strict';
 
   const MESSAGE = 'apexEndurance';
-  const CYCLE = 20;                  // steps: the pattern of what is let through repeats every 20 ms
 
   // ================================================================== physics worker
   if (typeof importScripts === 'function') {
@@ -42,14 +46,13 @@
         return true;
       },
       controls(car, c) {
-        if (params == null) return c;
-        const s = cars.get(car.id), speed = s ? s.speed : 0, phase = car.frames % CYCLE;
-        let up = c.up && phase < params.throttle * CYCLE;
-        if (params.vmax > 0 && speed > params.vmax) up = false;
-        const turn = (car.frames + 7) % CYCLE < params.steer * CYCLE;
-        // under BRAKE_SPEED the brake key reverses the car: left alone
-        const down = c.down && (speed < 5 || (car.frames + 13) % CYCLE < params.brake * CYCLE);
-        return { up, right: c.right && turn, down, left: c.left && turn, reset: c.reset };
+        const L = self.ApexLogic && self.ApexLogic.exports;
+        if (params == null || L == null) return c;
+        const s = cars.get(car.id), speed = s ? s.speed : 0;
+        // bits: 1 up, 2 right, 4 down, 8 left
+        const m = L.endurance_controls(c.up ? 1 : 0, c.right ? 1 : 0, c.down ? 1 : 0, c.left ? 1 : 0, car.frames, speed,
+          params.throttle, params.steer, params.brake, params.vmax);
+        return { up: (m & 1) !== 0, right: (m & 2) !== 0, down: (m & 4) !== 0, left: (m & 8) !== 0, reset: c.reset };
       },
       afterStep(M, car, ptr) {
         if (params == null) return;
@@ -59,7 +62,8 @@
         let s = cars.get(car.id);
         if (s == null) cars.set(car.id, s = { x, y, z, speed: 0 });
         const moved = Math.hypot(x - s.x, y - s.y, z - s.z);
-        s.speed = Number.isFinite(moved) && moved < 1 ? moved * 1000 : 0;   // m/s (a respawn jumps: not a speed)
+        const L = self.ApexLogic && self.ApexLogic.exports;
+        s.speed = L ? L.endurance_speed(moved) : 0;   // m/s (a respawn jumps: not a speed)
         s.x = x; s.y = y; s.z = z;
       },
     };
@@ -70,33 +74,30 @@
   const french = () => String(window.apexLanguage || navigator.language || '').toLowerCase().startsWith('fr');
   const tr = (fr, en) => (french() ? fr : en);
 
-  const BURN = 0.32;                 // litres per second at full throttle
-  const IDLE_BURN = 0.02;            // litres per second off the throttle
   const RESERVE = 0.15;              // share of the tank: the warning
   const WORN_ALERT = 0.75;           // tyre wear at which a pit stop is advised (window.ApexAlert)
-  const REFUEL = 6;                  // litres per second, stopped in the pits
   const TYRE_STOP = 4000;            // ms stopped in the pits for new tyres
   const STOPPED_KMH = 3;
   const PIT_LIMIT_KMH = 100;          // in the pit lane, kept by the drivers themselves
   const OVER_GRACE = 2000;           // ms over it in one visit of the pit lane before a penalty
   const STOP_GO = 5000;              // ms the car is held in its box for a penalty, before the stop proper
   const PENALTY_MS = 10000;          // a penalty still owed at the end of the race, on the result (apex-room.js)
-  const HOLD_KMH = 0.5;              // the throttle cut above this: the car held in its box
-  const TYRE_LIFE = 18000;           // metres on a set of tyres, before the wear multiplier (about 5.5 laps of Forest Speedway)
-  const DRY_THROTTLE = 0.3, DRY_KMH = 60;   // an empty tank: the car crawls back to the pits
   // the setup: three gauges of 0 to MAX points, BUDGET in all
   const AXES = ['tank', 'engine', 'tyres'], MAX = 10, BUDGET = 15;
   const DEFAULT_SETUP = { tank: 5, engine: 5, tyres: 5 };
   const SETUP_KEY = 'goofytrack.enduranceSetup';   // the last setup, for the next race (this browser only)
   // what the gauges do to the car: tank in litres, the share of the physics steps the throttle works on, fuel burnt
   // (x the base), tyre wear (x the base), how much the brakes fade as the tyres wear
-  const setupParams = u => ({
-    tank: 45 + 7 * u.tank,
-    throttle: 0.86 + 0.014 * u.engine,
-    burn: 0.8 + 0.05 * u.engine,
-    wear: 1.2 - 0.09 * u.tyres,
-    brakeFade: 0.45 - 0.035 * u.tyres,
-  });
+  // (the curves are in endurance.rs; null while goofy_logic.wasm is not loaded)
+  let setupBuffer = 0;
+  const setupParams = u => {
+    const L = window.ApexLogic && window.ApexLogic.exports;
+    if (L == null) return null;
+    if (setupBuffer === 0) setupBuffer = L.alloc_f64(5);
+    L.endurance_setup_params(u.tank, u.engine, u.tyres, setupBuffer);
+    const o = window.ApexLogic.f64(setupBuffer, 5);
+    return { tank: o[0], throttle: o[1], burn: o[2], wear: o[3], brakeFade: o[4] };
+  };
   // any setup made valid: whole points, 0 to MAX each, BUDGET in all (the points over or missing taken from or given to
   // the other gauges)
   function strategyOf(x) {
@@ -143,7 +144,9 @@
   // ---------------------------------------------------------------- the race
   const RACE_MODEL = 15;             // minutes: the race the setups are balanced on
   function start(strategy, minutes) {
-    const u = strategyOf(strategy || savedSetup()), s = { ...setupParams(u) };   // not confirmed in time: the setup last shown
+    const u = strategyOf(strategy || savedSetup()), q = setupParams(u);   // not confirmed in time: the setup last shown
+    if (q == null) { console.error('ApexEndurance: goofy_logic.wasm is not loaded'); return; }
+    const s = { ...q };
     const pace = minutes > 0 && minutes < RACE_MODEL ? RACE_MODEL / minutes : 1;
     s.burn *= pace; s.wear *= pace;
     car = { strategy: u, params: s, fuel: s.tank, wear: 0, lastFrames: -1, last: null, stoppedAt: 0, pitTyres: false, status: null, alert: false,
@@ -160,8 +163,10 @@
   // Every frame of the race, after the lights: state is the car's, pit(p) says where p is in the pit lane: null (not in
   // it), or { zone: 'box' (in the driver's own box) or 'lane' (anywhere else in it), toBox: metres along the lane to
   // the driver's box (null: no box of their own, any box will do) }. box: the driver's box, { n, name, css } or null
+  let limitsBuffer = 0;
   function frame(state, pit, box) {
-    if (car == null) return;
+    const L = window.ApexLogic && window.ApexLogic.exports;
+    if (car == null || L == null) return;
     const s = car.params, kmh = Math.abs(state.speedKmh || 0);
     const dt = car.lastFrames < 0 ? 0 : state.frames - car.lastFrames;
     car.lastFrames = state.frames;
@@ -171,19 +176,16 @@
     // (frames can come slowly, a hidden window say: the race time gone by still counts, up to 2 s at once)
     if (ticking) {
       const c = state.controls || {};
-      car.fuel = Math.max(0, car.fuel - (c.up ? BURN * s.burn : IDLE_BURN) * dt / 1000);
+      car.fuel = L.endurance_fuel_burn(car.fuel, c.up ? 1 : 0, s.burn, dt);
       const metres = last ? Math.hypot(p.x - last.x, p.y - last.y, p.z - last.z) : 0;
-      if (metres < Math.max(20, kmh / 3.6 * dt / 1000 * 2)) {          // more than that: a respawn, not a drive
-        // cornering and braking at speed wear the tyres faster than rolling along
-        const effort = 1 + (c.down && kmh > 60 ? 1.5 : 0) + ((c.left || c.right) && kmh > 120 ? 0.6 : 0);
-        car.wear = Math.min(1, car.wear + metres * effort * s.wear / TYRE_LIFE);
-      }
+      // (a distance too long for the time: a respawn, not a drive, the wear is left alone)
+      car.wear = L.endurance_tyre_wear(car.wear, metres, kmh, c.down ? 1 : 0, c.left ? 1 : 0, c.right ? 1 : 0, dt, s.wear);
     }
     // the speed limit of the pit lane: OVER_GRACE over it in one visit, and a stop-and-go is owed
     const inLane = zone != null;
     if (inLane && !car.inLane) { car.over = 0; car.flagged = false; }
     car.inLane = inLane;
-    if (inLane && kmh > PIT_LIMIT_KMH + 0.5 && ticking) {
+    if (inLane && L.endurance_over_limit(kmh) && ticking) {
       car.over += dt;
       if (car.over >= OVER_GRACE && !car.flagged) { car.flagged = true; car.penalties++; }
     }
@@ -203,7 +205,7 @@
       } else {
         if (car.stoppedAt === 0) car.stoppedAt = performance.now();
         const stopped = performance.now() - car.stoppedAt;
-        if (stopped > 600 && ticking) car.fuel = Math.min(s.tank, car.fuel + REFUEL * dt / 1000);
+        if (stopped > 600 && ticking) car.fuel = L.endurance_refuel(car.fuel, s.tank, dt);
         if (stopped >= TYRE_STOP && !car.pitTyres) { car.wear = 0; car.pitTyres = true; }
         car.status = car.fuel < s.tank - 0.05 || !car.pitTyres
           ? tr('STAND · ravitaillement', 'PIT STOP · refuelling') + (car.pitTyres ? '' : '  ·  ' + tr('pneus', 'tyres') + ' ' + Math.max(0, Math.ceil((TYRE_STOP - stopped) / 1000)) + ' s')
@@ -216,7 +218,7 @@
     }
     if (inLane && car.status == null) {
       if (car.flagged && car.over >= OVER_GRACE) { car.alert = true; car.status = tr('PÉNALITÉ · stop-and-go au prochain arrêt', 'PENALTY · stop-and-go at the next stop'); }
-      else if (kmh > PIT_LIMIT_KMH + 0.5) { car.alert = true; car.status = tr('TROP VITE', 'TOO FAST') + ' · ' + PIT_LIMIT_KMH + ' km/h · ' + (Math.max(0, OVER_GRACE - car.over) / 1000).toFixed(1) + ' s'; }
+      else if (L.endurance_over_limit(kmh)) { car.alert = true; car.status = tr('TROP VITE', 'TOO FAST') + ' · ' + PIT_LIMIT_KMH + ' km/h · ' + (Math.max(0, OVER_GRACE - car.over) / 1000).toFixed(1) + ' s'; }
       else {
         const to = where.toBox;
         car.status = tr('STANDS', 'PIT LANE') + ' ' + PIT_LIMIT_KMH + ' km/h' + (box && to != null ? '  ·  BOX ' + box.n + (to > 2 ? ' ' + tr('dans', 'in') + ' ' + Math.round(to) + ' m' : to < -2 ? ' ' + tr('dépassé', 'passed') : '') : '');
@@ -236,12 +238,10 @@
     if (car.advised && car.fuel >= s.tank * RESERVE && car.wear < WORN_ALERT) car.advised = false;
 
     const grip = 1 - car.wear;
-    tell({
-      throttle: dry ? DRY_THROTTLE : s.throttle,
-      steer: 1 - 0.35 * car.wear,
-      brake: 1 - s.brakeFade * car.wear,
-      vmax: (hold ? HOLD_KMH : dry ? DRY_KMH : 0) / 3.6,
-    });
+    if (limitsBuffer === 0) limitsBuffer = L.alloc_f64(4);
+    L.endurance_limits(dry ? 1 : 0, hold ? 1 : 0, car.wear, s.throttle, s.brakeFade, limitsBuffer);
+    const o = window.ApexLogic.f64(limitsBuffer, 4);
+    tell({ throttle: o[0], steer: o[1], brake: o[2], vmax: o[3] });
     renderGauge(s, grip, box);
   }
 
@@ -307,7 +307,7 @@
       tyres: [tr('Pneus et freins', 'Tyres and brakes'), tr('Des pneus qui s\'usent moins vite, des freins qui tiennent.', 'Tyres that wear more slowly, brakes that hold on.')],
     };
     // what a gauge gives, in the car's own terms
-    const effect = (a, q) => a === 'tank' ? Math.round(q.tank) + ' L'
+    const effect = (a, q) => q == null ? '' : a === 'tank' ? Math.round(q.tank) + ' L'
       : a === 'engine' ? Math.round(q.throttle * 100) + ' %  ·  ' + tr('conso', 'burn') + ' ×' + q.burn.toFixed(2)
       : tr('usure', 'wear') + ' ×' + q.wear.toFixed(2);
     const gauges = el(box, 'div', 'gauges');

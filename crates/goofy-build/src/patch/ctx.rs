@@ -136,7 +136,7 @@ impl Ctx {
             });
         }
 
-        // Monaco GP has a mesh of its own for the road with its pit lane open (tools/make_monaco.js); on the circuits
+        // Monaco GP has a mesh of its own for the road with its pit lane open (goofy-circuits monaco); on the circuits
         // of tracks::CIRCUITS it is the road without the wall nobody sees that closes the pit lane (its road mesh
         // alone, not the "Invisible" one). Its checksum is in tracks/<circuit>/checksums.json too.
         let mut open_pits = Vec::new();

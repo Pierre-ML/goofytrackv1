@@ -96,7 +96,7 @@ pub fn scenery(ctx: &Ctx) -> Result<Vec<Patch>> {
             r#"const e=(0,s.gn)(this,A,"f").geometry;if(!(e.attributes.position instanceof o.THS))throw new Error("Vertices must use BufferAttribute");return Array.from(e.attributes.position.array)}getMountainOffset"#,
             r#"const e=(0,s.gn)(this,A,"f").userData.apexPhysics||(0,s.gn)(this,A,"f").geometry;if(!(e.attributes.position instanceof o.THS))throw new Error("Vertices must use BufferAttribute");return Array.from(e.attributes.position.array)}getMountainOffset"#,
         ),
-        // A circuit with land of its own, solid (Forest Speedway, tools/make_circuit.js), has no mountains at all: the game's
+        // A circuit with land of its own, solid (Forest Speedway, goofy-circuits circuit), has no mountains at all: the game's
         // ring of them, hidden under its scenery, would still stand across its road and its land as invisible hills. The
         // track's bounds say so (from its parts); the game, and the check of records, make the mountains from them.
         Patch::replace(

@@ -1,4 +1,4 @@
-//! Petite boîte à outils de maillage procédural (port de `sources/meshlib.js`).
+//! Petite boîte à outils de maillage procédural (port de l'ancien `sources/meshlib.js`).
 //! Repère du châssis : +x à gauche, +y en haut, +z vers l'avant.
 //! Les calculs sont en f64 comme en JavaScript ; les conversions en f32 se font à l'écriture du GLB.
 

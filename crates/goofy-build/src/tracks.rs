@@ -1,5 +1,5 @@
-//! The tracks shipped with the mod (sources/tracks/index.js) and the circuits built from real places
-//! (sources/tools/circuits.js), as data.
+//! The tracks shipped with the mod (ported from the former sources/tracks/index.js) and the circuits built from real places
+//! (the former sources/tools/circuits.js), as data.
 
 /// A track shipped with the mod. The build copies it next to the game's official tracks and lists it in the
 /// official track list, under its own group.
@@ -125,7 +125,7 @@ pub struct Circuit {
     pub stunt: bool,
 }
 
-/// In the order of sources/tools/circuits.js.
+/// In the order of the former sources/tools/circuits.js.
 pub const CIRCUITS: [Circuit; 6] = [
     Circuit {
         key: "montbeliard",

@@ -1,4 +1,4 @@
-//! Port de `make_livery_map.js` : les cartes de livrée, une image simple de l'endroit où chaque partie de la voiture
+//! Port de l'ancien `make_livery_map.js` : les cartes de livrée, une image simple de l'endroit où chaque partie de la voiture
 //! tombe sur l'image 1024 x 1024 d'un motif (une par carrosserie), lue dans le `car.glb` construit. Chaque zone a sa
 //! couleur plate et son nom, sur une grille tous les 128 px.
 //!

@@ -28,7 +28,7 @@ fn livery_maps_svg() {
     let dir = tempfile::tempdir().unwrap();
     livery_map::run(&root(), dir.path()).unwrap();
     // Les svg de docs/images sont plus anciens que le car.glb actuel (faits avec la 2.20.1) : la référence est la
-    // sortie de l'ancien outil Node (`node sources/tools/make_livery_map.js`) sur le car.glb d'aujourd'hui.
+    // sortie de l'ancien outil Node (`make_livery_map.js` de l'ancien outillage Node) sur le car.glb d'aujourd'hui.
     for f in ["standard", "mp4_7a", "r26"] {
         let file = format!("livery_map_{f}.svg");
         let got = std::fs::read(dir.path().join(&file)).unwrap();

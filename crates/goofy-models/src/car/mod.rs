@@ -1,4 +1,4 @@
-//! Le modèle F1 de la voiture du mod (port de `sources/build_car.js`).
+//! Le modèle F1 de la voiture du mod (port de l'ancien `sources/build_car.js`).
 //!
 //! Remplace les maillages « Body » et « Suspension » du car.glb d'origine, ajoute les ailerons (Wing0.., un maillage
 //! par style), les carrosseries d'icône, les jantes et les échappements, et laisse tout le reste (forme de

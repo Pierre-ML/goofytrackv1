@@ -1,4 +1,4 @@
-//! Les motifs de livrée du corps F1 (port de `sources/build_patterns.js`) : les 16 du jeu, puis ceux du mod.
+//! Les motifs de livrée du corps F1 (port de l'ancien `sources/build_patterns.js`) : les 16 du jeu, puis ceux du mod.
 //!
 //! Espace de texture (1024 x 1024) : X suit l'angle autour du corps (512 = axe central, les flancs plus loin),
 //! Y va du nez (0) à la queue (1024). Rouge = couleur primaire, vert = couleur secondaire ; les icônes ont aussi

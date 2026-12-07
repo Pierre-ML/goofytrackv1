@@ -274,7 +274,7 @@ fn copy_assets(app: &Path) -> Result<()> {
         "goofytrack_results.mp3",  // "RÉSULTATS" by Teknah (results, podium)
         "goofytrack_galactiv.mp3", // "GALACTIV" by Teknah (the menus, in turn with "Vroum Vroum")
         "goofytrack_shop.mp3",     // "EMPTY" by Teknah (the Boutique)
-        "engine_mp4_7a.wav",       // the MP4/7A body's V12 (tools/make_engine_sound.js)
+        "engine_mp4_7a.wav",       // the MP4/7A body's V12 (goofy-assets engine-sound)
         "engine_r26.wav",          // the R26 body's V8
         "engine_laguna.wav",       // the Laguna's V6 dCi
         "engine_calibra.wav",      // the Calibra's 2.0 16V

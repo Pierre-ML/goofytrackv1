@@ -1,5 +1,5 @@
 //! Parité avec la sortie de référence du build Node (`target/reference-game/`) : `build_car` et `build_patterns`
-//! doivent produire les mêmes octets que `sources/build_car.js` et `sources/build_patterns.js`.
+//! doivent produire les mêmes octets que les anciens `build_car.js` et `build_patterns.js`.
 
 use std::fs;
 use std::path::{Path, PathBuf};

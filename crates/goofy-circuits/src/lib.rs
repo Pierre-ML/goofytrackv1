@@ -1,5 +1,5 @@
 //! The circuits of the GoofyTrack mod, built from their real or drawn lines: Rust port of the Node tools of
-//! `sources/tools/` (make_circuit, make_monaco, make_stunt, forest_design, town_osm, heights, pit_lane, circuits),
+//! the former `sources/tools/` (make_circuit, make_monaco, make_stunt, forest_design, town_osm, heights, pit_lane, circuits),
 //! with the same files out, byte for byte.
 
 pub mod circuit;

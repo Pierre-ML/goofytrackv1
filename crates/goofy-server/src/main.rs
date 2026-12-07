@@ -1,6 +1,6 @@
 // GoofyTrack server: the matchmaking of the rooms (signaling.rs), the leaderboards (records/), the accounts and their
 // encrypted saves (accounts/), the Goofy Coins (economy/) and the Marché (market/), the Track of the Week (weekly.rs)
-// and the time trial tournaments (tournaments/). The Rust port of sources/server/server.js: the same routes, the
+// and the time trial tournaments (tournaments/). The Rust port of the former sources/server/server.js: the same routes, the
 // same JSON, the same files and gists, so the game sees no difference.
 //
 //   GET  /iceServers           STUN / TURN servers the players use to reach each other

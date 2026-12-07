@@ -62,7 +62,7 @@ pub fn garage_over_game(ctx: &Ctx) -> Result<Vec<Patch>> {
 pub fn music(ctx: &Ctx) -> Result<Vec<Patch>> {
     let _ = ctx;
     Ok(vec![
-        // "Vroum Vroum" by Teknah, copied next to the game's own music by build.js
+        // "Vroum Vroum" by Teknah, copied next to the game's own music by the build
         Patch::replace(
             r"the mod's music",
             r#"l.load("music",["audio/music.ogg","audio/music.mp3"])"#,
@@ -120,7 +120,7 @@ pub fn account(ctx: &Ctx) -> Result<Vec<Patch>> {
 pub fn footer(ctx: &Ctx) -> Result<Vec<Patch>> {
     let _ = ctx;
     Ok(vec![
-        // the mod's credits, the game's copyright and the music (the mod's own, see build.js); no outside links
+        // the mod's credits, the game's copyright and the music (the mod's own, see the build); no outside links
         Patch::replace(
             "main menu footer: mod credits instead of the social links",
             r#"const t=document.createElement("a");t.href="https://www.kodub.com",t.target="_blank",t.textContent="© 2026 kodub.com - "+e.get("Version")+" 0.6.3",(0,R.gn)(this,_h,"f").appendChild(t);const n=document.createElement("a");n.href="https://opengameart.org/content/sci-fi-theme-1",n.target="_blank",n.textContent='OpenGameArt.org "Sci-fi Theme" by Maou (CC-BY 4.0)',(0,R.gn)(this,_h,"f").appendChild(n);{const e=document.createElement("div");e.className="social-links",(0,R.gn)(this,_h,"f").appendChild(e);{const t=document.createElement("a");t.href="https://www.kodub.com/googleplay/polytrack",t.target="_blank",e.appendChild(t);const n=document.createElement("img");(0,R.gn)(this,ph,"f").hasLoaded()||(n.classList.add("loading"),n.addEventListener("load",(()=>{n.classList.remove("loading")}))),n.src="images/google_play.svg",t.appendChild(n)}const t=document.createElement("a");t.href="https://www.kodub.com/discord/polytrack",t.target="_blank",e.appendChild(t);const n=document.createElement("img");(0,R.gn)(this,ph,"f").hasLoaded()||(n.classList.add("loading"),n.addEventListener("load",(()=>{n.classList.remove("loading")}))),n.src="images/discord.svg",t.appendChild(n);const i=document.createElement("a");i.href="https://www.kodub.com/reddit/polytrack",i.target="_blank",e.appendChild(i);const r=document.createElement("img");(0,R.gn)(this,ph,"f").hasLoaded()||(r.classList.add("loading"),r.addEventListener("load",(()=>{r.classList.remove("loading")}))),r.src="images/reddit.svg",i.appendChild(r)}}"#,

@@ -1,4 +1,4 @@
-//! The patches to the game's bundle (sources/patch_bundle.js): adds the hooks of the mod's scripts to the game's
+//! The patches to the game's bundle (ported from the former sources/patch_bundle.js): adds the hooks of the mod's scripts to the game's
 //! main bundle, its physics worker, its editor and its garage, which are minified. Always patches from the pristine
 //! copies in the build cache, so it can be run again safely.
 //!

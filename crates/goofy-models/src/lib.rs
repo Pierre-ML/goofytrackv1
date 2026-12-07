@@ -1,5 +1,5 @@
 //! Génération des modèles du mod GoofyTrack : le modèle 3D de la voiture (`car.glb`) et les motifs de livrée
-//! (SVG). Port en Rust de `sources/build_car.js`, `sources/meshlib.js` et `sources/build_patterns.js`, avec la
+//! (SVG). Port en Rust des anciens `sources/build_car.js`, `sources/meshlib.js` et `sources/build_patterns.js`, avec la
 //! même sortie, octet pour octet.
 
 mod car;

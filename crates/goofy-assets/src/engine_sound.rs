@@ -1,4 +1,4 @@
-//! Port de `make_engine_sound.js` : les sons de moteur des carrosseries (inventés ici) dans
+//! Port de l'ancien `make_engine_sound.js` : les sons de moteur des carrosseries (inventés ici) dans
 //! `assets/audio/engine_<nom>.wav`. Le jeu les boucle et les accélère avec la voiture. Chacun est fait de raies
 //! espacées de UNIT (PROFILE, en dB sous la plus forte, la FIRE-ième) sur un souffle de bruit battant avec les
 //! allumages. Chaque fréquence est un nombre entier de cycles dans la boucle, d'où l'absence de clic au bouclage.

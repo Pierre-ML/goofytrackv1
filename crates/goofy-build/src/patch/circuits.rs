@@ -34,7 +34,7 @@ pub fn circuits(ctx: &Ctx) -> Result<Vec<Patch>> {
                 "]",
             ],
         ),
-        // the road may have walls nobody sees, in a mesh of its own (tools/make_circuit.js)
+        // the road may have walls nobody sees, in a mesh of its own (goofy-circuits circuit)
         // the road with its pit lane open (OPEN_PITS)
         Patch::replace(
             "circuit track parts are registered",
@@ -77,7 +77,7 @@ fn registered_parts(ctx: &Ctx) -> Result<String> {
         let [road, start, checkpoint, finish] = c.ids()?;
         let detector = |kind: &str| Ok::<_, anyhow::Error>(format!("{{type:o.A.{kind},center:[0,3.5,0],size:[{},7,1]}}", c.gate_width()?));
         let road_tiles = road_tiles(c)?;
-        // the road may have walls nobody sees, in a mesh of its own (tools/make_circuit.js)
+        // the road may have walls nobody sees, in a mesh of its own (goofy-circuits circuit)
         let part = |kind: &str, id: i64, rest: &str| {
             let invisible = if kind == "Road" && c.has_hidden_walls() {
                 format!(r#",["{name}","{name}RoadInvisible"]"#)

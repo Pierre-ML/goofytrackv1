@@ -1,4 +1,4 @@
-//! Port de `make_icns.js` : l'icône macOS `.icns` à partir des images PNG de l'icône Windows `.ico`.
+//! Port de l'ancien `make_icns.js` : l'icône macOS `.icns` à partir des images PNG de l'icône Windows `.ico`.
 
 use anyhow::{bail, Context, Result};
 use std::collections::HashMap;

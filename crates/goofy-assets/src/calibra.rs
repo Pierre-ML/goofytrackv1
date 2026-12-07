@@ -1,4 +1,4 @@
-//! Port de `make_calibra.js` : la carrosserie de l'Opel Calibra 1990 (un OBJ exporté de 3ds Max, en centimètres,
+//! Port de l'ancien `make_calibra.js` : la carrosserie de l'Opel Calibra 1990 (un OBJ exporté de 3ds Max, en centimètres,
 //! z en haut, l'avant vers -y) devient `assets/models/calibra.bin` (format LGN1, voir `bin_format`).
 //!
 //! Seul l'extérieur est gardé (ni roues, ni freins, ni intérieur). Chaque face prend la classe de sa matière (et de

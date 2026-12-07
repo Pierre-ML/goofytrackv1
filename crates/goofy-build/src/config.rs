@@ -1,4 +1,4 @@
-//! Settings of the build (sources/config.js): the PolyTrack version the patches target, the chunks they transform,
+//! Settings of the build (the former sources/config.js): the PolyTrack version the patches target, the chunks they transform,
 //! the mod's name and version and the servers it talks to.
 
 use std::fs;

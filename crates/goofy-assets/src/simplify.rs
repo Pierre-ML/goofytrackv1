@@ -1,4 +1,4 @@
-//! Port de `simplify.js` : simplification de maillage par erreur quadrique (Garland et Heckbert). Les arêtes sont
+//! Port de l'ancien `simplify.js` : simplification de maillage par erreur quadrique (Garland et Heckbert). Les arêtes sont
 //! contractées, les moins chères d'abord, jusqu'à ce que le maillage n'ait plus que `target` triangles. Les arêtes
 //! ouvertes sont tenues par des plans qui les traversent ; une contraction qui retournerait une face, ou joindrait
 //! deux nappes, est refusée.

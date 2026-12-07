@@ -4,7 +4,7 @@
 //! - forest, monaco, coaster : identiques aux fichiers commites de `assets/tracks/`.
 //! - montbeliard, strasbourg, dijon, spa : les fichiers commites datent d'une version plus ancienne des scripts
 //!   (pas de materiau Sand ni de cles terrain/sand ; spa a un autre algorithme de pente). On compare donc au
-//!   sha256 de la sortie des scripts Node actuels (`node sources/tools/make_circuit.js <circuit>`).
+//!   sha256 de la sortie des scripts Node actuels (`make_circuit.js <circuit>` de l'ancien outillage Node).
 //! - `checksums.json` est calcule dans le jeu : on verifie seulement qu'il existe.
 
 use goofy_circuits::{circuit, forest, monaco, paths::{repo_root, Dirs}, stunt};

@@ -1,4 +1,4 @@
-//! Port de `make_laguna.js` : la carrosserie de la Renault Laguna Coupé 2008 (un OBJ exporté de SketchUp, ses
+//! Port de l'ancien `make_laguna.js` : la carrosserie de la Renault Laguna Coupé 2008 (un OBJ exporté de SketchUp, ses
 //! textures à côté) devient `assets/models/laguna.bin` (format LGN1, voir `bin_format`).
 //!
 //! Seul l'extérieur est gardé. Chaque face de la carrosserie prend la classe de la couleur que sa texture montre

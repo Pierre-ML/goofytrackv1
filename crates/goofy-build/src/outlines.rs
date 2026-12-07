@@ -1,5 +1,5 @@
 //! The outline of each circuit of the mod, as a small SVG path (24 x 24, north up like a map): drawn on the gold P1
-//! badges (apex-account.js). The build hands them to the game with the mod's tracks (sources/track_outlines.js).
+//! badges (apex-account.js). The build hands them to the game with the mod's tracks (ported from the former sources/track_outlines.js).
 //!
 //! The circuits keep their centre line in `tracks/<name>/<name>.json` (`fine`: `[x, z, ...]` on the ground, with
 //! `north`, the real north as a direction of the game's x, z); Goofy Coaster's is `[x, y, z, ...]` in 3D. Killer

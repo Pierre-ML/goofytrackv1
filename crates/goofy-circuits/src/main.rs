@@ -1,4 +1,4 @@
-//! `goofy-circuits <command> ...` : les outils de circuits (port des scripts Node de `sources/tools/`).
+//! `goofy-circuits <command> ...` : les outils de circuits (port des scripts Node de l'ancien `sources/tools/`).
 
 use anyhow::{bail, Result};
 use goofy_circuits::{circuit, circuits, forest, heights, monaco, osm, paths::Dirs, stunt};

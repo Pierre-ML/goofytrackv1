@@ -1,4 +1,4 @@
-//! The pieces of minified code and the data the patches share (sources/patch_bundle.js, top).
+//! The pieces of minified code and the data the patches share (ported from the former sources/patch_bundle.js, top).
 
 use std::collections::BTreeMap;
 
@@ -78,7 +78,7 @@ pub fn wing_set(body: &str) -> String {
 /// The rims whose tyres are lettered: on the side the game mirrors, turned round instead (build_car.js).
 pub const TURNED_RIMS_JSON: &str = "[12,13,18]";
 
-/// The engine's sound by body (build_car.js), in audio/ (tools/make_engine_sound.js); the others have the game's.
+/// The engine's sound by body (build_car.js), in audio/ (goofy-assets engine-sound); the others have the game's.
 pub const ENGINE_SOUNDS: [(u32, &str); 4] = [(1, "engine_mp4_7a"), (2, "engine_r26"), (3, "engine_laguna"), (4, "engine_calibra")];
 pub const ENGINE_SOUNDS_JSON: &str = r#"{"1":"engine_mp4_7a","2":"engine_r26","3":"engine_laguna","4":"engine_calibra"}"#;
 

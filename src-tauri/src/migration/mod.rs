@@ -1,41 +1,25 @@
-// Takes over the saves of the Electron app (GoofyTrack up to 2.29).
-//
-// They live in the localStorage of the old Electron profile, origin file://, which Chromium keeps in a LevelDB
-// (<profile>/Local Storage/leveldb). The Tauri game has another origin: the entries are read here and written once by
-// shim.js into the new localStorage. Nothing in here may stop the game from starting: any failure gives None.
+//! Takes over the saves of the Electron app (GoofyTrack up to 2.29).
+//!
+//! They live in the localStorage of the old Electron profile, origin file://, which Chromium keeps in a LevelDB
+//! (<profile>/Local Storage/leveldb). The Tauri game has another origin: the entries are read here and written once by
+//! shim/electron.js into the new localStorage. Nothing in here may stop the game from starting: any failure gives None.
+//!
+//! - `leveldb` : decoding of the Chromium keys and values;
+//! - `commands` : Tauri command that marks the saves as taken.
+
+pub mod commands;
+mod leveldb;
+
+use leveldb::decode_entry;
 use rusty_leveldb::{LdbIterator, Options, DB};
 use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-const KEY_PREFIX: &[u8] = b"_file://\x00";
-pub const MARKER_NAME: &str = "electron-migrated";
+const MARKER_NAME: &str = "electron-migrated";
 
 pub fn marker_path(app_data_dir: &Path) -> PathBuf {
     app_data_dir.join(MARKER_NAME)
-}
-
-/// Text stored by Chromium: `\x01` then Latin-1 bytes, or `\x00` then UTF-16LE.
-fn decode_text(data: &[u8]) -> Option<String> {
-    let (&format, rest) = data.split_first()?;
-    match format {
-        0x01 => Some(rest.iter().map(|&b| b as char).collect()),
-        0x00 => {
-            if rest.len() % 2 != 0 {
-                return None;
-            }
-            let units: Vec<u16> = rest.chunks_exact(2).map(|c| u16::from_le_bytes([c[0], c[1]])).collect();
-            String::from_utf16(&units).ok()
-        }
-        _ => None,
-    }
-}
-
-/// One LevelDB entry of the file:// origin -> (name, value); None for anything else (other origins, META:, VERSION…).
-pub fn decode_entry(key: &[u8], value: &[u8]) -> Option<(String, String)> {
-    let name = decode_text(key.strip_prefix(KEY_PREFIX)?)?;
-    let value = decode_text(value)?;
-    Some((name, value))
 }
 
 fn copy_dir(from: &Path, to: &Path) -> std::io::Result<()> {
@@ -108,59 +92,6 @@ pub fn write_marker(app_data_dir: &Path) -> std::io::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    fn utf16(s: &str, format: u8) -> Vec<u8> {
-        let mut v = vec![format];
-        for u in s.encode_utf16() {
-            v.extend_from_slice(&u.to_le_bytes());
-        }
-        v
-    }
-
-    #[test]
-    fn latin1_key_and_value() {
-        let mut key = KEY_PREFIX.to_vec();
-        key.push(0x01);
-        key.extend_from_slice(b"polytrack_v6_settings");
-        let mut value = vec![0x01];
-        value.extend_from_slice(&[b'a', 0xE9, b'z']); // "aéz"
-        assert_eq!(decode_entry(&key, &value), Some(("polytrack_v6_settings".into(), "aéz".into())));
-    }
-
-    #[test]
-    fn utf16_key_and_value() {
-        let mut key = KEY_PREFIX.to_vec();
-        key.extend(utf16("clé€", 0x00));
-        let value = utf16("valeur 🏁 €", 0x00);
-        assert_eq!(decode_entry(&key, &value), Some(("clé€".into(), "valeur 🏁 €".into())));
-    }
-
-    #[test]
-    fn mixed_encodings() {
-        let mut key = KEY_PREFIX.to_vec();
-        key.push(0x01);
-        key.extend_from_slice(b"token");
-        assert_eq!(decode_entry(&key, &utf16("é", 0x00)), Some(("token".into(), "é".into())));
-    }
-
-    #[test]
-    fn ignores_other_entries() {
-        assert_eq!(decode_entry(b"META:file://", b"\x08\x01"), None);
-        assert_eq!(decode_entry(b"VERSION", b"1"), None);
-        assert_eq!(decode_entry(b"_https://example.com\x00\x01k", b"\x01v"), None);
-        assert_eq!(decode_entry(b"_file://\x00", b"\x01v"), None); // no encoding byte
-    }
-
-    #[test]
-    fn rejects_bad_encodings() {
-        let mut key = KEY_PREFIX.to_vec();
-        key.push(0x01);
-        key.push(b'k');
-        assert_eq!(decode_entry(&key, b""), None);
-        assert_eq!(decode_entry(&key, b"\x02v"), None);
-        assert_eq!(decode_entry(&key, b"\x00a"), None); // odd UTF-16 length
-    }
-
     // cargo test -- --ignored --nocapture: reads the real Electron profile of this machine
     #[test]
     #[ignore]

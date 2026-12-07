@@ -18,3 +18,8 @@ dist/
 .astro/
 target/
 src-tauri/gen/schemas/
+
+# State of the GoofyTrack server (goofy-server, run from the repository root)
+/records.json
+/accounts.json
+/tournaments.json

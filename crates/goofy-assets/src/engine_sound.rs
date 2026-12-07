@@ -207,9 +207,9 @@ pub fn make(name: &str) -> Result<(Vec<u8>, f64, f64)> {
         .collect();
     // le sifflement des turbos, qui vacille un peu
     if let Some(w) = e.whistle {
-        for i in 0..N {
+        for (i, o) in out.iter_mut().enumerate().take(N) {
             let t = i as f64 / RATE as f64;
-            out[i] = (out[i] as f64 + w[1] * std::f64::consts::SQRT_2 * libm::sin(2.0 * PI * w[0] * t + 3.0 * libm::sin(2.0 * PI * 2.0 * t))) as f32;
+            *o = (*o as f64 + w[1] * std::f64::consts::SQRT_2 * libm::sin(2.0 * PI * w[0] * t + 3.0 * libm::sin(2.0 * PI * 2.0 * t))) as f32;
         }
     }
     // au volume voulu, les rares pics au-dessus de KNEE arrondis sous 1 (un limiteur doux)

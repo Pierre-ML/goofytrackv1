@@ -142,14 +142,12 @@ struct Land<'a> {
     i: &'a LandIn<'a>,
     boxes: HashMap<(i64, i64), Vec<usize>>,
     fine: f64,
-    sub: usize,
     x0: f64,
     z0: f64,
     x1: f64,
     z1: f64,
     cols: usize,
     rows: usize,
-    vc: usize,
     vr: usize,
     plain: f64,
     border: f64,
@@ -399,14 +397,12 @@ pub fn build(input: &LandIn, parts: &mut Parts) -> LandOut {
         i: input,
         boxes,
         fine,
-        sub,
         x0,
         z0,
         x1,
         z1,
         cols,
         rows,
-        vc,
         vr,
         plain,
         border,
@@ -585,9 +581,8 @@ pub fn build(input: &LandIn, parts: &mut Parts) -> LandOut {
             let r = (rows - 1).min(b / sub);
             let k = a * vr + b;
             let hk = land.h[k];
-            let h;
-            if !hk.is_nan() && (land.is_fine(&fine_cell, c as i64, r as i64) || a % sub == 0 || b % sub == 0) {
-                h = hk as f64;
+            let h = if !hk.is_nan() && (land.is_fine(&fine_cell, c as i64, r as i64) || a % sub == 0 || b % sub == 0) {
+                hk as f64
             } else {
                 let x = x0 + a as f64 * fine;
                 let z = z0 + b as f64 * fine;
@@ -612,8 +607,8 @@ pub fn build(input: &LandIn, parts: &mut Parts) -> LandOut {
                         }
                     }
                 }
-                h = hh;
-            }
+                hh
+            };
             out[k] = fix(h, 2);
         }
     }

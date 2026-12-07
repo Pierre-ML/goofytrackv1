@@ -15,7 +15,7 @@ use crate::glb::{self, Data, Doc};
 use crate::js;
 use crate::mesh::*;
 use anyhow::{bail, Context, Result};
-use bodies::{BodyParts, BODY_COUNT, HELMETS};
+use bodies::{BodyParts, HELMETS};
 use model::{add_fitted, CALIBRA_FIT, LAGUNA_FIT};
 use rims::{ExhaustParts, RimParts, EXHAUST_COUNT, RIM_COUNT};
 use serde_json::{json, Map, Value};
@@ -387,14 +387,14 @@ pub fn build_car(assets: &Path, original_car_glb: &Path, out_glb: &Path) -> Resu
     b.add_material(json!({ "name": "Caliper", "pbrMetallicRoughness": pbr([0.72, 0.02, 0.03, 1.0], 0.1, 0.35) }));
 
     // Les carrosseries d'icône
-    for i in 0..BODY_COUNT {
+    for (i, helmet) in HELMETS.iter().enumerate() {
         let p: BodyParts = bodies::build(i, &laguna, &calibra)?;
         let prims = b.prims(
             &[
                 (&p.main, "Main"),
                 (&p.black, "AirIntake"),
                 (&p.frame, "Metal"),
-                (&p.helmet, HELMETS[i]),
+                (&p.helmet, *helmet),
                 (&p.visor, "Visor"),
                 (&p.chrome, "Chrome"),
                 (&p.lamp, "Headlight"),

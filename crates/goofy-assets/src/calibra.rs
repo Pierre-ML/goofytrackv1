@@ -14,6 +14,7 @@ use std::path::Path;
 
 type Corner = [f64; 6];
 type Tri = [Corner; 3];
+type V3 = [f64; 3];
 
 const DROP_OBJ: [&str; 8] = ["Wheel_", "Interior", "Chairs", "Sthreet_wheel", "Dvornik", "omivateli", "Logo_dark", "Logo_glass"];
 
@@ -195,7 +196,7 @@ pub fn build(obj_text: &str, log: &mut dyn FnMut(String)) -> Result<(Vec<u8>, St
     let mut groups = Vec::new();
     for (name, tris) in &raw {
         // les coins soudés là où le modèle les partage : un lieu, des normales à moins de CREASE l'une de l'autre
-        let mut at: HashMap<(i64, i64, i64), Vec<([f64; 3], u32)>> = HashMap::new();
+        let mut at: HashMap<(i64, i64, i64), Vec<(V3, u32)>> = HashMap::new();
         let (mut pos, mut idx): (Vec<f64>, Vec<u32>) = (Vec::new(), Vec::new());
         let mut id = |c: &Corner| -> u32 {
             let key = (js::math_round(c[0] * 100.0) as i64, js::math_round(c[1] * 100.0) as i64, js::math_round(c[2] * 100.0) as i64);

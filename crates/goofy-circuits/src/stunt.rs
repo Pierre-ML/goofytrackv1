@@ -404,7 +404,7 @@ pub fn run(dirs: &Dirs, check: bool) -> Result<()> {
         "Moves end at {}",
         move_ends
             .iter()
-            .map(|&(m, i)| format!("{}:{}({})", m, if m >= 1 && m <= moves.len() { moves[m - 1].0 } else { "start" }, p0(i).replace("-0", "-0")))
+            .map(|&(m, i)| format!("{}:{}({})", m, if m >= 1 && m <= moves.len() { moves[m - 1].0 } else { "start" }, p0(i)))
             .collect::<Vec<_>>()
             .join(" ")
     );
@@ -449,8 +449,8 @@ pub fn run(dirs: &Dirs, check: bool) -> Result<()> {
         let after = &ss[(i + 2) % nn];
         let mut p = lerp(a.p, b.p, t);
         if !before.gap && !b.gap {
-            for k in 0..3 {
-                p[k] = 0.5
+            for (k, pk) in p.iter_mut().enumerate() {
+                *pk = 0.5
                     * (2.0 * a.p[k]
                         + (b.p[k] - before.p[k]) * t
                         + (2.0 * before.p[k] - 5.0 * a.p[k] + 4.0 * b.p[k] - after.p[k]) * t * t
@@ -544,7 +544,7 @@ pub fn run(dirs: &Dirs, check: bool) -> Result<()> {
         let mut clear = true;
         let mut j = 0;
         while j < nn && clear {
-            let dj = if j > i { j - i } else { i - j };
+            let dj = j.abs_diff(i);
             if js::min(dj as f64, (nn - dj) as f64) > 12.0
                 && ss[j].p[1] < s.p[1] - 1.0
                 && js::hypot2(ss[j].p[0] - s.p[0], ss[j].p[2] - s.p[2]) < ss[j].half + 4.0

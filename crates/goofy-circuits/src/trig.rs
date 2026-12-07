@@ -2,6 +2,8 @@
 //! few hundred calls (and the C library's ones more often), which is enough to move a vertex of a terrain whose
 //! noise multiplies `sin` by 43758.5453. Arguments beyond 2^19 * pi/2 (never used by the tools) go to `libm`.
 
+#![allow(clippy::excessive_precision, clippy::approx_constant)] // the fdlibm constants, digit for digit
+
 const S1: f64 = -1.66666666666666324348e-01;
 const S2: f64 = 8.33333333332248946124e-03;
 const S3: f64 = -1.98412698298579493134e-04;

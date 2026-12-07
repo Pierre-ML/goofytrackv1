@@ -194,28 +194,13 @@ pub extern "C" fn alloc_f64(len: usize) -> *mut f64 {
 }
 
 /// Frees what `alloc_f64(len)` returned.
+///
+/// # Safety
+/// `ptr` must come from `alloc_f64(len)` and not have been freed yet.
 #[no_mangle]
-pub extern "C" fn free_f64(ptr: *mut f64, len: usize) {
+pub unsafe extern "C" fn free_f64(ptr: *mut f64, len: usize) {
     if !ptr.is_null() {
-        drop(unsafe { Vec::from_raw_parts(ptr, len, len) });
-    }
-}
-
-/// A zeroed array of `len` i32 (see `alloc_f64`).
-#[no_mangle]
-pub extern "C" fn alloc_i32(len: usize) -> *mut i32 {
-    let mut v = vec![0i32; len];
-    v.shrink_to_fit();
-    let ptr = v.as_mut_ptr();
-    std::mem::forget(v);
-    ptr
-}
-
-/// Frees what `alloc_i32(len)` returned.
-#[no_mangle]
-pub extern "C" fn free_i32(ptr: *mut i32, len: usize) {
-    if !ptr.is_null() {
-        drop(unsafe { Vec::from_raw_parts(ptr, len, len) });
+        drop(Vec::from_raw_parts(ptr, len, len));
     }
 }
 
@@ -283,8 +268,6 @@ mod tests {
     fn alloc_roundtrip() {
         let p = alloc_f64(4);
         unsafe { assert_eq!(*p.add(3), 0.0) };
-        free_f64(p, 4);
-        let q = alloc_i32(3);
-        free_i32(q, 3);
+        unsafe { free_f64(p, 4) };
     }
 }

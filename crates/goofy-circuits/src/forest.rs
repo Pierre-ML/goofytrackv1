@@ -22,6 +22,9 @@ use anyhow::{bail, Result};
 use serde_json::Value;
 use std::f64::consts::PI;
 
+/// A building's footprint, its height and its mesh name (`None` for the motorhomes).
+type Building<'a> = (Vec<[f64; 2]>, f64, Option<&'a str>);
+
 const STEP: f64 = 5.0; // metres between two points of the line
 
 #[derive(Clone, Copy, Default)]
@@ -248,7 +251,7 @@ pub fn run(dirs: &Dirs, opts: &Options) -> Result<()> {
             }
             let t = ((c[0] - a[0]) * (d[1] - c[1]) - (c[1] - a[1]) * (d[0] - c[0])) / den;
             let u = ((c[0] - a[0]) * (b[1] - a[1]) - (c[1] - a[1]) * (b[0] - a[0])) / den;
-            if t >= 0.0 && t < 1.0 && u >= 0.0 && u < 1.0 {
+            if (0.0..1.0).contains(&t) && (0.0..1.0).contains(&u) {
                 if cross.is_some() {
                     bail!("The lap crosses itself more than once");
                 }
@@ -430,7 +433,7 @@ pub fn run(dirs: &Dirs, opts: &Options) -> Result<()> {
     let rect = |x0: f64, z0: f64, x1: f64, z1: f64| -> Vec<[f64; 2]> { vec![[x0, z0], [x1, z0], [x1, z1], [x0, z1]] };
     // the paddock, west of the pit lane: the pit garages along it, the control tower, the teams' motorhomes behind
     let pit_out = -(PIT_OFFSET + PIT_HALF + 1.5);
-    let mut buildings: Vec<(Vec<[f64; 2]>, f64, Option<&str>)> = vec![
+    let mut buildings: Vec<Building> = vec![
         (rect(pit_out - 16.0, PIT_FROM + 10.0, pit_out, PIT_TO - 10.0).iter().map(|&[x, z]| [x, -z]).collect(), 2.0, Some("Pits")),
         (rect(pit_out - 16.0, -PIT_TO - 40.0, pit_out - 2.0, -PIT_TO - 22.0), 9.0, Some("Tower")),
     ];

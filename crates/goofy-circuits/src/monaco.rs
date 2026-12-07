@@ -320,9 +320,9 @@ pub fn build(dirs: &Dirs) -> Result<(Vec<u8>, String)> {
             let q = line[i];
             let t = tangent_at(&line, i, 4);
             let mut clear = f64::INFINITY;
-            for j in 0..nl {
+            for (j, lj) in line.iter().enumerate().take(nl) {
                 if along_road(j, i, nl) > 60.0 {
-                    clear = js::min(clear, hypot2(line[j][0] - q[0], line[j][1] - q[1]));
+                    clear = js::min(clear, hypot2(lj[0] - q[0], lj[1] - q[1]));
                 }
             }
             let t1 = tangent_at(&line, (i + 5) % nl, 2);

@@ -48,6 +48,7 @@ pub fn mouth(pa: Option<f64>, pb: Option<f64>) -> bool {
 
 /// the lane from cross-section a (profile pa) to the next one b (pb): its asphalt, a white line along its outer
 /// wall, that wall and, once the lane leaves the road, a wall on its inner side. `quad(material, a0, a1, b1, b0,
+#[allow(clippy::too_many_arguments, clippy::type_complexity)]
 /// towards)` as the builders have it; wall: thickness and height
 pub fn lane(pit: &Pit, quad: &mut dyn FnMut(&str, V3, V3, V3, V3, V3), a: &Section, b: &Section, pa: f64, pb: f64, thick: f64, high: f64) {
     let sd = pit.side;

@@ -103,7 +103,7 @@ impl Ctx {
     /// The context of a build whose pristine main bundle is this file.
     pub fn load_from(main: &Path, mod_version: &str, server_url: &str) -> Result<Ctx> {
         let original_main =
-            String::from_utf8_lossy(&fs::read(&main).with_context(|| format!("cannot read {}", main.display()))?).into_owned();
+            String::from_utf8_lossy(&fs::read(main).with_context(|| format!("cannot read {}", main.display()))?).into_owned();
 
         let read_json = |file: PathBuf| -> Result<Value> {
             let text = fs::read_to_string(&file).with_context(|| format!("cannot read {}", file.display()))?;

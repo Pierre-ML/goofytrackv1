@@ -81,9 +81,7 @@ fn run() -> Result<()> {
     copy_assets(&app)?;
     copy_tracks(&app)?;
 
-    for old in ["apex-montbeliard.js"] {
-        files::remove_file(&app.join(old)); // scenery script of 2.8
-    }
+    files::remove_file(&app.join("apex-montbeliard.js")); // scenery script of 2.8
     for old in ["monaco_decor.bin", "monaco_decor.jpg"] {
         files::remove_file(&app.join("tracks").join(old)); // scenery of 2.3 and 2.4
     }

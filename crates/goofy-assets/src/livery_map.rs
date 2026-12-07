@@ -14,6 +14,9 @@ use anyhow::{bail, Context, Result};
 use serde_json::Value;
 use std::path::Path;
 
+/// A triangle's corners in texture space (px) and on the car.
+type Tri = ([[f64; 2]; 3], [[f64; 3]; 3]);
+
 const SIZE: usize = 1024;
 
 struct Glb {
@@ -64,7 +67,7 @@ impl Glb {
     }
 
     /// Les triangles d'un maillage dans la matière : leurs coins dans l'espace de texture (px) et sur la voiture.
-    fn triangles(&self, mesh_name: &str, mat: i64) -> Result<Vec<([[f64; 2]; 3], [[f64; 3]; 3])>> {
+    fn triangles(&self, mesh_name: &str, mat: i64) -> Result<Vec<Tri>> {
         let meshes = self.json["meshes"].as_array().context("meshes")?;
         let mesh = meshes.iter().find(|m| m["name"] == mesh_name).with_context(|| format!("maillage {mesh_name} absent"))?;
         let mut out = Vec::new();
@@ -92,7 +95,7 @@ impl Glb {
 type Point = Option<[f64; 3]>;
 
 /// Le point de la voiture de chaque pixel (le plus haut des triangles dessus), ou aucun.
-fn raster(tris: &[([[f64; 2]; 3], [[f64; 3]; 3])]) -> Vec<Point> {
+fn raster(tris: &[Tri]) -> Vec<Point> {
     let mut points: Vec<Point> = vec![None; SIZE * SIZE];
     for (uv, pos) in tris {
         let [a, b, c] = *uv;
@@ -115,7 +118,7 @@ fn raster(tris: &[([[f64; 2]; 3], [[f64; 3]; 3])]) -> Vec<Point> {
                 }
                 let p = [0, 1, 2].map(|j| l0 * pos[0][j] + l1 * pos[1][j] + l2 * pos[2][j]);
                 let old = &mut points[py * SIZE + px];
-                if old.map_or(true, |o| p[1] > o[1]) {
+                if old.is_none_or(|o| p[1] > o[1]) {
                     *old = Some(p);
                 }
             }

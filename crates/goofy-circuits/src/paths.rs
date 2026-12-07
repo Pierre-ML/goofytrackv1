@@ -56,11 +56,6 @@ impl Dirs {
         self.out.join("maps").join(name)
     }
 
-    /// A file of a circuit's folder to write: `tracks/<key>/<name>`.
-    pub fn track_out(&self, key: &str, name: &str) -> PathBuf {
-        self.out.join("tracks").join(key).join(name)
-    }
-
     /// The circuit's folder to write.
     pub fn track_dir(&self, key: &str) -> PathBuf {
         self.out.join("tracks").join(key)

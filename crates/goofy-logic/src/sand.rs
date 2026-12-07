@@ -47,7 +47,7 @@ fn make_part(fine: Vec<f64>, sand: &[f64], half: Vec<f64>, edge: Option<Vec<f64>
     let n = fine.len() / 3;
     let mut sand_l = vec![0f32; n];
     let mut sand_r = vec![0f32; n];
-    for t in sand.chunks_exact(3) {
+    for t in sand.as_chunks::<3>().0 {
         // a Float32Array stores the value rounded to f32 and ignores an index out of range
         let i = t[0];
         if i >= 0.0 && i < n as f64 && i == i.floor() {
@@ -135,16 +135,17 @@ fn surface(c: &Part, x: f64, y: f64, z: f64) -> i32 {
 /// Registers a road part from flattened buffers (made with `alloc_f64`, copied here, to be freed by the caller):
 /// `fine` (3 * n: x, z, height), `sand` (3 * sand_len: index, left, right), `half` (2 * n), `edge` (2 * n, read only when
 /// `has_edge` is not 0). Returns the part's handle.
+///
+/// # Safety
+/// The pointers must come from `alloc_f64` with the lengths above.
 #[no_mangle]
-pub extern "C" fn sand_add_part(fine: *const f64, n: usize, sand: *const f64, sand_len: usize, half: *const f64, edge: *const f64, has_edge: i32) -> i32 {
-    let (fine, sand, half, edge) = unsafe {
-        (
-            std::slice::from_raw_parts(fine, 3 * n).to_vec(),
-            std::slice::from_raw_parts(sand, 3 * sand_len),
-            std::slice::from_raw_parts(half, 2 * n).to_vec(),
-            if has_edge != 0 { Some(std::slice::from_raw_parts(edge, 2 * n).to_vec()) } else { None },
-        )
-    };
+pub unsafe extern "C" fn sand_add_part(fine: *const f64, n: usize, sand: *const f64, sand_len: usize, half: *const f64, edge: *const f64, has_edge: i32) -> i32 {
+    let (fine, sand, half, edge) = (
+        std::slice::from_raw_parts(fine, 3 * n).to_vec(),
+        std::slice::from_raw_parts(sand, 3 * sand_len),
+        std::slice::from_raw_parts(half, 2 * n).to_vec(),
+        if has_edge != 0 { Some(std::slice::from_raw_parts(edge, 2 * n).to_vec()) } else { None },
+    );
     let part = make_part(fine, sand, half, edge);
     PARTS.with(|p| {
         let mut p = p.borrow_mut();

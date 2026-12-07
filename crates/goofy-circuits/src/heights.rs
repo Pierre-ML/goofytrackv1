@@ -15,6 +15,9 @@ use anyhow::{anyhow, bail, Context, Result};
 use serde_json::Value;
 use std::f64::consts::PI;
 
+/// What the elevation service gives back for a list of points.
+type Elevations = Vec<Option<f64>>;
+
 const DATASET: &str = "eudem25m";
 const API: &str = "https://api.opentopodata.org/v1/";
 
@@ -56,7 +59,7 @@ pub fn build(
     lap: &[[f64; 2]],
     margin: f64,
     step: f64,
-    elevations: &mut dyn FnMut(&[[f64; 2]]) -> Result<Vec<Option<f64>>>,
+    elevations: &mut dyn FnMut(&[[f64; 2]]) -> Result<Elevations>,
 ) -> Result<(String, String)> {
     let m_lat = PI / 180.0 * 6371000.0;
     let m_lon = m_lat * js::cos(origin[1] * PI / 180.0);

@@ -12,6 +12,8 @@ use flate2::read::ZlibDecoder;
 use std::collections::HashMap;
 use std::io::Read;
 use std::path::{Path, PathBuf};
+type V3 = [f64; 3];
+
 
 struct Png {
     w: usize,
@@ -163,7 +165,7 @@ pub fn build(obj_text: &str, obj_dir: &Path, log: &mut dyn FnMut(String)) -> Res
     let tex_path = mtl.get(PAINT_MTL).with_context(|| format!("pas de texture pour {PAINT_MTL}"))?;
     let tex = read_png(&std::fs::read(tex_path).with_context(|| format!("lecture de {}", tex_path.display()))?)?;
 
-    let (mut v, mut vt, mut vn): (Vec<[f64; 3]>, Vec<[f64; 2]>, Vec<[f64; 3]>) = (vec![], vec![], vec![]);
+    let (mut v, mut vt, mut vn): (Vec<V3>, Vec<[f64; 2]>, Vec<V3>) = (vec![], vec![], vec![]);
     let mut groups: Vec<(String, Grp)> = Vec::new();
     let mut material = String::new();
     let (mut kept, mut dropped) = (0usize, 0usize);

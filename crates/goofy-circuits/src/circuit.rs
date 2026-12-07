@@ -31,7 +31,6 @@ use std::f64::consts::PI;
 
 struct Bridge {
     high: [f64; 2],
-    low: [f64; 2],
     zone_high: [f64; 2],
     zone_low: [f64; 2],
 }
@@ -87,7 +86,6 @@ impl LineFile {
             heights: v.get("heights").filter(|x| !x.is_null()).map(|a| a.as_array().unwrap().iter().map(f).collect()),
             bridge: v.get("bridge").filter(|x| !x.is_null()).map(|b| Bridge {
                 high: arr(&b["high"]),
-                low: arr(&b["low"]),
                 zone_high: arr(&b["zone"]["high"]),
                 zone_low: arr(&b["zone"]["low"]),
             }),
@@ -148,7 +146,6 @@ impl Town {
 // ------------------------------------------------------------------ the builder's settings
 
 struct Ctx {
-    cfg: &'static Cfg,
     n_gps: f64,
     design: bool,
     verge: f64,
@@ -429,6 +426,7 @@ fn fold(a: V3, b: V3, c: V3, d: V3) -> f64 {
     ((d[0] - a[0]) * nn[0] + (d[1] - a[1]) * nn[1] + (d[2] - a[2]) * nn[2]).abs() / if l == 0.0 { 1.0 } else { l }
 }
 
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn strip(parts: &mut Parts, mesh: &str, material: &str, a: &Section, b: &Section, u0: &dyn Fn(&Section) -> f64, y0: f64, u1: &dyn Fn(&Section) -> f64, y1: f64, towards: V3) {
     parts.quad(mesh, material, a.at(u0(a), y0), a.at(u1(a), y1), b.at(u1(b), y1), b.at(u0(b), y0), towards);
 }
@@ -598,7 +596,7 @@ pub fn build(cfg: &'static Cfg, dirs: &Dirs, points_only: bool) -> Result<Option
         most_runoff = js::max(most_runoff, v[3]);
     }
     let reach = if design { 2.0 * (road_half + WIDEN + OUTSIDE + most_runoff) + GAP } else { 40.0 }; // stretches further apart than this are not looked at
-    let ctx = Ctx { cfg, n_gps, design, verge, road_half, min_radius, reach, lf };
+    let ctx = Ctx { n_gps, design, verge, road_half, min_radius, reach, lf };
     let lf = &ctx.lf;
 
     // ------------------------------------------------------------------ the GPS line, in metres
@@ -681,9 +679,9 @@ pub fn build(cfg: &'static Cfg, dirs: &Dirs, points_only: bool) -> Result<Option
         let q = line[index];
         let t = tangent_at(line, index, 4);
         let mut clear = f64::INFINITY;
-        for j in 0..nn {
-            if along_road(j, index, nn) > 60.0 && !ctx.crossing(line[j][2], q[2]) {
-                clear = js::min(clear, hypot2(line[j][0] - q[0], line[j][1] - q[1]));
+        for (j, lj) in line.iter().enumerate().take(nn) {
+            if along_road(j, index, nn) > 60.0 && !ctx.crossing(lj[2], q[2]) {
+                clear = js::min(clear, hypot2(lj[0] - q[0], lj[1] - q[1]));
             }
         }
         // straight for 15 m either side?
@@ -814,8 +812,8 @@ pub fn build(cfg: &'static Cfg, dirs: &Dirs, points_only: bool) -> Result<Option
     // metres around it, then levelled out over 20 m (gates go where the road hardly climbs)
     {
         let mut targets: Vec<(usize, Option<usize>)> = Vec::new(); // (index, which gate to give its y)
-        for k in 0..checkpoints.len() {
-            targets.push((checkpoints[k].index, Some(k)));
+        for (k, cp) in checkpoints.iter().enumerate() {
+            targets.push((cp.index, Some(k)));
         }
         targets.push((finish.index, Some(checkpoints.len())));
         targets.push((0, None));
@@ -950,13 +948,13 @@ pub fn build(cfg: &'static Cfg, dirs: &Dirs, points_only: bool) -> Result<Option
                 let mut run: Vec<f64> = (0..len).map(|j| moved[(i0 + j) % nn]).collect();
                 for _pass in 0..3 {
                     let old = run.clone();
-                    for j in 0..len {
+                    for (j, r) in run.iter_mut().enumerate() {
                         let mut t = 0.0;
                         for o in -3i64..=3 {
                             let idx = j as i64 + o;
                             t += if idx >= 0 && (idx as usize) < len { old[idx as usize] } else { 0.0 };
                         }
-                        run[j] = t / 7.0;
+                        *r = t / 7.0;
                     }
                 }
                 let mut was = 0.0;
@@ -1170,7 +1168,7 @@ pub fn build(cfg: &'static Cfg, dirs: &Dirs, points_only: bool) -> Result<Option
             }
         }
         println!("Bridge: {} m of headroom over the road below", to_fixed(low - DECK, 1));
-        if !(low - DECK > 5.0) {
+        if (low - DECK).is_nan() || low - DECK <= 5.0 {
             bail!("The bridge is too low over the road below");
         }
     }
@@ -1311,7 +1309,7 @@ pub fn build(cfg: &'static Cfg, dirs: &Dirs, points_only: bool) -> Result<Option
         let p = hypot2(d[0], d[2]);
         let psi = js::atan2(sideways.abs(), forwards);
         let r = p * js::tan(psi) / (2.0 * PI);
-        if !(forwards > 0.0) || psi < 0.5 {
+        if forwards.is_nan() || forwards <= 0.0 || psi < 0.5 {
             bail!("A spin needs the road after it well to one side");
         }
         let axis = [d[0] / p, 0.0, d[2] / p];

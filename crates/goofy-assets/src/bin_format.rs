@@ -51,10 +51,10 @@ pub fn read(b: &[u8]) -> Result<Vec<Group>> {
         let ni = u32_at(o + 12)?;
         o += 16;
         let Some(pb) = b.get(o..o + nv * 6) else { bail!("fichier LGN1 tronqué") };
-        let pos = pb.chunks_exact(2).map(|c| i16::from_le_bytes([c[0], c[1]])).collect();
+        let pos = pb.as_chunks::<2>().0.iter().map(|&c| i16::from_le_bytes(c)).collect();
         o += nv * 6;
         let Some(ib) = b.get(o..o + ni * 2) else { bail!("fichier LGN1 tronqué") };
-        let idx = ib.chunks_exact(2).map(|c| u16::from_le_bytes([c[0], c[1]])).collect();
+        let idx = ib.as_chunks::<2>().0.iter().map(|&c| u16::from_le_bytes(c)).collect();
         o += ni * 2;
         groups.push(Group { name, pos, idx });
     }

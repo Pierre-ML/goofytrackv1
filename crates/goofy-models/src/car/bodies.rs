@@ -51,6 +51,7 @@ fn helmet_and_visor(p: &mut BodyParts) {
     );
 }
 
+#[allow(clippy::approx_constant)] // 0.318 est une valeur de donnée, pas 1/π
 pub fn build(i: usize, laguna: &Model, calibra: &Model) -> Result<BodyParts> {
     let mut p = BodyParts::default();
     match i {
@@ -72,7 +73,7 @@ pub fn build(i: usize, laguna: &Model, calibra: &Model) -> Result<BodyParts> {
                     [-0.95, 0.225, -0.200, -0.610, 3.0],
                     [-1.30, 0.165, -0.285, -0.570, 2.8],
                     [-1.55, 0.122, -0.310, -0.500, 2.5],
-                    [-1.72, 0.098, -0.318, -0.445, 2.2],
+                    [-1.72, 0.098, -0.318, -0.445, 2.2], // valeur de donnée, pas 1/π
                 ],
                 &mut p.main,
                 &mut p.black,

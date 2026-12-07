@@ -106,7 +106,7 @@ pub fn chaikin(pts: &[Pt], n_gps: f64) -> Vec<Pt> {
 
 /// Distance along the road between two cross-sections, in metres.
 pub fn along_road(i: usize, j: usize, n: usize) -> f64 {
-    let d = if j > i { j - i } else { i - j };
+    let d = i.abs_diff(j);
     (d.min(n - d)) as f64 * SPACING
 }
 
@@ -194,10 +194,13 @@ pub fn half_widths(pts: &[Pt], road_half: f64) -> Vec<[f64; 2]> {
 
 // ------------------------------------------------------------------ the mesh
 
+/// A material name and its triangle positions.
+pub type Material = (String, Vec<f64>);
+
 /// mesh name -> material name -> positions, in the order they were first used.
 #[derive(Default)]
 pub struct Parts {
-    pub meshes: Vec<(String, Vec<(String, Vec<f64>)>)>,
+    pub meshes: Vec<(String, Vec<Material>)>,
 }
 
 impl Parts {
@@ -224,6 +227,7 @@ impl Parts {
         mats[ki].1.extend_from_slice(&[a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2]]);
     }
 
+    #[allow(clippy::too_many_arguments)]
     /// Quad whose visible side faces `towards`.
     pub fn quad(&mut self, mesh: &str, material: &str, a: V3, b: V3, c: V3, d: V3, towards: V3) {
         let (ux, uy, uz) = (b[0] - a[0], b[1] - a[1], b[2] - a[2]);

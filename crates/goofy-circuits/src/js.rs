@@ -226,11 +226,6 @@ pub fn nums(v: &[f64]) -> Value {
     Value::Array(v.iter().map(|&x| n(x)).collect())
 }
 
-/// A JSON array of arrays of numbers.
-pub fn nums2(v: &[Vec<f64>]) -> Value {
-    Value::Array(v.iter().map(|p| nums(p)).collect())
-}
-
 pub fn s(x: &str) -> Value {
     Value::String(x.to_string())
 }

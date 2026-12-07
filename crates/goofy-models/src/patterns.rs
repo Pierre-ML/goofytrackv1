@@ -230,7 +230,7 @@ fn icon_paths() -> String {
     while let Some(i) = ICON[pos..].find("<path") {
         let start = pos + i + 5;
         pos = start;
-        if ICON[start..].chars().next().map_or(false, |c| c.is_alphanumeric() || c == '_') {
+        if ICON[start..].chars().next().is_some_and(|c| c.is_alphanumeric() || c == '_') {
             continue; // \b
         }
         let end = ICON[start..].find('>').map_or(ICON.len(), |e| start + e);

@@ -89,6 +89,7 @@ fn init(s: &mut [f64]) {
 }
 
 /// Moves a gearbox on to `now`; the sound is left in `OUT_*`.
+#[allow(clippy::too_many_arguments)]
 fn step(s: &mut [f64], kmh: f64, throttle: bool, braking: bool, reversing: bool, ground: bool, running: bool, now: f64) {
     let table = gears(s[GEARS_ID]);
     let len = table.len() as f64;
@@ -192,12 +193,6 @@ pub extern "C" fn gearbox_init(state: *mut f64) {
     init(block(state));
 }
 
-/// The block's length in f64.
-#[no_mangle]
-pub extern "C" fn gearbox_state_len() -> usize {
-    STATE_LEN
-}
-
 /// From the engine's sound: takes the body's gears (`gears_id` 0, 3 or 4), notes the sound, steps. Sound in `OUT_PITCH`,
 /// `OUT_GAIN`, `OUT_CUTTING`.
 #[no_mangle]
@@ -225,7 +220,7 @@ pub extern "C" fn gearbox_engine(
 #[no_mangle]
 pub extern "C" fn gearbox_hud(state: *mut f64, kmh: f64, throttle: f64, braking: f64, running: f64, now: f64) -> f64 {
     let s = block(state);
-    if !(now - s[SOUND_AT] < 0.2) {
+    if now - s[SOUND_AT] >= 0.2 || (now - s[SOUND_AT]).is_nan() {
         step(s, kmh, truthy(throttle), truthy(braking), false, true, truthy(running), now);
         1.0
     } else {

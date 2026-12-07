@@ -45,7 +45,7 @@ fn tub_z() -> Vec<f64> {
 
 /// Combien de points d'anneau de chaque côté de l'axe sont enfoncés dans l'ouverture du cockpit.
 fn dip_at(z: f64) -> i32 {
-    if z <= 0.355 && z >= -0.235 {
+    if (-0.235..=0.355).contains(&z) {
         2
     } else if z == COCKPIT_FRONT || z == COCKPIT_REAR {
         1
@@ -82,7 +82,7 @@ pub fn monocoque(keys: &[[f64; 5]], main: &mut Part, black: &mut Part, frame: &m
             return Some(0);
         }
         let kk = if k > N / 2 { k as i32 - N as i32 } else { k as i32 }; // indice signé, le quad va de kk à kk+1
-        if kk >= -(d + 1) && kk + 1 <= d + 1 {
+        if kk >= -(d + 1) && kk < d + 1 {
             Some(1)
         } else {
             Some(0)

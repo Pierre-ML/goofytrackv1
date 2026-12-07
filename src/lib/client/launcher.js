@@ -16,8 +16,9 @@ skip.addEventListener('change', () => {
   try { localStorage.setItem(KEY, skip.checked ? '1' : '0'); } catch {}
 });
 
-$('play').addEventListener('click', play);
-$('play').focus();
+const playBtn = $('play');
+playBtn.addEventListener('click', play);
+playBtn.focus();
 window.addEventListener('keydown', (e) => {
   if (e.key === 'Enter' && !(e.target instanceof HTMLButtonElement || e.target instanceof HTMLAnchorElement)) play();
 });

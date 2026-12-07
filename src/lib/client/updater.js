@@ -5,7 +5,7 @@ import { inTauri } from './tauri.js';
 
 const $ = (id) => document.getElementById(id);
 
-export function setStatus(text, cls = 'text-fg-muted') {
+function setStatus(text, cls = 'text-fg-muted') {
   const el = $('update-status');
   el.textContent = text;
   el.className = `${cls} text-sm sm:text-base`;

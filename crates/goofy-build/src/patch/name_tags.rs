@@ -23,7 +23,7 @@ pub fn name_tags(ctx: &Ctx) -> Result<Vec<Patch>> {
         Patch::replace(
             r"name tags: shown in full (name and time), fully opaque by default",
             r#"[P.A.TouchSteeringSide,"true"]])}defaultKeyBindings"#,
-            r#"[P.A.TouchSteeringSide,"true"],[P.A.ApexNameTags,"true"],[P.A.ApexNameTagOpacity,"1"],[P.A.ApexNameTagName,"true"],[P.A.ApexNameTagTime,"true"],[P.A.ApexShowFps,"false"],[P.A.ApexFpsLimit,"0"]])}defaultKeyBindings"#,
+            r#"[P.A.TouchSteeringSide,"true"],[P.A.ApexNameTags,"true"],[P.A.ApexNameTagOpacity,"1"],[P.A.ApexNameTagName,"true"],[P.A.ApexNameTagTime,"true"],[P.A.ApexShowFps,"false"],[P.A.ApexFpsLimit,"144"]])}defaultKeyBindings"#,
         ),
         Patch::insert(
             r"name tags: the settings can be read by apex-hud.js",
@@ -40,7 +40,7 @@ pub fn name_tags(ctx: &Ctx) -> Result<Vec<Patch>> {
         Patch::replace(
             r#"fps counter: "Show FPS" row of the Graphics section"#,
             r#"P.A.Antialiasing),(0,R.gn)(this,qs,"m",go).call(this,Ks.getFromLanguage((0,R.gn)(this,so,"f"),"Audio"))"#,
-            r#"P.A.Antialiasing),window.ApexHud&&(0,R.gn)(this,qs,"m",vo).call(this,window.ApexHud.tagLabel("fps"),[{title:Ks.getFromLanguage((0,R.gn)(this,so,"f"),"Off"),value:"false"},{title:Ks.getFromLanguage((0,R.gn)(this,so,"f"),"On"),value:"true"}],P.A.ApexShowFps),window.ApexFrame&&(0,R.gn)(this,qs,"m",vo).call(this,window.ApexFrame.label("limit"),[{title:"30",value:"30"},{title:"60",value:"60"},{title:window.ApexFrame.label("unlimited"),value:"0"}],P.A.ApexFpsLimit),(0,R.gn)(this,qs,"m",go).call(this,Ks.getFromLanguage((0,R.gn)(this,so,"f"),"Audio"))"#,
+            r#"P.A.Antialiasing),window.ApexHud&&(0,R.gn)(this,qs,"m",vo).call(this,window.ApexHud.tagLabel("fps"),[{title:Ks.getFromLanguage((0,R.gn)(this,so,"f"),"Off"),value:"false"},{title:Ks.getFromLanguage((0,R.gn)(this,so,"f"),"On"),value:"true"}],P.A.ApexShowFps),window.ApexFrame&&(0,R.gn)(this,qs,"m",vo).call(this,window.ApexFrame.label("limit"),[{title:"30",value:"30"},{title:"60",value:"60"},{title:"120",value:"120"},{title:"144",value:"144"},{title:"240",value:"240"},{title:window.ApexFrame.label("unlimited"),value:"0"}],P.A.ApexFpsLimit),(0,R.gn)(this,qs,"m",go).call(this,Ks.getFromLanguage((0,R.gn)(this,so,"f"),"Audio"))"#,
         ),
         // every slider of the settings menu shows its value, 0 to 100, on its right
         Patch::replace(

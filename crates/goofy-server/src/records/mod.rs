@@ -237,7 +237,7 @@ impl Records {
         let skip = js::parse_int(q.get("skip"));
         let skip = if skip.is_nan() || skip == 0.0 { 0.0 } else { skip.max(0.0) };
         let amount = js::parse_int(q.get("amount"));
-        let amount = if amount.is_nan() || amount == 0.0 { 20.0 } else { amount }.min(100.0).max(0.0);
+        let amount = if amount.is_nan() || amount == 0.0 { 20.0 } else { amount }.clamp(0.0, 100.0);
         let from = (skip as usize).min(entries.len());
         let to = ((skip + amount) as usize).min(entries.len()).max(from);
         json!({

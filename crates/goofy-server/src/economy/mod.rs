@@ -220,7 +220,7 @@ impl Economy {
     // coins to an account, announced by the game (news) unless quiet
     pub fn credit(&self, a: &mut Value, coins: f64, reason: &str, more: &[(&str, Value)], quiet: bool, now: f64) -> f64 {
         let coins = js::round(coins);
-        if !(coins > 0.0) {
+        if coins.partial_cmp(&0.0) != Some(std::cmp::Ordering::Greater) {
             return 0.0;
         }
         let e = self.eco(a, now);

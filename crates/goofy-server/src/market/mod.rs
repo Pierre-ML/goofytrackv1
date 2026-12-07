@@ -74,7 +74,7 @@ pub fn sweep(eco: &Economy, accounts: &mut Accounts, now: f64, changed: &mut Vec
         if left.len() == list.len() {
             continue;
         }
-        for l in list.iter().filter(|l| !(js::f64_of(js::get(l, "expires")) > now)) {
+        for l in list.iter().filter(|l| js::f64_of(js::get(l, "expires")).partial_cmp(&now) != Some(std::cmp::Ordering::Greater)) {
             receive(eco, account, &js::to_string(js::get(l, "item")), now);
         }
         let m = js::get_mut(account, "eco").and_then(|e| js::get_mut(e, "market")).unwrap();

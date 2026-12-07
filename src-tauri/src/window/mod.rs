@@ -25,12 +25,10 @@ pub(crate) fn is_external_allowed(url: &str) -> bool {
 
 /// Only the app's own pages (the launcher, the game, reloads): never another site.
 fn is_app_origin(url: &tauri::Url) -> bool {
-    match (url.scheme(), url.host_str(), url.port()) {
-        ("tauri", Some("localhost"), None) => true,
-        ("http" | "https", Some("tauri.localhost"), None) => true,
-        ("http", Some("localhost"), Some(4321)) => cfg!(debug_assertions),
-        _ => false,
-    }
+    matches!(
+        (url.scheme(), url.host_str(), url.port()),
+        ("tauri", Some("localhost"), None) | ("http" | "https", Some("tauri.localhost"), None)
+    ) || (cfg!(debug_assertions) && matches!((url.scheme(), url.host_str(), url.port()), ("http", Some("localhost"), Some(4321))))
 }
 
 /// Seconde instance lancée : on ramène la première fenêtre.

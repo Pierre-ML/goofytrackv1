@@ -41,8 +41,7 @@ fn copy_dir(from: &Path, to: &Path) -> std::io::Result<()> {
 }
 
 fn read_db(dir: &Path) -> Result<HashMap<String, String>, String> {
-    let mut options = Options::default();
-    options.create_if_missing = false;
+    let options = Options { create_if_missing: false, ..Options::default() };
     let mut db = DB::open(dir, options).map_err(|e| format!("open: {e}"))?;
     let mut iter = db.new_iter().map_err(|e| format!("iter: {e}"))?;
     let mut saves = HashMap::new();

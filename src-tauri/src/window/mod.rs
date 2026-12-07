@@ -59,15 +59,21 @@ pub fn on_window_event(window: &Window, event: &WindowEvent) {
 
 /// Crée la fenêtre principale (plein écran, script d'init du shim Electron).
 pub fn create(app: &AppHandle, init_script: String) -> tauri::Result<()> {
-    let window = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("/".into()))
+    let builder = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("/".into()))
         .title("GoofyTrack")
         .inner_size(1024.0, 800.0)
         .min_inner_size(320.0, 200.0)
         .fullscreen(true)
         .background_color(Color(7, 8, 11, 255))
         .initialization_script(init_script)
-        .on_navigation(is_app_origin)
-        .build()?;
+        .on_navigation(is_app_origin);
+    // WebView2 caps the frame rate at the screen's: lift it (the game has its own "FPS limit" setting).
+    // Setting the arguments replaces wry's defaults, so its --disable-features list is repeated.
+    #[cfg(windows)]
+    let builder = builder.additional_browser_args(
+        "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --disable-gpu-vsync --disable-frame-rate-limit",
+    );
+    let window = builder.build()?;
     FULLSCREEN.store(window.is_fullscreen().unwrap_or(true), Ordering::SeqCst);
     Ok(())
 }

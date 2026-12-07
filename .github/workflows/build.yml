@@ -1,4 +1,4 @@
-name: Release
+name: Build
 
 on:
   push:
@@ -35,7 +35,7 @@ jobs:
         with:
           node-version: lts/*
           cache: npm
-          cache-dependency-path: app/package-lock.json
+          cache-dependency-path: package-lock.json
 
       - uses: dtolnay/rust-toolchain@stable
         with:
@@ -43,11 +43,10 @@ jobs:
 
       - uses: swatinem/rust-cache@v2
         with:
-          workspaces: app/src-tauri
+          workspaces: .
 
       - name: Dépendances npm
         run: npm ci
-        working-directory: app
 
       - uses: tauri-apps/tauri-action@v0
         env:
@@ -55,7 +54,7 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
-          projectPath: app
+          projectPath: .
           tagName: v__VERSION__
           releaseName: GoofyTrack __VERSION__
           releaseDraft: false

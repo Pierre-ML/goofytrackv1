@@ -6,8 +6,8 @@
   "build": {
     "frontendDist": "../dist",
     "devUrl": "http://localhost:4321",
-    "beforeDevCommand": "npm run game && npm run dev",
-    "beforeBuildCommand": "npm run game && npm run build"
+    "beforeDevCommand": "npm run game:build && npm run dev",
+    "beforeBuildCommand": "npm run game:build && npm run build"
   },
   "app": {
     "withGlobalTauri": true,

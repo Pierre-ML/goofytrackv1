@@ -1,0 +1,12 @@
+---
+import { RELEASES_URL } from '../lib/client/tauri.js';
+---
+<section id="update-zone" class="border border-line bg-ink-850 p-3 sm:p-4 flex flex-col gap-2">
+  <h2 class="font-cond uppercase tracking-widest text-fg-subtle text-xs sm:text-sm">Mises à jour</h2>
+  <p id="update-status" class="text-fg-muted text-sm sm:text-base">Recherche…</p>
+  <div id="progress" class="hidden h-2 bg-ink-700 rounded-sm overflow-hidden">
+    <div id="progress-bar" class="h-full w-0 bg-good"></div>
+  </div>
+  <button id="update-btn" class="hidden font-cond font-bold uppercase tracking-widest text-lg bg-good text-ink-950 py-2 rounded-sm hover:brightness-110 cursor-pointer">Mettre à jour</button>
+  <a id="releases" href={RELEASES_URL} class="hidden text-sm text-warn underline">Voir les versions publiées</a>
+</section>

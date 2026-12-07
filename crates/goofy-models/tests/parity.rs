@@ -38,11 +38,11 @@ fn first_diff(a: &[u8], b: &[u8]) -> String {
 #[test]
 fn car_glb_identique_a_la_reference() {
     let root = root();
-    let sources = root.join("sources");
+    let assets = root.join("assets");
     let reference = fs::read(root.join("target/reference-game/models/car.glb")).expect("car.glb de référence");
     let tmp = Tmp::new("car");
     let out = tmp.0.join("models").join("car.glb");
-    goofy_models::build_car(&sources, &sources.join("game/models/car.glb"), &out).expect("build_car");
+    goofy_models::build_car(&assets, &root.join("game/base/models/car.glb"), &out).expect("build_car");
     let got = fs::read(&out).unwrap();
     assert!(got == reference, "car.glb diffère de la référence : {}", first_diff(&got, &reference));
 }

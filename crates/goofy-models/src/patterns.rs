@@ -13,8 +13,8 @@ use anyhow::{Context, Result};
 use std::f64::consts::PI;
 use std::path::Path;
 
-/// L'icône GoofyTrack (`sources/images/goofytrack_icon.svg`), embarquée à la compilation.
-const ICON: &str = include_str!("../../../sources/images/goofytrack_icon.svg");
+/// L'icône GoofyTrack (`assets/images/goofytrack_icon.svg`), embarquée à la compilation.
+const ICON: &str = include_str!("../../../assets/images/goofytrack_icon.svg");
 
 const G: &str = "#0f0";
 // les encres des icônes et la couleur primaire, pour une forme dessinée dans la secondaire (la peinture)

@@ -1,5 +1,5 @@
 //! Every path the build reads or writes. Nothing else in the crate builds a path of the repository by hand: when
-//! the sources move, this is the only file to change.
+//! the files move, this is the only file to change.
 
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
@@ -29,42 +29,47 @@ pub fn package_json() -> PathBuf {
     root().join("package.json")
 }
 
-/// The mod's sources: its scripts, its tracks, its audio and images, the base files of the game.
-pub fn sources() -> PathBuf {
-    root().join("sources")
+/// The mod's data: its audio, images, models, tracks and maps.
+pub fn assets() -> PathBuf {
+    root().join("assets")
 }
 
 /// The game's base files (PolyTrack 0.6.3), before the mod's changes.
 pub fn game_files() -> PathBuf {
-    sources().join("game")
+    root().join("game").join("base")
 }
 
-/// A file of the sources' folder (the mod's scripts, `apex-theme.css`, `PATCHNOTES.md`...).
+/// A file of the mod's scripts folder (`game/mod/`: the `apex-*.js`, `apex-theme.css`, `apex-splash.html`).
 pub fn source(name: &str) -> PathBuf {
-    sources().join(name)
+    root().join("game").join("mod").join(name)
+}
+
+/// The patch notes, shown by the game's "Patch notes" button.
+pub fn patchnotes() -> PathBuf {
+    root().join("docs").join("PATCHNOTES.md")
 }
 
 pub fn audio(name: &str) -> PathBuf {
-    sources().join("audio").join(name)
+    assets().join("audio").join(name)
 }
 
 pub fn image(name: &str) -> PathBuf {
-    sources().join("images").join(name)
+    assets().join("images").join(name)
 }
 
 /// A file of the mod's models (the car bodies' data the model builder reads).
 pub fn model(name: &str) -> PathBuf {
-    sources().join("models").join(name)
+    assets().join("models").join(name)
 }
 
 /// A mod track's file (`killer_loop.track`, `killer_loop.png`) in the tracks folder.
 pub fn track_file(name: &str) -> PathBuf {
-    sources().join("tracks").join(name)
+    assets().join("tracks").join(name)
 }
 
 /// What a circuit keeps in its own folder of the tracks: `monaco.json`, `monaco.glb`, `checksums.json`.
 pub fn circuit_file(key: &str, name: &str) -> PathBuf {
-    sources().join("tracks").join(key).join(name)
+    assets().join("tracks").join(key).join(name)
 }
 
 /// The circuit's data (centre line, cells, sand...): `tracks/<key>/<key>.json`.
@@ -87,7 +92,7 @@ pub fn rarity_script() -> PathBuf {
     source("apex-rarity.js")
 }
 
-/// Where the legacy (Electron) installs keep their app: if one of them is next to the sources, the build
+/// Where the legacy (Electron) installs keep their app: if one of them is next to the repository, the build
 /// is run by an old updater and sends the user to the releases instead.
 pub fn legacy_install_markers() -> Vec<PathBuf> {
     ["resources/app", "GoofyTrack.exe", "GoofyTrack.app"]
@@ -131,13 +136,12 @@ pub fn server_data() -> PathBuf {
     }
 }
 
-/// The server's list of the garage's items: where the server keeps its data, or in the old place of the sources
-/// until it is moved.
+/// The server's list of the garage's items, in the server's data folder.
 pub fn catalogue_json() -> PathBuf {
     let default_data = root().join("crates").join("goofy-server").join("data");
     [server_data(), default_data]
         .into_iter()
         .map(|dir| dir.join("catalogue.json"))
         .find(|file| file.exists())
-        .unwrap_or_else(|| sources().join("server").join("catalogue.json"))
+        .unwrap_or_else(|| root().join("crates").join("goofy-server").join("data").join("catalogue.json"))
 }

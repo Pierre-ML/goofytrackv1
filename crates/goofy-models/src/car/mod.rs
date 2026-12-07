@@ -321,9 +321,9 @@ fn lift_wing(parts: &mut WingParts, (lift, back): (f64, f64)) {
     }
 }
 
-pub fn build_car(sources: &Path, original_car_glb: &Path, out_glb: &Path) -> Result<()> {
-    let laguna = model::load(sources, "laguna.bin", 1.0)?;
-    let calibra = model::load(sources, "calibra.bin", 4.0)?; // stocké en unités de 4 m
+pub fn build_car(assets: &Path, original_car_glb: &Path, out_glb: &Path) -> Result<()> {
+    let laguna = model::load(assets, "laguna.bin", 1.0)?;
+    let calibra = model::load(assets, "calibra.bin", 4.0)?; // stocké en unités de 4 m
     let base = build_base();
 
     let original = std::fs::read(original_car_glb).with_context(|| format!("lecture de {}", original_car_glb.display()))?;

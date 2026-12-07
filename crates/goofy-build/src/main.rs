@@ -4,7 +4,7 @@
 //! cargo run -p goofy-build --release        then: npm run tauri dev
 //! ```
 //!
-//! Everything the game is made of is in `sources/`: its base files (`game/`, from PolyTrack 0.6.3, distributed with
+//! Everything the game is made of is in `game/` and `assets/`: its base files (`game/base/`, from PolyTrack 0.6.3, distributed with
 //! Kodub's agreement) and the mod. Every run rebuilds the modified files from `game/`, so it is safe to run again
 //! after editing the code. The mod's version is the one of `package.json`.
 //!
@@ -67,7 +67,7 @@ fn run() -> Result<()> {
     }
 
     // 3. Build
-    goofy_models::build_car(&paths::sources(), &originals.join("car.glb"), &app.join("models").join("car.glb"))?;
+    goofy_models::build_car(&paths::assets(), &originals.join("car.glb"), &app.join("models").join("car.glb"))?;
     goofy_models::build_patterns(&app.join("images"))?;
     let ctx = patch::Ctx::load(&mod_version, &server_url)?;
     println!("{}", patch::run(&ctx)?);
@@ -206,7 +206,7 @@ fn write_prefixed_scripts(app: &Path, mod_version: &str, server_url: &str) -> Re
         &app.join("apex-notes.js"),
         format!(
             "window.GOOFY_PATCHNOTES = {};\n{}",
-            js::json_str(&script("PATCHNOTES.md")?),
+            js::json_str(&files::read_text(&paths::patchnotes())?),
             script("apex-notes.js")?
         ),
     )?;
@@ -266,7 +266,7 @@ fn sand_data() -> Result<Value> {
 
 /// The audio, images and icons of the mod.
 fn copy_assets(app: &Path) -> Result<()> {
-    files::copy_file(&paths::source("goofytrack-logo.svg"), &app.join("images").join("logo.svg"))?;
+    files::copy_file(&paths::image("goofytrack-logo.svg"), &app.join("images").join("logo.svg"))?;
     for audio in [
         "goofytrack_music.mp3",    // "Vroum Vroum" by Teknah
         "goofytrack_waiting.mp3",  // "WAITING" by Teknah (track selection menu)

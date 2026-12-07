@@ -13,17 +13,17 @@ use std::path::Path;
 
 /// Reconstruit le modèle F1 `car.glb` à partir du car.glb d'origine.
 ///
-/// - `sources` : le dossier `sources/` (pour `models/calibra.bin` et `models/laguna.bin`) ;
-/// - `original_car_glb` : la copie d'origine `sources/game/models/car.glb` ;
+/// - `assets` : le dossier `assets/` (pour `models/calibra.bin` et `models/laguna.bin`) ;
+/// - `original_car_glb` : la copie d'origine `game/base/models/car.glb` ;
 /// - `out_glb` : le car.glb produit (son dossier est créé au besoin).
-pub fn build_car(sources: &Path, original_car_glb: &Path, out_glb: &Path) -> Result<()> {
-    car::build_car(sources, original_car_glb, out_glb)
+pub fn build_car(assets: &Path, original_car_glb: &Path, out_glb: &Path) -> Result<()> {
+    car::build_car(assets, original_car_glb, out_glb)
 }
 
 /// Écrit dans `out_dir` (le dossier `images` de la sortie) les motifs de livrée `pattern_<nom>.svg`.
 ///
-/// L'icône GoofyTrack que dessinent certains motifs (`sources/images/goofytrack_icon.svg`) est embarquée à la
-/// compilation, d'où l'absence de dossier `sources` dans la signature.
+/// L'icône GoofyTrack que dessinent certains motifs (`assets/images/goofytrack_icon.svg`) est embarquée à la
+/// compilation, d'où l'absence de dossier `assets` dans la signature.
 pub fn build_patterns(out_dir: &Path) -> Result<()> {
     patterns::build_patterns(out_dir)
 }

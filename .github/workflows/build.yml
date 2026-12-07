@@ -2,25 +2,81 @@ name: Build
 
 on:
   push:
-    tags: ['v*']
+    branches: [main]
   workflow_dispatch:
 
 jobs:
-  release:
+  version:
+    name: Version
+    runs-on: ubuntu-22.04
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      exists: ${{ steps.tag.outputs.exists }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Lire et vérifier la version
+        id: version
+        shell: bash
+        run: |
+          # package.json est la seule source : tauri.conf.json la lit (../package.json), Cargo.toml reste à 0.0.0.
+          v=$(node -e '
+            const fs = require("fs");
+            const pkg = JSON.parse(fs.readFileSync("package.json", "utf8")).version;
+            const lock = JSON.parse(fs.readFileSync("package-lock.json", "utf8"));
+            const conf = JSON.parse(fs.readFileSync("src-tauri/tauri.conf.json", "utf8")).version;
+            const found = {
+              "package-lock.json (racine)": lock.version,
+              "package-lock.json (packages)": lock.packages && lock.packages[""] && lock.packages[""].version,
+            };
+            if (conf !== "../package.json") found["src-tauri/tauri.conf.json"] = conf;
+            const bad = Object.entries(found).filter(([, x]) => x !== pkg);
+            if (!pkg || !/^\d+\.\d+\.\d+/.test(pkg) || bad.length) {
+              for (const [f, x] of bad) console.error("::error::Version divergente dans " + f + " : " + x + " (package.json : " + pkg + ")");
+              if (!pkg) console.error("::error::Version introuvable dans package.json");
+              process.exit(1);
+            }
+            console.log(pkg);
+          ')
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+
+      - name: Vérifier si le tag existe déjà
+        id: tag
+        shell: bash
+        run: |
+          if [ -n "$(git ls-remote --tags origin "refs/tags/v${{ steps.version.outputs.version }}")" ]; then
+            echo "Le tag v${{ steps.version.outputs.version }} existe déjà : pas de build."
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  build:
+    name: Build ${{ matrix.name }}
+    needs: version
+    if: needs.version.outputs.exists == 'false'
     permissions:
       contents: write
     strategy:
       fail-fast: false
       matrix:
         include:
-          - platform: windows-latest
+          - name: Windows
+            platform: windows-latest
             target: ''
-          - platform: macos-latest
+            bundles: nsis
+          - name: macOS (arm64)
+            platform: macos-latest
             target: aarch64-apple-darwin
-          - platform: macos-latest
+            bundles: app,dmg
+          - name: macOS (x64)
+            platform: macos-latest
             target: x86_64-apple-darwin
-          - platform: ubuntu-22.04
+            bundles: app,dmg
+          - name: Ubuntu
+            platform: ubuntu-22.04
             target: ''
+            bundles: appimage,deb
     runs-on: ${{ matrix.platform }}
     steps:
       - uses: actions/checkout@v4
@@ -55,8 +111,44 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
           projectPath: .
-          tagName: v__VERSION__
-          releaseName: GoofyTrack __VERSION__
+          tagName: v${{ needs.version.outputs.version }}
+          releaseName: GoofyTrack ${{ needs.version.outputs.version }}
           releaseDraft: false
           prerelease: false
-          args: ${{ matrix.target && format('--target {0}', matrix.target) || '' }} --config '{"bundle":{"createUpdaterArtifacts":true},"plugins":{"updater":{"pubkey":"${{ secrets.TAURI_UPDATER_PUBKEY }}"}}}'
+          args: ${{ matrix.target && format('--target {0}', matrix.target) || '' }} --bundles ${{ matrix.bundles }} --config '{"bundle":{"createUpdaterArtifacts":true},"plugins":{"updater":{"pubkey":"${{ secrets.TAURI_UPDATER_PUBKEY }}"}}}'
+
+      # Lien stable : https://github.com/<owner>/<repo>/releases/latest/download/GoofyTrack-Setup.exe
+      - name: Installeur Windows à nom fixe
+        if: matrix.platform == 'windows-latest'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          node scripts/name-installers.mjs
+          gh release upload "v${{ needs.version.outputs.version }}" target/release/bundle/release/GoofyTrack-Setup.exe --clobber --repo "${{ github.repository }}"
+
+  cleanup:
+    name: Nettoyer les anciennes releases
+    needs: [version, build]
+    if: needs.version.outputs.exists == 'false' && needs.build.result == 'success'
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Supprimer toutes les releases et tags sauf la nouvelle
+        shell: bash
+        run: |
+          keep="v${{ needs.version.outputs.version }}"
+          if ! gh release view "$keep" > /dev/null; then
+            echo "::error::La release $keep est introuvable : rien n'est supprimé."
+            exit 1
+          fi
+          gh release list --limit 1000 --json tagName --jq '.[].tagName' | while read -r tag; do
+            [ -z "$tag" ] && continue
+            [ "$tag" = "$keep" ] && continue
+            echo "Suppression de $tag"
+            gh release delete "$tag" --cleanup-tag --yes
+          done

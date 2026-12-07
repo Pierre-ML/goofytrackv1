@@ -17,7 +17,7 @@
     "astro": "astro",
     "tauri": "tauri",
     "desktop:dev": "tauri dev",
-    "desktop:build": "tauri build",
+    "desktop:build": "tauri build && node scripts/name-installers.mjs",
     "game:build": "cargo run -p goofy-build --release",
     "version:set": "node scripts/set-version.mjs"
   },

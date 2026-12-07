@@ -101,7 +101,7 @@ Le détail de chaque version est dans [PATCHNOTES.md](docs/PATCHNOTES.md), et da
 
 ### Pour jouer
 
-1. Téléchargez la dernière version sur la page des [Releases](https://github.com/galmichedany7-jpg/goofytrackv1/releases/latest) : l'installeur Windows (`.msi` ou `.exe`), le `.dmg` pour macOS, ou l'`AppImage` / le `.deb` pour Linux.
+1. Téléchargez la dernière version sur la page des [Releases](https://github.com/galmichedany7-jpg/goofytrackv1/releases/latest) : l'installeur Windows (`GoofyTrack-Setup.exe`, lien stable : `.../releases/latest/download/GoofyTrack-Setup.exe`), le `.dmg` pour macOS, ou l'`AppImage` / le `.deb` pour Linux.
 2. Installez-la et lancez **GoofyTrack**. Pas besoin de PolyTrack, de Node.js ni de quoi que ce soit d'autre : tout est dans l'application.
 3. Les mises à jour se font toutes seules : à chaque lancement, l'écran d'accueil de l'application vérifie s'il y a une nouvelle version, la télécharge, l'installe et relance le jeu.
 
@@ -117,7 +117,7 @@ Prérequis : [Node.js](https://nodejs.org) 22.12 ou plus récent, [Rust](https:/
 npm install
 npm run game:build     # construit le jeu dans public/game/ (crate Rust goofy-build)
 npm run desktop:dev    # lance l'application (construit le jeu, puis Astro, puis Tauri)
-npm run desktop:build  # fabrique les installeurs (dans target/release/bundle/)
+npm run desktop:build  # fabrique les installeurs (dans target/release/bundle/) ; sous Windows, copie aussi le setup en GoofyTrack-Setup.exe (bundle/release/)
 npm run dev            # le launcher seul, dans un navigateur (http://localhost:4321)
 npm run check          # vérifie les types Astro
 cargo test --workspace # tests Rust
@@ -138,7 +138,7 @@ L'application (`src-tauri/` pour le Rust, `src/` pour le launcher Astro) est fai
 ### Publier une version
 
 1. Ajoutez les [patch notes](docs/PATCHNOTES.md), lancez `npm run version:set X.Y.Z` (met `package.json` à jour) et commitez.
-2. Poussez un tag `vX.Y.Z` (`v2.30.0` pour `2.30`) : la CI [`.github/workflows/build.yml`](.github/workflows/build.yml) construit l'application pour Windows, macOS et Linux et publie la release sur GitHub, avec les fichiers de mise à jour.
+2. Poussez sur `main` : la CI [`.github/workflows/build.yml`](.github/workflows/build.yml) lit la version de `package.json`. Si le tag `vX.Y.Z` existe déjà, elle s'arrête là. Sinon elle construit l'application pour Windows (un seul installeur NSIS, aussi publié sous le nom fixe `GoofyTrack-Setup.exe`), macOS et Linux, publie la release `vX.Y.Z` avec les fichiers de mise à jour, puis supprime toutes les autres releases et leurs tags.
 3. Les joueurs reçoivent la version à leur prochain lancement. Le jeu compare aussi sa version au dernier tag au lancement (`apex-update.js`) : `2.30` et `2.30.0` sont la même version.
 
 Secrets à définir dans les réglages du dépôt (**Settings > Secrets and variables > Actions**) :

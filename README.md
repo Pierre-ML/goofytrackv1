@@ -111,28 +111,31 @@ Sur Mac et Linux, l'application n'est pas signée par un éditeur reconnu : macO
 
 ### Pour développer
 
-Prérequis : [Node.js](https://nodejs.org) 18 ou plus récent, [Rust](https://www.rust-lang.org/tools/install), et les dépendances système de [Tauri 2](https://v2.tauri.app/start/prerequisites/) (sous Windows, WebView2, déjà présent sur Windows 10 et 11 ; sous Linux, webkit2gtk et ses outils).
+Prérequis : [Node.js](https://nodejs.org) 22.12 ou plus récent, [Rust](https://www.rust-lang.org/tools/install), et les dépendances système de [Tauri 2](https://v2.tauri.app/start/prerequisites/) (sous Windows, WebView2, déjà présent sur Windows 10 et 11 ; sous Linux, webkit2gtk et ses outils).
 
 ```bash
-node sources/build.js          # construit le jeu dans app/public/game/
-cd app
 npm install
-npm run tauri dev              # lance l'application
-npm run tauri build            # fabrique les installeurs (dans app/src-tauri/target/release/bundle/)
+npm run game:build     # construit le jeu dans public/game/ (crate Rust goofy-build)
+npm run desktop:dev    # lance l'application (construit le jeu, puis Astro, puis Tauri)
+npm run desktop:build  # fabrique les installeurs (dans target/release/bundle/)
+npm run dev            # le launcher seul, dans un navigateur (http://localhost:4321)
+npm run check          # vérifie les types Astro
+cargo test --workspace # tests Rust
+npm run version:set 2.31.0   # change la version (package.json, seule source de vérité)
 ```
 
-`node sources/build.js` reconstruit les fichiers modifiés à partir de `sources/game/` : relancez-le après chaque modification du code du mod. Il garde aussi la version de `app/package.json` égale à `MOD_VERSION` (`2.30` devient `2.30.0`). Les scripts du jeu ne demandent que Node.js ; le jeu construit est servi par l'application sous `/game/index.html` (l'écran d'accueil est à `/`).
+`npm run game:build` reconstruit le jeu à partir de `sources/game/` : relancez-le après chaque modification du code du mod. La version vient de `package.json` (`2.30.0`) ; le jeu construit est servi par l'application sous `/game/index.html` (l'écran d'accueil est à `/`).
 
 ### Le dépôt
 
-Les fichiers du jeu sont dans [`sources/game/`](sources/game/) : ceux de PolyTrack 0.6.3 (code, sons, modèles, pistes, images), avec les textes affichés renommés en GoofyTrack et le moteur physique appelé `goofytrack_physics`. Les préfixes des codes de piste (`PolyTrack1`, `PolyTrack2`) restent, pour que les pistes exportées se chargent toujours. [`build.js`](sources/build.js) les copie dans `app/public/game/`, puis y applique le mod.
+Les fichiers du jeu sont dans [`sources/game/`](sources/game/) : ceux de PolyTrack 0.6.3 (code, sons, modèles, pistes, images), avec les textes affichés renommés en GoofyTrack et le moteur physique appelé `goofytrack_physics`. Les préfixes des codes de piste (`PolyTrack1`, `PolyTrack2`) restent, pour que les pistes exportées se chargent toujours. Le crate `goofy-build` ([`crates/goofy-build`](crates/goofy-build/)) les copie dans `public/game/`, puis y applique le mod.
 
-L'application (`app/`) est faite avec [Tauri 2](https://tauri.app) : une fenêtre qui affiche le jeu avec la vue web du système (WebView2 sous Windows). Elle donne au jeu un `window.electron` de compatibilité (quitter, plein écran, arguments, journal, retour à l'écran de mise à jour), pour que le code du jeu et des `apex-*.js` reste le même qu'avec l'ancienne application. Plein écran : F11, Alt+Entrée. Les sauvegardes (temps, pistes, réglages) restent dans le stockage de l'application.
+L'application (`src-tauri/` pour le Rust, `src/` pour le launcher Astro) est faite avec [Tauri 2](https://tauri.app) : une fenêtre qui affiche le jeu avec la vue web du système (WebView2 sous Windows). Elle donne au jeu un `window.electron` de compatibilité (quitter, plein écran, arguments, journal, retour à l'écran de mise à jour), pour que le code du jeu et des `apex-*.js` reste le même qu'avec l'ancienne application. Plein écran : F11, Alt+Entrée. Les sauvegardes (temps, pistes, réglages) restent dans le stockage de l'application.
 
 ### Publier une version
 
-1. Changez `MOD_VERSION` dans [`sources/config.js`](sources/config.js) (et la ligne `// MOD_VERSION` de `config.js`, au haut du dépôt, que lit l'ancien updater), ajoutez les [patch notes](sources/PATCHNOTES.md), lancez `node sources/build.js` (il met `app/package.json` à jour) et commitez.
-2. Poussez un tag `vX.Y.Z` (`v2.30.0` pour `2.30`) : la CI [`.github/workflows/release.yml`](.github/workflows/release.yml) construit l'application pour Windows, macOS et Linux et publie la release sur GitHub, avec les fichiers de mise à jour.
+1. Changez `MOD_VERSION` dans [`sources/config.js`](sources/config.js) (et la ligne `// MOD_VERSION` de `config.js`, au haut du dépôt, que lit l'ancien updater), ajoutez les [patch notes](sources/PATCHNOTES.md), lancez `npm run version:set X.Y.Z` (met `package.json` à jour) et commitez.
+2. Poussez un tag `vX.Y.Z` (`v2.30.0` pour `2.30`) : la CI [`.github/workflows/build.yml`](.github/workflows/build.yml) construit l'application pour Windows, macOS et Linux et publie la release sur GitHub, avec les fichiers de mise à jour.
 3. Les joueurs reçoivent la version à leur prochain lancement. Le jeu compare aussi sa version au dernier tag au lancement (`apex-update.js`) : `2.30` et `2.30.0` sont la même version.
 
 Secrets à définir dans les réglages du dépôt (**Settings > Secrets and variables > Actions**) :
@@ -140,7 +143,7 @@ Secrets à définir dans les réglages du dépôt (**Settings > Secrets and vari
 - `TAURI_SIGNING_PRIVATE_KEY` et `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` : la clé qui signe les mises à jour ;
 - `TAURI_UPDATER_PUBKEY` : la clé publique correspondante, que l'application utilise pour vérifier les mises à jour.
 
-Les deux clés se génèrent avec `npx tauri signer generate` (depuis `app/`). Gardez la clé privée : sans elle, plus aucune mise à jour ne peut être publiée pour les applications déjà installées.
+Les deux clés se génèrent avec `npx tauri signer generate` (depuis la racine du dépôt). Gardez la clé privée : sans elle, plus aucune mise à jour ne peut être publiée pour les applications déjà installées.
 
 ## Compatibilité en ligne
 
@@ -198,7 +201,7 @@ Le serveur fournit des serveurs STUN publics (Google, Cloudflare), qui suffisent
 cd sources/server && npm install && node server.js
 ```
 
-Dans un autre terminal, construisez le jeu pointé sur ce serveur (`GOOFY_SERVER=http://localhost:8787/ node sources/build.js`), servez-le avec `node sources/serve.js`, et ouvrez-le deux fois : `http://localhost:8765` et `http://127.0.0.1:8765` (deux adresses différentes donnent deux profils de joueur différents). Pour l'essayer dans l'application, lancez `cd app && npm run tauri dev` après le build.
+Dans un autre terminal, construisez le jeu pointé sur ce serveur (`GOOFY_SERVER=http://localhost:8787/ node sources/build.js`), servez-le avec `node sources/serve.js`, et ouvrez-le deux fois : `http://localhost:8765` et `http://127.0.0.1:8765` (deux adresses différentes donnent deux profils de joueur différents). Pour l'essayer dans l'application, lancez `npm run desktop:dev` après le build.
 
 ## Limites connues
 
@@ -214,16 +217,20 @@ Dans un autre terminal, construisez le jeu pointé sur ce serveur (`GOOFY_SERVER
 
 ## Organisation du code
 
-Le code du mod est dans `sources/` ; l'application de bureau (Tauri 2) est dans `app/`, et la CI dans `.github/workflows/`. Les fichiers `build.js` et `config.js` du haut du dépôt ne sont que des relais pour l'updater des anciennes installations.
+L'application de bureau (Tauri 2 et Astro) est à la racine du dépôt, le code du mod dans `sources/`, les crates Rust dans `crates/`, la CI dans `.github/workflows/`. Le détail est dans [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md). Les fichiers `build.js` et `config.js` du haut du dépôt ne sont que des relais pour l'updater des anciennes installations.
 
 | Dossier | Rôle |
 |---|---|
-| `app/` | L'application Tauri 2 : écran d'accueil, mise à jour automatique, fenêtre du jeu (`src/`, `src-tauri/`) ; le jeu construit y va dans `public/game/` (jamais commité) |
+| `src/` | Le launcher Astro/Tailwind : écran d'accueil, mises à jour (`layouts/`, `components/`, `lib/client/`) |
+| `src-tauri/` | L'application Tauri 2 en Rust : fenêtre, migration des sauvegardes Electron, shim `window.electron` |
+| `crates/` | Crates Rust : `goofy-build` (construit le jeu dans `public/game/`, jamais commité), `goofy-models` (voiture et livrées), `goofy-server` (serveur multijoueur) |
+| `scripts/` | `set-version.mjs` |
+| `docs/` | `ARCHITECTURE.md` |
 | `sources/` | Tout le reste : voir le tableau ci-dessous |
 
 | Fichier | Rôle |
 |---|---|
-| `build.js` | Construction du jeu dans `app/public/game/` (et synchronisation de la version de `app/package.json`) |
+| `build.js` | Ancien script de construction, remplacé par le crate `goofy-build` (`npm run game:build`) |
 | `game/` | Les fichiers de base du jeu (issus de PolyTrack 0.6.3), que le build copie puis modifie |
 | `config.js` | Emplacement du jeu construit, version, adresse du serveur |
 | `build_car.js`, `meshlib.js` | Génération procédurale du modèle 3D de la voiture |

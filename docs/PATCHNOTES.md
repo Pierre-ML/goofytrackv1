@@ -18,7 +18,7 @@ Chaque nouvelle version ajoute son paragraphe en haut de cette liste (le jeu l'a
 ## V2.30 : la nouvelle interface et le Marché
 
 **Nouveautés**
-- **Tout l'outillage du mod est réécrit en Rust** : construction du jeu, voiture, livrées, circuits, sons, et le serveur multijoueur. Plus de Node.js pour construire ou héberger GoofyTrack.
+- **Tout l'outillage du mod est réécrit en Rust** : construction du jeu, voiture, livrées, circuits, sons, et le serveur multijoueur. Plus de Node.js pour construire ou héberger GoofyTrack. Les calculs du mod en course (collisions, sable, endurance, boîte de vitesses) passent aussi en Rust, compilé en WebAssembly, avec exactement les mêmes résultats : replays et records ne changent pas.
 - **GoofyTrack passe à Tauri.** L'application de bureau n'est plus Electron : GoofyTrack s'installe depuis les [Releases GitHub](https://github.com/galmichedany7-jpg/goofytrackv1/releases/latest) (installeur Windows, `.dmg` macOS, AppImage ou `.deb` Linux) et se met à jour toute seule depuis son écran d'accueil. Plus de lanceur, plus de reconstruction du jeu chez le joueur.
 - Vos sauvegardes (temps, pistes, réglages) de l'ancienne version sont reprises automatiquement au premier lancement.
 - Le jeu lui-même ne change pas : même moteur, même multijoueur, mêmes comptes.

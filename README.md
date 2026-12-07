@@ -111,7 +111,7 @@ Sur Mac et Linux, l'application n'est pas signée par un éditeur reconnu : macO
 
 ### Pour développer
 
-Prérequis : [Node.js](https://nodejs.org) 22.12 ou plus récent, [Rust](https://www.rust-lang.org/tools/install), et les dépendances système de [Tauri 2](https://v2.tauri.app/start/prerequisites/) (sous Windows, WebView2, déjà présent sur Windows 10 et 11 ; sous Linux, webkit2gtk et ses outils).
+Prérequis : [Node.js](https://nodejs.org) 22.12 ou plus récent, [Rust](https://www.rust-lang.org/tools/install) avec la cible WebAssembly (`rustup target add wasm32-unknown-unknown`), et les dépendances système de [Tauri 2](https://v2.tauri.app/start/prerequisites/) (sous Windows, WebView2, déjà présent sur Windows 10 et 11 ; sous Linux, webkit2gtk et ses outils).
 
 ```bash
 npm install
@@ -231,7 +231,7 @@ L'application de bureau (Tauri 2 et Astro) est à la racine du dépôt, le jeu e
 |---|---|
 | `src/` | Le launcher Astro/Tailwind : écran d'accueil, mises à jour (`layouts/`, `components/`, `lib/client/`) |
 | `src-tauri/` | L'application Tauri 2 en Rust : fenêtre, migration des sauvegardes Electron, shim `window.electron` |
-| `crates/` | Crates Rust : `goofy-build` (construit le jeu dans `public/game/`, jamais commité), `goofy-models` (voiture et livrées), `goofy-server` (serveur multijoueur), `goofy-assets` (outils d'assets), `goofy-circuits` (outils de circuits) |
+| `crates/` | Crates Rust : `goofy-build` (construit le jeu dans `public/game/`, jamais commité), `goofy-logic` (calculs du mod en WebAssembly : collisions, sable, endurance, boîte de vitesses), `goofy-models` (voiture et livrées), `goofy-server` (serveur multijoueur), `goofy-assets` (outils d'assets), `goofy-circuits` (outils de circuits) |
 | `scripts/` | `set-version.mjs` |
 | `docs/` | `ARCHITECTURE.md`, `PATCHNOTES.md`, `images/` (captures) |
 | `game/` | `base/` : les fichiers du jeu (PolyTrack 0.6.3) ; `mod/` : les scripts `apex-*.js`, le thème et l'écran d'accueil du mod ; `mod/dev/` : scripts à coller dans la console du jeu |

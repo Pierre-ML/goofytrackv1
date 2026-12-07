@@ -1,10 +1,10 @@
-// Builds GoofyTrack: the game goes to app/public/game/, which the Tauri app (app/) copies and serves at /game/index.html.
+// Builds GoofyTrack: the game goes to public/game/, which the Tauri app copies and serves at /game/index.html.
 //
-//   node sources/build.js                  then: cd app && npm run tauri dev
+//   node sources/build.js                  then: npm run tauri dev
 //
 // Everything the game is made of is in this folder: its base files (game/, from PolyTrack 0.6.3, distributed with
 // Kodub's agreement) and the mod. Every run rebuilds the modified files from game/, so it is safe to run again after
-// editing the code. It also keeps the version of app/package.json equal to MOD_VERSION.
+// editing the code. It also keeps the version of package.json equal to MOD_VERSION.
 const fs = require('fs');
 const path = require('path');
 const { execFileSync } = require('child_process');
@@ -26,13 +26,13 @@ if (!process.env.GOOFYTRACK_FORCE_BUILD && ['resources/app', 'GoofyTrack.exe', '
   process.exit(0);
 }
 
-// 1. The game's base files, copied over app/public/game (the mod's files already there are kept, then rebuilt below).
+// 1. The game's base files, copied over public/game (the mod's files already there are kept, then rebuilt below).
 fs.mkdirSync(APP, { recursive: true });
 for (const old of [path.join(APP, 'lib', 'polytrack_physics.js'), path.join(APP, 'polytrack_physics.wasm')]) fs.rmSync(old, { force: true });
 fs.cpSync(GAME_FILES, APP, { recursive: true, force: true });
 
 // The app's version follows the mod's ('2.30' -> '2.30.0'): the tag of a release is v + this
-const appPackage = path.join(ROOT, 'app', 'package.json');
+const appPackage = path.join(ROOT, 'package.json');
 if (fs.existsSync(appPackage)) {
   const semver = MOD_VERSION.split('.').concat(['0', '0']).slice(0, 3).join('.');
   const text = fs.readFileSync(appPackage, 'utf8');
@@ -40,7 +40,7 @@ if (fs.existsSync(appPackage)) {
   if (json.version !== semver) {
     json.version = semver;
     fs.writeFileSync(appPackage, JSON.stringify(json, null, 2) + (text.endsWith('\n') ? '\n' : ''));
-    console.log(`app/package.json: version ${semver}`);
+    console.log(`package.json: version ${semver}`);
   }
 }
 

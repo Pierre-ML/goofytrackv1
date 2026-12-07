@@ -1,11 +1,11 @@
-// Settings of the build. The game is built into app/public/game/: the Tauri app (app/) copies it as it is and serves it
+// Settings of the build. The game is built into public/game/: the Tauri app copies it as it is and serves it
 // at /game/index.html. The code of the mod, its base game files and its tools are all in sources/.
 const path = require('path');
 
 const ROOT = path.join(__dirname, '..');                     // the repository: app/ (the Tauri app), sources/
 module.exports = {
   ROOT,
-  APP: path.join(ROOT, 'app', 'public', 'game'),              // the built game, from GAME_FILES and the mod (never committed)
+  APP: path.join(ROOT, 'public', 'game'),              // the built game, from GAME_FILES and the mod (never committed)
   GAME_FILES: path.join(__dirname, 'game'),                   // the game's base files, before the mod's changes (committed)
   ORIGINALS: path.join(__dirname, 'original'),                // copies of the base files the build transforms (build cache, never committed)
   SUPPORTED_VERSION: '0.6.3',                                 // the PolyTrack version GAME_FILES come from (the code patches target it)

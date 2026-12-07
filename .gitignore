@@ -12,7 +12,9 @@ sources/update-settings.json
 sources/tools/*_points.json
 
 # The built game and the Tauri app's build files (never commit these)
-app/public/game/
-app/node_modules/
-app/dist/
-app/src-tauri/target/
+public/game/
+node_modules/
+dist/
+.astro/
+target/
+src-tauri/gen/schemas/

@@ -1,4 +1,4 @@
-// Builds the track file of a circuit from tracks/<circuit>.json (written by tools/make_circuit.js), in the game.
+// Builds the track file of a circuit from tracks/<circuit>.json (written by goofy-circuits circuit), in the game.
 // Run it in the game's page (node serve.js, then the developer console), after a build with the new parts:
 //
 //   paste the content of this file into the console, then: await CircuitTrack.make('montbeliard', 'Montbéliard', 'Shyn')

@@ -1,25 +1,16 @@
-﻿# Pristine game files extracted from your own install by build.js (never commit these)
-original/
 node_modules/
-sources/server/records.json
-sources/server/accounts.json
-sources/server/tournaments.json
-sources/update-settings.json
-# where the updater of 2.17 and older kept its settings
-/update-settings.json
 
-# points handed to tools/heights.js (tools/make_circuit.js <circuit> --points)
+# points de la route d'un circuit (goofy-circuits circuit <circuit> --points, puis goofy-circuits heights)
 assets/maps/*_points.json
 
-# The built game and the Tauri app's build files (never commit these)
+# Le jeu construit et les fichiers de build de l'app Tauri (jamais commités)
 public/game/
-node_modules/
 dist/
 .astro/
 target/
 src-tauri/gen/schemas/
 
-# State of the GoofyTrack server (goofy-server, run from the repository root)
+# État du serveur GoofyTrack (goofy-server, lancé depuis la racine du dépôt)
 /records.json
 /accounts.json
 /tournaments.json

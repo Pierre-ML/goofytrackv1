@@ -1,4 +1,4 @@
-// Builds the "Monaco GP" track file from tracks/monaco.json (written by tools/make_monaco.js), in the game.
+// Builds the "Monaco GP" track file from tracks/monaco.json (written by goofy-circuits monaco), in the game.
 // Run it in the game's page (node serve.js, then the developer console), after a build with the new parts:
 //
 //   paste the content of this file into the console, then: await MonacoTrack.make()

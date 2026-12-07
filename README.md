@@ -19,7 +19,7 @@ Le détail de chaque version est dans les [patch notes](docs/PATCHNOTES.md).
 
 **Interface « Apex »**
 - Interfaces améliorées ; depuis la 2.30, le style « Pit Wall TV » de la maquette Figma sur tous les écrans (polices Barlow, angles nets), un accueil en liste avec une colonne tournoi / amis / musique (`apex-home.js`) et un HUD de course façon télé
-- **Marché** (2.30) : les joueurs se vendent leurs pièces de coffre en Goofy Coins, 5 % de frais ; onglet Marché de la Boutique (`apex-economy.js`, `server/market.js`)
+- **Marché** (2.30) : les joueurs se vendent leurs pièces de coffre en Goofy Coins, 5 % de frais ; onglet Marché de la Boutique (`apex-economy.js`, `crates/goofy-server/src/market/`)
 - Les couleurs, rayons et ombres sont des variables en tête de `apex-theme.css`.
 
 **Graphismes**
@@ -80,7 +80,7 @@ Sur l'écran « Héberger », un troisième mode **Course** s'ajoute à Casual e
 4. **Course** : grille dans l'ordre des qualifications (ou des temps de la room), où chaque voiture part réellement de son emplacement, cinq feux rouges, puis N tours. Le tableau donne le classement en direct (tour en cours, écarts) et un bandeau affiche votre tour et votre dernier temps au tour.
 5. **Résultats** : classement final, puis retour à l'entraînement.
 
-Les courses en plusieurs tours demandent un **circuit** : une piste dont la ligne d'arrivée est posée juste derrière le départ (à moins de 50 m), avec ses checkpoints sur le tour. Sur une piste qui ne boucle pas, la course se fait en un seul tour. Le mod ajoute une catégorie **Circuits** en tête des pistes officielles, avec le circuit « Killer Loop », un rectangle en route large ([`tracks/killer_loop.track`](assets/tracks/killer_loop.track), généré par [`tracks/make_loop_track.js`](assets/tracks/make_loop_track.js)). Les pistes du mod sont déclarées dans [`tracks/index.js`](assets/tracks/index.js) ; le classement en ligne du jeu ne les connaît pas, leurs records vont donc au [serveur GoofyTrack](#classements-des-circuits-du-mod).
+Les courses en plusieurs tours demandent un **circuit** : une piste dont la ligne d'arrivée est posée juste derrière le départ (à moins de 50 m), avec ses checkpoints sur le tour. Sur une piste qui ne boucle pas, la course se fait en un seul tour. Le mod ajoute une catégorie **Circuits** en tête des pistes officielles, avec le circuit « Killer Loop », un rectangle en route large ([`tracks/killer_loop.track`](assets/tracks/killer_loop.track), généré par [`make_loop_track.js`](game/mod/dev/make_loop_track.js), à coller dans la console du jeu). Les pistes du mod sont déclarées dans [`tracks.rs`](crates/goofy-build/src/tracks.rs) ; le classement en ligne du jeu ne les connaît pas, leurs records vont donc au [serveur GoofyTrack](#classements-des-circuits-du-mod).
 
 ![Départ d'une course](docs/images/race.jpg)
 
@@ -88,10 +88,10 @@ Les courses en plusieurs tours demandent un **circuit** : une piste dont la lign
 
 L'onglet **Tournois** de la sélection des pistes (à la place de l'ancien onglet Communauté) et le format des rooms Course proposent trois formes de tournoi. Gagner un tournoi compte +1 dans « Tournois gagnés » sur la carte de joueur.
 
-- **Tournoi chrono** (onglet Tournois) : un joueur choisit une piste (officielle ou du mod) et une durée de 10 minutes à 3 jours, il devient l'hôte et peut le terminer plus tôt. Chaque tour bouclé sur la piste pendant ce temps est envoyé au serveur GoofyTrack, en solo comme en room (pas les tours d'une course, partis de la grille). Le meilleur temps à la fin gagne. Le jeu du vainqueur compte la victoire dès qu'il voit le résultat ([`apex-tournament.js`](game/mod/apex-tournament.js), [`server/tournaments.js`](sources/server/tournaments.js)).
+- **Tournoi chrono** (onglet Tournois) : un joueur choisit une piste (officielle ou du mod) et une durée de 10 minutes à 3 jours, il devient l'hôte et peut le terminer plus tôt. Chaque tour bouclé sur la piste pendant ce temps est envoyé au serveur GoofyTrack, en solo comme en room (pas les tours d'une course, partis de la grille). Le meilleur temps à la fin gagne. Le jeu du vainqueur compte la victoire dès qu'il voit le résultat ([`apex-tournament.js`](game/mod/apex-tournament.js), [`tournaments/`](crates/goofy-server/src/tournaments/)).
 - **Tournoi course** (Héberger > Course > format « Tournoi course ») : nombre de tours, tour de formation (l'hôte peut lancer la course avant que tout le monde l'ait bouclé), qualifications en **2 tentatives chronométrées** par pilote, sinon grille tirée au sort. Le premier arrivé gagne le tournoi.
 - **Tournoi endurance** (format « Endurance ») : une course de 15 à 20 minutes. Avant le départ, chacun choisit sa stratégie : **grand réservoir** (110 L, moteur bridé), **petit réservoir** (55 L, moteur à fond) ou **freins et pneus** (80 L, freins qui ne faiblissent pas, pneus qui s'usent beaucoup moins). L'accélérateur consomme l'essence, la distance, les freinages et les virages usent les pneus (la voiture tourne et freine moins bien). La voie des stands est ouverte : s'y arrêter remplit le réservoir, y rester 4 secondes change les pneus, limiteur à 80 km/h. Réservoir vide : la voiture se traîne jusqu'aux stands. Quand le temps est écoulé, chaque voiture termine en repassant la ligne ; le plus de tours gagne ([`apex-endurance.js`](game/mod/apex-endurance.js)).
-- Les tournois course et endurance demandent un circuit avec une vraie grille de départ et des stands : pour l'instant seul **Forest Speedway** (`TOURNAMENT_CIRCUITS` dans [`apex-room.js`](game/mod/apex-room.js)). Pour en ajouter un : une grille peinte (`PAINTED_GRIDS`), la position de sa voie des stands, et une seconde pièce de route sans le mur des stands (`openRoad` dans [`tools/circuits.js`](sources/tools/circuits.js), sa somme de contrôle dans `assets/tracks/<circuit>/checksums.json`).
+- Les tournois course et endurance demandent un circuit avec une vraie grille de départ et des stands : pour l'instant seul **Forest Speedway** (`TOURNAMENT_CIRCUITS` dans [`apex-room.js`](game/mod/apex-room.js)). Pour en ajouter un : une grille peinte (`PAINTED_GRIDS`), la position de sa voie des stands, et une seconde pièce de route sans le mur des stands (`open_road` dans [`goofy-circuits`](crates/goofy-circuits/), sa somme de contrôle dans `assets/tracks/<circuit>/checksums.json`).
 
 ## Patch notes
 
@@ -121,6 +121,9 @@ npm run desktop:build  # fabrique les installeurs (dans target/release/bundle/)
 npm run dev            # le launcher seul, dans un navigateur (http://localhost:4321)
 npm run check          # vérifie les types Astro
 cargo test --workspace # tests Rust
+cargo run -p goofy-server                      # le serveur multijoueur en local
+cargo run -p goofy-circuits -- circuit spa     # outils de circuits (monaco, stunt, forest, osm, heights)
+cargo run -p goofy-assets -- engine-sound      # outils d'assets (calibra, laguna, livery-map, icns)
 npm run version:set 2.31.0   # change la version (package.json, seule source de vérité)
 ```
 
@@ -134,7 +137,7 @@ L'application (`src-tauri/` pour le Rust, `src/` pour le launcher Astro) est fai
 
 ### Publier une version
 
-1. Changez `MOD_VERSION` dans [`sources/config.js`](sources/config.js) (et la ligne `// MOD_VERSION` de `config.js`, au haut du dépôt, que lit l'ancien updater), ajoutez les [patch notes](docs/PATCHNOTES.md), lancez `npm run version:set X.Y.Z` (met `package.json` à jour) et commitez.
+1. Ajoutez les [patch notes](docs/PATCHNOTES.md), lancez `npm run version:set X.Y.Z` (met `package.json` à jour) et commitez.
 2. Poussez un tag `vX.Y.Z` (`v2.30.0` pour `2.30`) : la CI [`.github/workflows/build.yml`](.github/workflows/build.yml) construit l'application pour Windows, macOS et Linux et publie la release sur GitHub, avec les fichiers de mise à jour.
 3. Les joueurs reçoivent la version à leur prochain lancement. Le jeu compare aussi sa version au dernier tag au lancement (`apex-update.js`) : `2.30` et `2.30.0` sont la même version.
 
@@ -153,42 +156,42 @@ Les deux clés se génèrent avec `npx tauri signer generate` (depuis la racine 
 
 ## Serveur multijoueur
 
-La partie elle-même se joue en pair-à-pair (WebRTC entre l'hôte et chaque joueur). Un serveur ne sert qu'à distribuer les codes d'invitation et à mettre en relation l'hôte et les joueurs qui le rejoignent. Le mod utilise le sien, dans [`server/`](sources/server/server.js) : un petit programme Node qui parle le même protocole que celui de PolyTrack.
+La partie elle-même se joue en pair-à-pair (WebRTC entre l'hôte et chaque joueur). Un serveur ne sert qu'à distribuer les codes d'invitation et à mettre en relation l'hôte et les joueurs qui le rejoignent. Le mod utilise le sien, dans [`crates/goofy-server`](crates/goofy-server/) : un petit serveur Rust (axum) qui parle le même protocole que celui de PolyTrack.
 
 - **Codes** : six caractères (sans 0/O ni 1/I), valables tant que l'hôte reste connecté. Minuscules, espaces et tirets sont acceptés à la saisie.
 - **Liste des rooms** ([`apex-lobby.js`](game/mod/apex-lobby.js)) : le jeu qui héberge envoie toutes les 3 s, sur sa connexion au serveur, ce que la liste montre de la room (`roomInfo` : hôte, piste, mode, joueurs, phase de course, visible ou non). `GET /rooms?mod=<build>` rend les rooms visibles de ce build ; l'écran Multijoueur l'interroge toutes les 4 s et rejoint une room en remplissant son code à la place du joueur.
-- **Build** : à chaque `node sources/build.js`, une empreinte des fichiers du mod est calculée (affichée par le build, et dans l'infobulle de la première ligne en bas du menu). Le serveur refuse un joueur dont l'empreinte diffère de celle de l'hôte, avec un message clair dans le jeu. Après une modification, tout le monde doit donc installer la même version.
-- **Adresse** : `SERVER_URL` dans [`config.js`](sources/config.js). La variable d'environnement `GOOFY_SERVER` la remplace le temps d'un build (par exemple `http://localhost:8787/` pour un test local).
+- **Build** : à chaque `npm run game:build`, une empreinte des fichiers du mod est calculée (affichée par le build, et dans l'infobulle de la première ligne en bas du menu). Le serveur refuse un joueur dont l'empreinte diffère de celle de l'hôte, avec un message clair dans le jeu. Après une modification, tout le monde doit donc installer la même version.
+- **Adresse** : `DEFAULT_SERVER_URL` dans [`config.rs`](crates/goofy-build/src/config.rs). La variable d'environnement `GOOFY_SERVER` la remplace le temps d'un build (par exemple `http://localhost:8787/` pour un test local).
 
 ### Mettre le serveur en ligne (Render, gratuit)
 
 1. Poussez ce dépôt sur GitHub.
-2. Sur [render.com](https://render.com), créez un compte, puis **New > Blueprint** et choisissez le dépôt : le fichier [`render.yaml`](render.yaml) décrit le service (dossier `sources/server/`, offre gratuite).
-3. Une fois le service déployé, copiez son adresse (`https://<nom>.onrender.com/`, avec la barre oblique finale) dans `SERVER_URL` de `sources/config.js`, puis publiez une nouvelle version (voir [Publier une version](#publier-une-version)).
+2. Sur [render.com](https://render.com), créez un compte, puis **New > Blueprint** et choisissez le dépôt : le fichier [`render.yaml`](render.yaml) décrit le service (crate `crates/goofy-server`, offre gratuite).
+3. Une fois le service déployé, copiez son adresse (`https://<nom>.onrender.com/`, avec la barre oblique finale) dans `DEFAULT_SERVER_URL` de `crates/goofy-build/src/config.rs`, puis publiez une nouvelle version (voir [Publier une version](#publier-une-version)).
 
 Sur l'offre gratuite, le serveur s'endort après 15 minutes sans connexion et met jusqu'à une minute à se réveiller. Le jeu l'appelle dès son lancement pour qu'il soit prêt quand vous ouvrez le multijoueur. Une room déjà ouverte n'est pas concernée : la connexion de l'hôte le garde éveillé.
 
 ### Classements des circuits du mod
 
-Le serveur tient aussi les classements, ceux des pistes du mod comme ceux des pistes officielles ([`server/records.js`](sources/server/records.js)) : un record par joueur et par piste, son meilleur temps, avec le replay. Le jeu les interroge avec les mêmes requêtes que le classement de PolyTrack ; un record ne compte que s'il vient du même joueur que les précédents (signature tirée de son jeton PolyTrack).
+Le serveur tient aussi les classements, ceux des pistes du mod comme ceux des pistes officielles ([`records/`](crates/goofy-server/src/records/)) : un record par joueur et par piste, son meilleur temps, avec le replay. Le jeu les interroge avec les mêmes requêtes que le classement de PolyTrack ; un record ne compte que s'il vient du même joueur que les précédents (signature tirée de son jeton PolyTrack).
 
 Sur l'offre gratuite de Render, le disque est effacé à chaque redémarrage. Pour garder les records, le serveur les écrit dans un **Gist secret** de votre compte GitHub :
 
 1. Sur GitHub, **Settings > Developer settings > Personal access tokens > Tokens (classic) > Generate new token**, en ne cochant que **gist**, sans date d'expiration (ou en pensant à le renouveler).
 2. Sur Render, dans le service, **Environment** : ajoutez la variable `GITHUB_TOKEN` avec ce jeton, puis redéployez.
 
-Au démarrage, le serveur retrouve son Gist (« GoofyTrack records », fichier `goofytrack-records.json`) ou le crée. Les records arrivent quelques secondes après le réveil du serveur et sont enregistrés au plus 5 secondes après chaque nouveau temps. Sans `GITHUB_TOKEN`, ils vont dans `server/records.json` (pratique en local). Le serveur ne rejoue pas les tours : comme entre amis, on fait confiance aux temps envoyés.
+Au démarrage, le serveur retrouve son Gist (« GoofyTrack records », fichier `goofytrack-records.json`) ou le crée. Les records arrivent quelques secondes après le réveil du serveur et sont enregistrés au plus 5 secondes après chaque nouveau temps. Sans `GITHUB_TOKEN`, ils vont dans `records.json` (dossier `GOOFY_DATA_DIR`, par défaut le dossier courant) (pratique en local). Le serveur ne rejoue pas les tours : comme entre amis, on fait confiance aux temps envoyés.
 
 ### Comptes
 
-Le serveur garde aussi la sauvegarde de chaque compte ([`server/accounts.js`](sources/server/accounts.js), côté jeu [`apex-account.js`](game/mod/apex-account.js)), avec le même `GITHUB_TOKEN`, dans un second Gist secret (« GoofyTrack accounts », un fichier par compte). Sans `GITHUB_TOKEN`, ils vont dans `server/accounts.json`. **Sur Render, sans `GITHUB_TOKEN`, les comptes sont effacés à chaque mise en veille** (la page `/health` dit où ils sont gardés).
+Le serveur garde aussi la sauvegarde de chaque compte ([`accounts/`](crates/goofy-server/src/accounts/), côté jeu [`apex-account.js`](game/mod/apex-account.js)), avec le même `GITHUB_TOKEN`, dans un second Gist secret (« GoofyTrack accounts », un fichier par compte). Sans `GITHUB_TOKEN`, ils vont dans `accounts.json`. **Sur Render, sans `GITHUB_TOKEN`, les comptes sont effacés à chaque mise en veille** (la page `/health` dit où ils sont gardés).
 
 - **Mot de passe** : il ne quitte jamais le PC. Le jeu en tire deux clés (PBKDF2, 310 000 tours) : l'une chiffre la sauvegarde (AES-GCM, après compression), l'autre sert à se connecter et le serveur n'en garde qu'une empreinte (scrypt). Le serveur ne stocke donc qu'un bloc illisible, et ne peut pas réinitialiser un mot de passe.
 - **Sauvegarde** : une liste d'entrées (profil, record, piste perso, réglage), chacune avec l'heure de sa dernière modification. Une suppression reste dans la liste, pour être reportée sur les autres PC. Deux sauvegardes se fusionnent entrée par entrée : le meilleur temps pour un record, la plus récente pour le reste.
 - **Synchronisation** : au lancement, le jeu attend la sauvegarde du compte (8 secondes au plus) avant de lire la sienne. Ensuite, elle est envoyée 4 secondes après chaque changement. Chaque envoi porte le numéro de la version de départ : si un autre PC a envoyé entre-temps, le serveur répond 409 avec la version plus récente, que le jeu fusionne avant de renvoyer.
 - **Renommer un compte** : `RENAMED_ACCOUNTS` (`ffff:Dash` par défaut) renomme un compte au démarrage du serveur. Le compte garde son premier nom pour dériver ses clés (le jeu le demande avant de se connecter, `POST /account/keyname`) : même mot de passe, même sauvegarde, même code de secours, et l'ancien nom se connecte encore.
 - **Amis** : chaque compte reçoit un numéro public dans l'ordre de création (#0001, #0002…). `RESERVED_IDS` garde des numéros pour certains pseudos (`julio:7777,shyn:1` par défaut : le #7777 reste à Julio et le #0001 à Shyn même si un autre compte est créé avant ; un compte de ce pseudo qui a un autre numéro prend le sien au démarrage du serveur, ses amis suivent), `CREATOR_IDS` (`7777,1` par défaut) donne la coche « créateur ». Le jeu envoie sa présence toutes les 30 s (profil affiché, au menu ou en jeu). Un joueur est en ligne pendant 75 s après la dernière. Le jeu qui héberge une room ajoute la session du compte à l'adresse du serveur multijoueur (`&account=`) : le serveur sait ainsi à qui est la room. Un joueur qui a rejoint une room en donne le code avec sa présence ; il ne compte que tant que la room est ouverte. Le code n'est montré qu'aux amis du joueur. La présence et les rooms restent en mémoire, sans être enregistrées.
-- **Fiches de joueur** : avec sa présence, le jeu envoie les stats de la carte de profil (pistes bouclées, circuits du mod, pistes perso) et l'identifiant public du joueur sur les classements. `/account/player?name=` les rend à n'importe qui, avec sa meilleure place sur les classements du serveur. Le nom du créateur d'une map est relié au compte de même nom (les noms de compte sont uniques). L'auteur des circuits du mod est donné dans [`tracks/index.js`](assets/tracks/index.js).
+- **Fiches de joueur** : avec sa présence, le jeu envoie les stats de la carte de profil (pistes bouclées, circuits du mod, pistes perso) et l'identifiant public du joueur sur les classements. `/account/player?name=` les rend à n'importe qui, avec sa meilleure place sur les classements du serveur. Le nom du créateur d'une map est relié au compte de même nom (les noms de compte sont uniques). L'auteur des circuits du mod est donné dans [`tracks.rs`](crates/goofy-build/src/tracks.rs).
 - **Limites** : 10 connexions ratées par pseudo toutes les 15 minutes, 5 créations de compte par adresse et par heure, 10 sessions (PC) par compte, 500 comptes, 8 Mo par sauvegarde, 100 amis et 50 demandes en attente par compte.
 
 ### Connexion entre joueurs
@@ -198,10 +201,15 @@ Le serveur fournit des serveurs STUN publics (Google, Cloudflare), qui suffisent
 ### Tester en local
 
 ```bash
-cd sources/server && npm install && node server.js
+cargo run -p goofy-server --release   # le serveur, sur le port 8787 (variable PORT)
 ```
 
-Dans un autre terminal, construisez le jeu pointé sur ce serveur (`GOOFY_SERVER=http://localhost:8787/ node sources/build.js`), servez-le avec `node sources/serve.js`, et ouvrez-le deux fois : `http://localhost:8765` et `http://127.0.0.1:8765` (deux adresses différentes donnent deux profils de joueur différents). Pour l'essayer dans l'application, lancez `npm run desktop:dev` après le build.
+Dans un autre terminal, construisez le jeu pointé sur ce serveur et lancez l'application :
+
+```bash
+GOOFY_SERVER=http://localhost:8787/ npm run game:build
+npm run desktop:dev
+```
 
 ## Limites connues
 
@@ -217,28 +225,23 @@ Dans un autre terminal, construisez le jeu pointé sur ce serveur (`GOOFY_SERVER
 
 ## Organisation du code
 
-L'application de bureau (Tauri 2 et Astro) est à la racine du dépôt, le jeu et le mod dans `game/`, les données dans `assets/`, les anciens scripts Node dans `sources/`, les crates Rust dans `crates/`, la CI dans `.github/workflows/`. Le détail est dans [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md). Les fichiers `build.js` et `config.js` du haut du dépôt ne sont que des relais pour l'updater des anciennes installations.
+L'application de bureau (Tauri 2 et Astro) est à la racine du dépôt, le jeu et le mod dans `game/`, les données dans `assets/`, les crates Rust dans `crates/`, la CI dans `.github/workflows/`. Le détail est dans [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 
 | Dossier | Rôle |
 |---|---|
 | `src/` | Le launcher Astro/Tailwind : écran d'accueil, mises à jour (`layouts/`, `components/`, `lib/client/`) |
 | `src-tauri/` | L'application Tauri 2 en Rust : fenêtre, migration des sauvegardes Electron, shim `window.electron` |
-| `crates/` | Crates Rust : `goofy-build` (construit le jeu dans `public/game/`, jamais commité), `goofy-models` (voiture et livrées), `goofy-server` (serveur multijoueur) |
+| `crates/` | Crates Rust : `goofy-build` (construit le jeu dans `public/game/`, jamais commité), `goofy-models` (voiture et livrées), `goofy-server` (serveur multijoueur), `goofy-assets` (outils d'assets), `goofy-circuits` (outils de circuits) |
 | `scripts/` | `set-version.mjs` |
 | `docs/` | `ARCHITECTURE.md`, `PATCHNOTES.md`, `images/` (captures) |
-| `game/` | `base/` : les fichiers du jeu (PolyTrack 0.6.3) ; `mod/` : les scripts `apex-*.js`, le thème et l'écran d'accueil du mod |
+| `game/` | `base/` : les fichiers du jeu (PolyTrack 0.6.3) ; `mod/` : les scripts `apex-*.js`, le thème et l'écran d'accueil du mod ; `mod/dev/` : scripts à coller dans la console du jeu |
 | `assets/` | Les données : `audio/`, `images/`, `models/`, `tracks/` (pistes du mod), `maps/` (cartes et relevés des circuits) |
-| `sources/` | Les anciens scripts Node (construction, outils, serveur), remplacés peu à peu par les crates |
 
 | Fichier | Rôle |
 |---|---|
-| `build.js` | Ancien script de construction, remplacé par le crate `goofy-build` (`npm run game:build`) |
 | `game/base/` | Les fichiers de base du jeu (issus de PolyTrack 0.6.3), que le build copie puis modifie |
-| `config.js` | Emplacement du jeu construit, version, adresse du serveur |
-| `build_car.js`, `meshlib.js` | Génération procédurale du modèle 3D de la voiture |
-| `assets/models/laguna.bin`, `sources/tools/make_laguna.js` | Carrosserie Laguna Coupé : le modèle 3D de la Renault Laguna Coupé 2008 (OBJ) réduit à sa carrosserie, classée par matière (peinture, noir, chrome, vitres, phares, feux), que `build_car.js` cale sur les roues du jeu |
-| `build_patterns.js` | Génération des 16 livrées |
-| `patch_bundle.js` | Points d'accroche ajoutés au code du jeu |
+| `crates/goofy-models/`, `crates/goofy-build/src/patch/` | Génération procédurale du modèle 3D de la voiture et des 16 livrées ; points d'accroche ajoutés au code du jeu |
+| `assets/models/laguna.bin`, `goofy-assets laguna` | Carrosserie Laguna Coupé : le modèle 3D de la Renault Laguna Coupé 2008 (OBJ) réduit à sa carrosserie, classée par matière (peinture, noir, chrome, vitres, phares, feux), que `goofy-models` cale sur les roues du jeu |
 | `game/mod/apex-room.js` | Tableau de room, fantôme, mode course et tournois course et endurance |
 | `game/mod/apex-tournament.js` | Onglet Tournois : tournois chrono (liste, création, classement, bandeau en piste, envoi des temps, victoires comptées) |
 | `game/mod/apex-endurance.js` | Tournoi endurance : choix de la stratégie, essence, pneus, arrêts aux stands (page du jeu et moteur physique) |
@@ -254,18 +257,17 @@ L'application de bureau (Tauri 2 et Astro) est à la racine du dépôt, le jeu e
 | `game/mod/apex-town.js` | Décors des circuits construits sur des cartes réelles (Spa-Francorchamps, Montbéliard, Strasbourg, Dijon) et de Forest Speedway : bâtiments, rues, cours d'eau, forêts, relief, monuments |
 | `game/mod/apex-collide.js` | Collisions entre voitures en course (page du jeu et moteur physique) |
 | `game/mod/apex-sand.js` | Bacs à graviers et herbe : le moteur physique ralentit une voiture qui roule dedans (Forest Speedway) |
-| `tools/make_monaco.js`, `assets/maps/monaco_gps.json`, `tools/monaco_track.js`, `assets/tracks/monaco/` | Circuit Monaco GP : tracé GPS réel, générateur de la route, fichier de piste, fichiers produits |
-| `tools/circuits.js`, `tools/town_osm.js`, `tools/heights.js`, `tools/make_circuit.js`, `tools/circuit_track.js` | Circuits sur cartes réelles : description de chaque circuit, extrait OpenStreetMap réduit, altitudes, générateur de la route, fichier de piste |
-| `tools/forest_design.js`, `assets/maps/forest_line.json`, `assets/maps/forest_osm.json` | Forest Speedway : le tracé dessiné à la main (lignes droites et virages) et ses hauteurs, le pont, la voie des stands, les bacs à graviers et l'herbe, la grille et les abords, construit ensuite par `tools/make_circuit.js` (qui fait aussi le sol solide tout autour) ; `node tools/forest_design.js --svg plan.svg` dessine le plan |
-| `tools/make_stunt.js`, `assets/tracks/coaster/` | Goofy Coaster : la piste décrite mouvement par mouvement, et les fichiers produits |
+| `goofy-circuits monaco`, `assets/maps/monaco_gps.json`, `game/mod/dev/monaco_track.js`, `assets/tracks/monaco/` | Circuit Monaco GP : tracé GPS réel, générateur de la route, fichier de piste, fichiers produits |
+| `goofy-circuits circuit`, `osm`, `heights`, `game/mod/dev/circuit_track.js` | Circuits sur cartes réelles : description de chaque circuit, extrait OpenStreetMap réduit, altitudes, générateur de la route, fichier de piste |
+| `goofy-circuits forest`, `assets/maps/forest_line.json`, `assets/maps/forest_osm.json` | Forest Speedway : le tracé dessiné à la main (lignes droites et virages) et ses hauteurs, le pont, la voie des stands, les bacs à graviers et l'herbe, la grille et les abords, construit ensuite par `goofy-circuits circuit` (qui fait aussi le sol solide tout autour) ; `goofy-circuits forest --svg plan.svg` dessine le plan |
+| `goofy-circuits stunt`, `assets/tracks/coaster/` | Goofy Coaster : la piste décrite mouvement par mouvement, et les fichiers produits |
 | `assets/maps/*_osm.json`, `assets/maps/spa_gps.json`, `assets/maps/spa_heights.json`, `assets/tracks/<circuit>/` | Leurs données (plans réduits, relevé et altitudes de Spa) et les fichiers produits |
 | `game/mod/apex-theme.css` | Thème de l'interface |
-| `assets/images/` | Icône du jeu (`goofytrack_icon.svg`, sa version `.ico`, et `.icns` pour Mac, faite à partir du `.ico` par `tools/make_icns.js` ; l'app Tauri s'en sert pour ses icônes), icônes de l'environnement Riviera |
+| `assets/images/` | Icône du jeu (`goofytrack_icon.svg`, sa version `.ico`, et `.icns` pour Mac, faite à partir du `.ico` par `goofy-assets icns` ; l'app Tauri s'en sert pour ses icônes), icônes de l'environnement Riviera |
 | `assets/images/goofytrack-logo.svg` | Logo du menu principal |
 | `assets/audio/` | Musiques du jeu, de Teknah (menus : « Vroum Vroum » et « GALACTIV » à tour de rôle ; « WAITING » au choix des pistes, « SPACING OUT » au garage, « EMPTY » à la Boutique, « RÉSULTATS » aux résultats) ; le lecteur « En cours » du menu : `apex-music.js` |
-| `assets/tracks/` | Pistes du mod (catégorie Circuits) : liste, codes, miniatures, générateur du circuit de test |
-| `server/`, `render.yaml` (en haut du dépôt) | Serveur multijoueur (codes d'invitation, mise en relation, classements des pistes du mod, comptes, tournois chrono) et son déploiement sur Render |
-| `serve.js` | Développement : sert le jeu modé en http pour le tester dans un navigateur (`node sources/serve.js`, ou `node sources/serve.js "C:\chemin\vers\copie"`) |
+| `assets/tracks/` | Pistes du mod (catégorie Circuits) : liste, codes, miniatures |
+| `crates/goofy-server/`, `render.yaml` | Serveur multijoueur (codes d'invitation, mise en relation, classements des pistes du mod, comptes, tournois chrono) et son déploiement sur Render |
 
 ## Licence
 
@@ -273,4 +275,4 @@ Le code du mod est sous licence MIT (voir [`LICENSE`](LICENSE)). Les fichiers de
 
 Les musiques du dossier [`audio/`](assets/audio) (« Vroum Vroum », « GALACTIV », « WAITING », « SPACING OUT », « EMPTY », « RÉSULTATS ») et la pochette [`images/goofytrack_ost_cover.png`](assets/images/goofytrack_ost_cover.png) sont de Teknah / GoofyTrack.
 
-Le tracé du Circuit de Monaco ([`tools/monaco_gps.json`](assets/maps/monaco_gps.json)) vient de [bacinger/f1-circuits](https://github.com/bacinger/f1-circuits), sous licence MIT, Copyright (c) 2019-2025 Tomislav Bacinger.
+Le tracé du Circuit de Monaco ([`assets/maps/monaco_gps.json`](assets/maps/monaco_gps.json)) vient de [bacinger/f1-circuits](https://github.com/bacinger/f1-circuits), sous licence MIT, Copyright (c) 2019-2025 Tomislav Bacinger.

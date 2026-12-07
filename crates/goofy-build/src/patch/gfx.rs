@@ -18,6 +18,13 @@ pub fn graphics(ctx: &Ctx) -> Result<Vec<Patch>> {
             r#"(0,i.gn)(this,S,"f").render((0,i.gn)(this,E,"f"),(0,i.gn)(this,M,"f"))}addMaterial(e){"#,
             r#"window.ApexGfx&&window.ApexGfx.frame((0,i.gn)(this,S,"f"),(0,i.gn)(this,E,"f")),window.ApexScenery&&window.ApexScenery.frame(),window.ApexSpectate&&window.ApexSpectate.before((0,i.gn)(this,E,"f"),(0,i.gn)(this,M,"f")),window.ApexShow&&window.ApexShow.before((0,i.gn)(this,E,"f"),(0,i.gn)(this,M,"f")),(0,i.gn)(this,S,"f").render((0,i.gn)(this,E,"f"),(0,i.gn)(this,M,"f")),window.ApexRoom&&window.ApexRoom.drawn((0,i.gn)(this,M,"f"),(0,i.gn)(this,S,"f")),window.ApexShow&&window.ApexShow.after((0,i.gn)(this,M,"f")),window.ApexSpectate&&window.ApexSpectate.after((0,i.gn)(this,M,"f"))}addMaterial(e){"#,
         ),
+        // "Screen pixel density" follows the display's devicePixelRatio, which is 3 or more on some phones and 4K laptops:
+        // 2.25x the pixels of a ratio of 2 for a sharpness the eye cannot tell. Capped at 2 (ratios up to 2 are untouched).
+        Patch::replace(
+            r"pixel density is capped at 2",
+            r"getSettingBoolean(O.A.ScreenPixelDensity)??1?window.devicePixelRatio:1",
+            r"getSettingBoolean(O.A.ScreenPixelDensity)??1?Math.min(window.devicePixelRatio,2):1",
+        ),
         Patch::insert(
             r"sky dome material",
             r"s.side=M.hsX,s.depthWrite=!1,",

@@ -155,7 +155,7 @@
   }
 
   function drawMap(self) {
-    const g = map.canvas.getContext('2d');
+    const g = map.g || (map.g = map.canvas.getContext('2d'));   // context fetched once
     g.clearRect(0, 0, map.canvas.width, map.canvas.height);
     g.drawImage(map.layer, 0, 0);
     const r = Math.max(3.5, map.s * 0.42);
@@ -259,10 +259,13 @@
       ui().appendChild(delta);
     }
     lastDelta = value;
-    if (value == null) { delta.classList.add('hidden'); return; }
-    delta.classList.remove('hidden');
-    delta.classList.toggle('ahead', value < 0);
-    delta.textContent = (value < 0 ? '−' : '+') + Math.abs(value).toFixed(3);   // to the thousandth (2.26)
+    // DOM written only when something changed (state cached on the element, which is recreated with it)
+    if (value == null) { if (delta.apexHidden !== true) { delta.apexHidden = true; delta.classList.add('hidden'); } return; }
+    if (delta.apexHidden !== false) { delta.apexHidden = false; delta.classList.remove('hidden'); }
+    const ahead = value < 0;
+    if (delta.apexAhead !== ahead) { delta.apexAhead = ahead; delta.classList.toggle('ahead', ahead); }
+    const text = (ahead ? '−' : '+') + Math.abs(value).toFixed(3);   // to the thousandth (2.26)
+    if (delta.apexText !== text) { delta.apexText = text; delta.textContent = text; }
   }
 
   // ================================================================== FPS counter

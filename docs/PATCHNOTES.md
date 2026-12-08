@@ -15,6 +15,15 @@ Chaque nouvelle version ajoute son paragraphe en haut de cette liste (le jeu l'a
 **Mise à jour** : ce qu'il faut faire pour passer à cette version (rebuild, serveur…).
 -->
 
+## V2.31 : la course redevient fluide
+
+**Corrections**
+- **Fini les saccades en course.** Depuis la 2.30, le jeu tournait à plus de 140 images par seconde mais saccadait. Les images arrivaient par rafales, et la voiture restait figée sur environ 70 % d'entre elles avant de sauter d'un coup. Le jeu est de nouveau synchronisé sur l'écran (V-Sync) : la physique et l'image avancent ensemble, à chaque image.
+- Le réglage « Limite de FPS » (Paramètres › Graphismes) propose 30, 60, 120, 144, 240 ou **V-Sync** (par défaut, à la fréquence de l'écran) à la place d'« Illimité ». Une limite proche de la fréquence de l'écran suit l'écran, pour rester régulière.
+- Les badges de distance et de temps de conduite sont vérifiés toutes les 10 secondes en roulant, au lieu de toutes les 600 images : plus de petit gel régulier à haut FPS.
+
+**Mise à jour** : rien à faire, l'application se met à jour toute seule.
+
 ## V2.30 : la nouvelle interface et le Marché
 
 **Nouveautés**

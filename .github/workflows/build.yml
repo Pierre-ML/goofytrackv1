@@ -107,15 +107,15 @@ jobs:
       - uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
           projectPath: .
           tagName: v${{ needs.version.outputs.version }}
           releaseName: GoofyTrack ${{ needs.version.outputs.version }}
           releaseDraft: false
           prerelease: false
-          args: ${{ matrix.target && format('--target {0}', matrix.target) || '' }} --bundles ${{ matrix.bundles }} --config '{"bundle":{"createUpdaterArtifacts":true},"plugins":{"updater":{"pubkey":"${{ secrets.TAURI_UPDATER_PUBKEY }}"}}}'
+          # Installeurs non signés : pas d'artefacts de mise à jour (le Tauri updater exige une signature),
+          # le launcher renvoie alors vers la page des releases.
+          args: ${{ matrix.target && format('--target {0}', matrix.target) || '' }} --bundles ${{ matrix.bundles }}
 
       # Lien stable : https://github.com/<owner>/<repo>/releases/latest/download/GoofyTrack-Setup.exe
       - name: Installeur Windows à nom fixe

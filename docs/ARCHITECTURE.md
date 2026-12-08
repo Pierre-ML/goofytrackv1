@@ -102,4 +102,4 @@ Le moteur de course reste celui de PolyTrack en JS : ses fichiers compilés sont
 
 ## 9. CI
 
-`.github/workflows/build.yml` : sur un push de `main` (ou à la main), lit la version de `package.json` et s'arrête si le tag `v<version>` existe déjà ; sinon construit l'app sur Windows, macOS (ARM et Intel) et Linux avec `tauri-action` à la racine du dépôt, signe les mises à jour (`TAURI_SIGNING_PRIVATE_KEY`, `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`, `TAURI_UPDATER_PUBKEY`) et publie la release GitHub.
+`.github/workflows/build.yml` : sur un push de `main` (ou à la main), lit la version de `package.json` et s'arrête si le tag `v<version>` existe déjà ; sinon construit l'app sur Windows, macOS (ARM et Intel) et Linux avec `tauri-action` à la racine du dépôt et publie la release GitHub. Les installeurs ne sont pas signés : pas d'artefacts de mise à jour, le launcher renvoie vers la page des releases.

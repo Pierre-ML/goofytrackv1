@@ -1,0 +1,12 @@
+[package]
+name = "goofy-physics-ref"
+version = "0.1.0"
+edition = "2024"
+description = "Courses de référence du moteur physique d'origine (wasm Bullet de PolyTrack) rejouées sous wasmtime"
+publish = false
+
+[dependencies]
+anyhow = "1"
+polysim = { path = "vendor/polysim" }
+flate2 = { version = "1", default-features = false, features = ["zlib-rs"] }
+polytrack-codes = "0.3"

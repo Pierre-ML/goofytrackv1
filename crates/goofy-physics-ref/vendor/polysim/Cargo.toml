@@ -1,0 +1,22 @@
+[package]
+name = "polysim"
+version = "1.0.1"
+edition = "2024"
+description = "Headless PolyTrack physics simulation: deterministic multi-car WASM engine wrapper"
+license = "Apache-2.0"
+repository = "https://github.com/SpideyZac/polysim"
+readme = "README.md"
+keywords = ["polytrack", "simulation", "physics", "wasm", "gamedev"]
+categories = ["game-development", "simulation", "wasm"]
+exclude = ["target/", "*.wasm"]
+
+[lib]
+name = "polysim"
+path = "src/lib.rs"
+
+[dependencies]
+anyhow = "1.0.104"
+bytemuck = "1.25.2"
+polytrack-codes = "0.3"
+thiserror = "2.0.19"
+wasmtime = "47.0.3"

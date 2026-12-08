@@ -10,3 +10,4 @@ pub mod collide;
 pub mod sand;
 pub mod endurance;
 pub mod gearbox;
+pub mod monaco;

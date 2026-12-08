@@ -725,7 +725,7 @@
   const hashes = new Map();       // profile token -> its hash, worked out ahead: the last write (game left) cannot wait
   let statsTimer = null;
   let live = null;                // the counts of the profile driving, until the next write (60 calls a second)
-  let drivenFrames = 0;
+  let badgesCheckedAt = performance.now();       // last check of the counted badges while driving (performance.now)
   const pcId = () => {
     let id = get(PC_KEY);
     if (!/^[0-9a-f]{16}$/.test(id || '')) { id = hex(crypto.getRandomValues(new Uint8Array(8))); try { rawSet.call(storage, PC_KEY, id); } catch (e) { /* storage full */ } }
@@ -797,7 +797,8 @@
       c.metres += metres;
       if (seconds > 0 && seconds < 1) { c.seconds += seconds; c.timedMetres += metres; }
       if (kmh < 2000 && kmh > c.vmax) c.vmax = kmh;
-      if (++drivenFrames % 600 === 0) checkCountedBadges();   // every ten seconds or so: a badge is announced as it is won
+      const now = performance.now();   // every ten seconds: it reads the whole storage, not to be done every N frames at 150 FPS
+      if (now - badgesCheckedAt >= 10000) { badgesCheckedAt = now; checkCountedBadges(); }   // a badge is announced as it is won
     },
     // a run that crossed the finish line, solo or online
     finish() { const c = counting(); if (c) c.finishes++; },

@@ -106,5 +106,5 @@
   }
 
   window.FpsProbe = { run };
-  console.log('FpsProbe prêt : await FpsProbe.run(10) en roulant.');
+  console.log('FpsProbe prêt. En roulant, tapez seulement : await FpsProbe.run(10)');
 })();

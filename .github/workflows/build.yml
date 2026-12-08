@@ -138,7 +138,9 @@ jobs:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       GH_REPO: ${{ github.repository }}
     steps:
-      - name: Supprimer toutes les releases et tags sauf la nouvelle
+      # Seulement les releases de l'app Tauri (tags v3.0.0, v3.1.0…) : celles de l'ère Electron (V2.30, racine…)
+      # restent, l'ancien launcher et l'historique en dépendent.
+      - name: Supprimer les anciennes releases de l'app sauf la nouvelle
         shell: bash
         run: |
           keep="v${{ needs.version.outputs.version }}"
@@ -149,6 +151,7 @@ jobs:
           gh release list --limit 1000 --json tagName --jq '.[].tagName' | while read -r tag; do
             [ -z "$tag" ] && continue
             [ "$tag" = "$keep" ] && continue
+            [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+ ]] || continue
             echo "Suppression de $tag"
             gh release delete "$tag" --cleanup-tag --yes
           done

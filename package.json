@@ -1,6 +1,6 @@
 {
   "name": "goofytrack",
-  "version": "2.31.0",
+  "version": "3.0.0",
   "private": true,
   "description": "GoofyTrack : jeu de course low-poly (moteur PolyTrack) en app de bureau Tauri 2 avec launcher Astro.",
   "license": "MIT",

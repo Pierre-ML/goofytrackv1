@@ -15,7 +15,7 @@ Chaque nouvelle version ajoute son paragraphe en haut de cette liste (le jeu l'a
 **Mise à jour** : ce qu'il faut faire pour passer à cette version (rebuild, serveur…).
 -->
 
-## V2.31 : Refonte complète de l'UX/UI et mode manette
+## V3.0 : Refonte complète de l'UX/UI et mode manette
 
 _8 décembre 2026_
 

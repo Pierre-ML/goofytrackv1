@@ -65,12 +65,9 @@ pub fn create(app: &AppHandle, init_script: String) -> tauri::Result<()> {
         .background_color(Color(7, 8, 11, 255))
         .initialization_script(init_script)
         .on_navigation(is_app_origin);
-    // WebView2 caps the frame rate at the screen's: lift it (the game has its own "FPS limit" setting).
-    // Setting the arguments replaces wry's defaults, so its --disable-features list is repeated.
-    #[cfg(windows)]
-    let builder = builder.additional_browser_args(
-        "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --disable-gpu-vsync --disable-frame-rate-limit",
-    );
+    // WebView2 keeps its vsync: the page and the physics worker both tick on the screen's frames. Without it
+    // (--disable-gpu-vsync --disable-frame-rate-limit, up to 2.30) the frames came in bursts and the car, which
+    // shows the worker's last state, stood still on 70 % of them: stutter at 150 FPS.
     let window = builder.build()?;
     FULLSCREEN.store(window.is_fullscreen().unwrap_or(true), Ordering::SeqCst);
     Ok(())

@@ -235,10 +235,10 @@ mod tests {
     #[test]
     fn the_patch_counts_are_those_of_the_node_build() {
         let ctx = Ctx::from_sources();
-        assert_eq!(main_bundle(&ctx).unwrap().len(), 176);
+        assert_eq!(main_bundle(&ctx).unwrap().len(), 185);
         assert_eq!(worker::worker(&ctx).unwrap().len(), 9);
-        assert_eq!(editor::editor(&ctx).unwrap().len(), 4);
-        assert_eq!(garage::garage(&ctx).unwrap().len(), 30);
+        assert_eq!(editor::editor(&ctx).unwrap().len(), 6);
+        assert_eq!(garage::garage(&ctx).unwrap().len(), 31);
     }
 
     #[test]

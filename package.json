@@ -1,11 +1,19 @@
 {
   "name": "goofytrack",
-  "version": "2.30.0",
+  "version": "2.31.0",
   "private": true,
   "description": "GoofyTrack : jeu de course low-poly (moteur PolyTrack) en app de bureau Tauri 2 avec launcher Astro.",
   "license": "MIT",
   "author": "Pierre Mouilleseaux Lhuillier",
-  "keywords": ["goofytrack", "polytrack", "racing", "game", "tauri", "astro", "rust"],
+  "keywords": [
+    "goofytrack",
+    "polytrack",
+    "racing",
+    "game",
+    "tauri",
+    "astro",
+    "rust"
+  ],
   "type": "module",
   "engines": {
     "node": ">=22.12"

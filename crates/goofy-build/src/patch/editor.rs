@@ -7,6 +7,16 @@ use anyhow::Result;
 pub fn editor(ctx: &Ctx) -> Result<Vec<Patch>> {
     let _ = ctx;
     Ok(vec![
+        Patch::replace(
+            r"the editor categories tagged",
+            r##"s.className="part-panel hidden",(0,i.gn)(this,pe,"f").prepend(s);"##,
+            r##"s.className="part-panel hidden",s.dataset.apexCategory=n.configuration.category,(0,i.gn)(this,pe,"f").prepend(s);"##,
+        ),
+        Patch::replace(
+            r"the editor category buttons tagged",
+            r##"e=document.createElement("button");e.addEventListener("click",(()=>{(0,i.gn)(this,Kt,"m",Qn).call(this,n.configuration.category)"##,
+            r##"e=document.createElement("button");e.dataset.apexCategory=n.configuration.category;e.addEventListener("click",(()=>{(0,i.gn)(this,Kt,"m",Qn).call(this,n.configuration.category)"##,
+        ),
         Patch::insert(
             r"Riviera button in the track settings",
             r"k.appendChild(A);",

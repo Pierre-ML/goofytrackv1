@@ -12,14 +12,14 @@ pub fn driving_hud(ctx: &Ctx) -> Result<Vec<Patch>> {
         Patch::replace(
             r"mini-map key: a new key binding",
             r#"e[e.PreviewStepBack=34]="PreviewStepBack"}"#,
-            r#"e[e.PreviewStepBack=34]="PreviewStepBack",e[e.ApexToggleMinimap=35]="ApexToggleMinimap"}"#,
+            r#"e[e.PreviewStepBack=34]="PreviewStepBack",e[e.ApexToggleMinimap=35]="ApexToggleMinimap",e[e.ApexToggleInputs=36]="ApexToggleInputs"}"#,
         ),
         // M was the second key of the cockpit camera: it goes to the mini-map
         // the key showing M on the player's keyboard (";" on QWERTY for an AZERTY keyboard)
         Patch::replace(
             r"mini-map key: M by default",
             r#"[ge.A.VehicleCockpitCamera,["KeyC","KeyM"]]"#,
-            r#"[ge.A.VehicleCockpitCamera,["KeyC",null]],[ge.A.ApexToggleMinimap,[window.ApexHud?window.ApexHud.mapKey():"KeyM",null]]"#,
+            r#"[ge.A.VehicleCockpitCamera,["KeyC",null]],[ge.A.ApexToggleMinimap,[window.ApexHud?window.ApexHud.mapKey():"KeyM",null]],[ge.A.ApexToggleInputs,["KeyI",null]]"#,
         ),
         Patch::replace(
             r"keys are named as on the player's keyboard (AZERTY: Z Q S D...)",
@@ -36,6 +36,11 @@ pub fn driving_hud(ctx: &Ctx) -> Result<Vec<Patch>> {
             r"mini-map key: listed in the controls settings, under the cockpit camera",
             r#""Cockpit camera"),ge.A.VehicleCockpitCamera),"#,
             r#""Cockpit camera"),ge.A.VehicleCockpitCamera),(0,R.gn)(this,qs,"m",yo).call(this,window.ApexHud?window.ApexHud.mapLabel():"Mini-map",ge.A.ApexToggleMinimap),window.ApexAccount&&window.ApexAccount.shortcuts&&((0,R.gn)(this,qs,"m",mo).call(this,window.ApexAccount.shortcuts.title()),window.ApexAccount.shortcuts.rows((0,R.gn)(this,to,"f"))),"#,
+        ),
+        Patch::replace(
+            r"input keys: listed in the controls settings, under Spectator",
+            r##"Ks.getFromLanguage((0,R.gn)(this,so,"f"),"Speed modifier"),ge.A.SpectatorSpeedModifier),"##,
+            r##"Ks.getFromLanguage((0,R.gn)(this,so,"f"),"Speed modifier"),ge.A.SpectatorSpeedModifier),(0,R.gn)(this,qs,"m",yo).call(this,window.ApexHud?window.ApexHud.inputsLabel():"Show the keys pressed",ge.A.ApexToggleInputs),"##,
         ),
         Patch::replace(
             r"mini-map key: shows / hides the mini-map while driving",
@@ -59,6 +64,21 @@ pub fn driving_hud(ctx: &Ctx) -> Result<Vec<Patch>> {
             r"replay viewer closed",
             r#"dispose(){(0,R.gn)(this,Qp,"f").clear(),(0,R.gn)(this,Zp,"f").clearMountains();"#,
             r#"dispose(){window.ApexScenery&&window.ApexScenery.trackEnd(this),window.ApexSpectate&&window.ApexSpectate.replayEnd(this),(0,R.gn)(this,Qp,"f").clear(),(0,R.gn)(this,Zp,"f").clearMountains();"#,
+        ),
+        Patch::replace(
+            r"replay viewer: the time bar runs to the slowest run",
+            r##"const g=(0,R.gn)(this,sg,"f")[(0,R.gn)(this,ag,"f")],m=g.settings.time;"##,
+            r##"const g=(0,R.gn)(this,sg,"f")[(0,R.gn)(this,ag,"f")],m=d.reduce(((e,t)=>t.time.numberOfFrames>e.numberOfFrames?t.time:e),g.settings.time);"##,
+        ),
+        Patch::replace(
+            r"replay viewer: switching car keeps the time bar",
+            r##"(0,R.gn)(this,ug,"f").totalTime=(0,R.gn)(this,sg,"f")[(0,R.gn)(this,ag,"f")].settings.time,"##,
+            r##""##,
+        ),
+        Patch::replace(
+            r"replay graphs: click to go to that moment",
+            r##"(0,R.gn)(this,zp,"f").height=500,l.appendChild((0,R.gn)(this,zp,"f"));"##,
+            r##"(0,R.gn)(this,zp,"f").height=500,l.appendChild((0,R.gn)(this,zp,"f"));{const apexAt=e=>{const t=(0,R.gn)(this,zp,"f").getBoundingClientRect(),n=(e.clientX-t.left)/t.width,i=(0,R.gn)(this,Bp,"f")/(0,R.gn)(this,zp,"f").width;return n<i?null:Math.max(0,Math.min(1,(n-i)/(1-i)))*(0,R.gn)(this,Lp,"f")};(0,R.gn)(this,zp,"f").addEventListener("click",(e=>{const t=apexAt(e);null!=t&&window.ApexSpectate&&window.ApexSpectate.seek(t)})),(0,R.gn)(this,zp,"f").addEventListener("pointermove",(e=>{window.ApexSpectate&&window.ApexSpectate.graphHover&&window.ApexSpectate.graphHover(e,apexAt(e))})),(0,R.gn)(this,zp,"f").addEventListener("pointerleave",(()=>{window.ApexSpectate&&window.ApexSpectate.graphHover&&window.ApexSpectate.graphHover(null,null)}))}"##,
         ),
     ])
 }

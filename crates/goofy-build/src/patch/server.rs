@@ -46,14 +46,14 @@ pub fn leaderboards(ctx: &Ctx) -> Result<Vec<Patch>> {
                 js::json_str(&cat![ctx.server_url, r"leaderboard"]),
                 r#";let d="version=0.6.3&userToken="+encodeURIComponent(window.ApexRecords.secret(e))+"&userTokenHash="+window.ApexRecords.hash(e)+"&build="#,
                 js::encode_uri_component(&ctx.build_id),
-                r#""+"#
+                r#""+(window.ApexGamepad&&window.ApexGamepad.padRun()?(window.ApexGamepad.markPad(h),"&input=pad"):"")+"#
             ],
         ),
         // the player behind each entry: their GoofyTrack profile card (apex-account.js, boardEntry)
         Patch::replace(
             r"leaderboards: the player of each entry",
             r"isSelf:t.userId==e}",
-            r"isSelf:t.userId==e,apexUserId:t.userId}",
+            r"isSelf:t.userId==e,apexUserId:t.userId,apexInput:t.input}",
         ),
     ])
 }

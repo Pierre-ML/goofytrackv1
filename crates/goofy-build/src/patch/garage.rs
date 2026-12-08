@@ -8,6 +8,12 @@ use anyhow::Result;
 pub fn garage(ctx: &Ctx) -> Result<Vec<Patch>> {
     let _ = ctx;
     Ok(vec![
+        // the car framed in the space the panels leave free (apex-livery.js frame(): the view shifted right)
+        Patch::replace(
+            r"the garage camera centred beside the panel",
+            r##"(0,i.gn)(this,_n,"f").update())}get camera(){return(0,i.gn)(this,Qn,"f")}"##,
+            r##"(0,i.gn)(this,_n,"f").update(),window.ApexLivery?.frame?.((0,i.gn)(this,Qn,"f")))}get camera(){return(0,i.gn)(this,Qn,"f")}"##,
+        ),
         // "SPACING OUT" in the garage: the game kept the music off there
         Patch::replace(
             r"music in the garage",

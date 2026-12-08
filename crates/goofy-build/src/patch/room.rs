@@ -86,6 +86,31 @@ pub fn room_and_race(ctx: &Ctx) -> Result<Vec<Patch>> {
             r#"(0,R.gn)(this,Do,"f").call(this,(0,R.gn)(this,el,"f")))})),(0,R.gn)(this,Oo,"f").appendChild(d)"#,
             r#"(0,R.gn)(this,Do,"f").call(this,(0,R.gn)(this,el,"f")))};d.addEventListener("click",(()=>{(0,R.gn)(this,zo,"f").playUIClick(),window.ApexAccount&&window.ApexAccount.boardEntry?window.ApexAccount.boardEntry({nickname:t,userId:apexEntry&&"string"==typeof apexEntry.apexUserId?apexEntry.apexUserId:null,isSelf:o,recordingId:l,selected:(0,R.gn)(this,el,"f").some((e=>e.recordingId==l)),full:(0,R.gn)(this,el,"f").length>=10},apexToggle):apexToggle()})),(0,R.gn)(this,Oo,"f").appendChild(d)"#,
         ),
+        Patch::replace(
+            r"a leaderboard row: the controller mark",
+            r##"S.className="name",S.textContent=t,w.appendChild(S),o){"##,
+            r##"S.className="name",S.textContent=t,w.appendChild(S),apexEntry&&"pad"===apexEntry.apexInput&&window.ApexGamepad&&w.appendChild(window.ApexGamepad.icon()),o){"##,
+        ),
+        Patch::replace(
+            r"a leaderboard row: the date of the record",
+            r##"T.prepend(document.createTextNode((0,sl.u)((0,R.gn)(this,Io,"f"),r,c)))"##,
+            r##"T.prepend(document.createTextNode(window.ApexRecords&&window.ApexRecords.date?window.ApexRecords.date(r):(0,sl.u)((0,R.gn)(this,Io,"f"),r,c)))"##,
+        ),
+        Patch::replace(
+            r"leaderboards: recordings know a controller's run",
+            r##"const t=ie.A.deserialize(e.recording);if(null==t)return void n(new Error("Failed to deserialize recording"));"##,
+            r##"const t=ie.A.deserialize(e.recording);if(null==t)return void n(new Error("Failed to deserialize recording"));"pad"===e.input&&(t.apexPad=!0,window.ApexGamepad&&window.ApexGamepad.markPad(e.recording,!0));"##,
+        ),
+        Patch::replace(
+            r"replay: the keys pressed of a controller's run (playing)",
+            r##"(0,R.gn)(this,pg,"f").update(i.car.getControls())"##,
+            r##"(0,R.gn)(this,pg,"f").update(i.car.getControls()),window.ApexGamepad&&window.ApexGamepad.replayInput(i,i.car.getControls())"##,
+        ),
+        Patch::replace(
+            r"replay: the keys pressed of a controller's run (stepping)",
+            r##"(0,R.gn)(this,pg,"f").update(s.car.getControls())"##,
+            r##"(0,R.gn)(this,pg,"f").update(s.car.getControls()),window.ApexGamepad&&window.ApexGamepad.replayInput(s,s.car.getControls())"##,
+        ),
         // A track's page (2.27, apex-account.js): "Watch" replays your own record, the time focused on the board (its panel's
         // "Watch the time") or the times picked in "Watch several times" (boardWatch picks among the game's opponents)
         // a replay's "Graphs" button and window: "Statistiques" in French (2.27)

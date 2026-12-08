@@ -7,11 +7,12 @@ use crate::js;
 
 /// The mod's scripts, loaded before the game in this order (the game calls into them from the hooks of the
 /// patches). The logic (wasm) is first, then the account: it watches the storage from the start.
-pub const MOD_SCRIPTS: [&str; 26] = [
+pub const MOD_SCRIPTS: [&str; 29] = [
     "apex-logic.js",
     "apex-frame.js",
     "apex-account.js",
     "apex-gfx.js",
+    "apex-timer.js",
     "apex-hud.js",
     "apex-records.js",
     "apex-monaco.js",
@@ -34,6 +35,8 @@ pub const MOD_SCRIPTS: [&str; 26] = [
     "apex-music.js",
     "apex-home.js",
     "apex-screens.js",
+    "apex-editor.js",
+    "apex-gamepad.js",
 ];
 
 const MAIN_SCRIPT: &str = r#"<script defer="defer" src="main.bundle.js">"#;
@@ -90,7 +93,7 @@ mod tests {
         assert!(html.contains(
             r#"<script>fetch("http://localhost:8080/health").catch(()=>{})</script><script defer="defer" src="apex-logic.js"></script><script defer="defer" src="apex-frame.js"></script><script defer="defer" src="apex-account.js"></script>"#
         ));
-        assert!(html.contains(r#"<script defer="defer" src="apex-screens.js"></script><script defer="defer" src="main.bundle.js">"#));
+        assert!(html.contains(r#"<script defer="defer" src="apex-gamepad.js"></script><script defer="defer" src="main.bundle.js">"#));
         assert!(html.contains(r#"<link rel="stylesheet" href="apex-theme.css"/></head><body><div id="splash"></div><div id="ui">"#));
     }
 

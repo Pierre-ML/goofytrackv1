@@ -303,6 +303,8 @@ fn copy_assets(app: &Path) -> Result<()> {
     ] {
         files::copy_file(&paths::image(image), &app.join("images").join(image))?;
     }
+    // the icons of the Figma (apex-theme.css), in place of some of the game's
+    files::copy_dir_all(&paths::image("ui"), &app.join("images").join("ui"))?;
     // App icon: the web manifest's .svg
     files::copy_file(
         &paths::image("goofytrack_icon.svg"),

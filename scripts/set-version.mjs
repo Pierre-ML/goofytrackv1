@@ -1,6 +1,7 @@
 // Usage : node scripts/set-version.mjs 2.31.0
-// Écrit la version dans package.json, seule source de vérité (tauri.conf.json lit ../package.json, goofy-build aussi).
-import { readFileSync, writeFileSync } from 'node:fs';
+// Écrit la version dans package.json, seule source de vérité (tauri.conf.json lit ../package.json, goofy-build aussi),
+// et la recopie dans package-lock.json (la CI vérifie que les deux concordent).
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 const version = process.argv[2];
@@ -9,9 +10,19 @@ if (!version || !/^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/.test(version)) {
   process.exit(1);
 }
 
-const file = fileURLToPath(new URL('../package.json', import.meta.url));
-const pkg = JSON.parse(readFileSync(file, 'utf8'));
+const path = name => fileURLToPath(new URL('../' + name, import.meta.url));
+const read = name => JSON.parse(readFileSync(path(name), 'utf8'));
+const write = (name, json) => writeFileSync(path(name), JSON.stringify(json, null, 2) + '\n');
+
+const pkg = read('package.json');
 const old = pkg.version;
 pkg.version = version;
-writeFileSync(file, JSON.stringify(pkg, null, 2) + '\n');
+write('package.json', pkg);
+
+if (existsSync(path('package-lock.json'))) {
+  const lock = read('package-lock.json');
+  lock.version = version;
+  if (lock.packages && lock.packages['']) lock.packages[''].version = version;
+  write('package-lock.json', lock);
+}
 console.log(`Version : ${old} -> ${version}`);

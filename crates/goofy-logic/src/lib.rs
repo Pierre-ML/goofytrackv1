@@ -14,3 +14,4 @@ pub mod endurance;
 pub mod gearbox;
 pub mod scenery;
 pub mod town;
+pub mod monaco;

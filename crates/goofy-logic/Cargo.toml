@@ -1,7 +1,7 @@
 [package]
 name = "goofy-logic"
 version = "0.1.0"
-description = "The mod's calculation logic (collisions, sand, endurance, gearbox) compiled to WebAssembly"
+description = "The mod's calculation logic (collisions, sand, endurance, gearbox, scenery geometry) compiled to WebAssembly"
 edition = "2021"
 publish = false
 

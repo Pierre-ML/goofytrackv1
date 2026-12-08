@@ -1,4 +1,4 @@
-// Apex logic: the mod's calculation code (collisions, sand, endurance, gearbox), written in Rust and compiled to WebAssembly.
+// Apex logic: the mod's calculation code (collisions, sand, endurance, gearbox, scenery geometry), written in Rust and compiled to WebAssembly.
 //
 // crates/goofy-logic is built to goofy_logic.wasm, which the build copies next to the game. This script loads it in the
 // page and in the physics worker, and exposes it as self.ApexLogic = { exports, memory, ready, f64(ptr, len), i32(ptr, len) }.

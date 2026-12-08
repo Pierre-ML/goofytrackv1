@@ -24,7 +24,7 @@ Vue d'ensemble technique : `docs/ARCHITECTURE.md`.
 
 - `src/` : launcher Astro (`layouts/`, `components/`, `lib/client/`, `pages/index.astro`, `styles/global.css`).
 - `src-tauri/src/` : Rust, un dossier par module (`window/`, `migration/`, `shim/`), `lib.rs` ne fait que brancher.
-- `crates/goofy-build` : construit le jeu. `crates/goofy-logic` : calculs du mod (collisions, sable, endurance, boîte de vitesses) en WebAssembly, chargés par `game/mod/apex-logic.js`. `crates/goofy-models` : voiture et livrées. `crates/goofy-server` : serveur multijoueur (Render). `crates/goofy-assets` : outils d'assets. `crates/goofy-circuits` : outils de circuits.
+- `crates/goofy-build` : construit le jeu. `crates/goofy-logic` : calculs du mod (collisions, sable, endurance, boîte de vitesses, géométrie des décors) en WebAssembly, chargés par `game/mod/apex-logic.js`. `crates/goofy-models` : voiture et livrées. `crates/goofy-server` : serveur multijoueur (Render). `crates/goofy-assets` : outils d'assets. `crates/goofy-circuits` : outils de circuits.
 - `game/base/` : jeu de PolyTrack. `game/mod/` : scripts du mod (`game/mod/dev/` : scripts à coller dans la console du jeu). `assets/` : audio, images, modèles, pistes, cartes. `docs/` : documentation et patch notes. `public/game/` et `dist/` : générés, jamais commités.
 - `scripts/` : outils Node (`set-version.mjs`). `.github/workflows/build.yml` : CI.
 

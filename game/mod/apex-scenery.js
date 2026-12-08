@@ -191,7 +191,9 @@
         if (found == null) return;
         const mine = town = { owner, files: found.files, origin: found.origin, data: null, meshes: null };
         if (current != null) current.hex = -1;                           // hide the mountains on the next frame
-        loadTown(found.files).then(data => { if (town === mine) mine.data = data; }).catch(e => console.error('Apex: town scenery unavailable', e));
+        // no town (wasm not loaded, build failed): the mountains come back
+        loadTown(found.files).then(data => { if (town === mine) { if (data) mine.data = data; else removeTown(); } })
+          .catch(e => { console.error('Apex: town scenery unavailable', e); if (town === mine) removeTown(); });
       } catch (e) { console.error('Apex: town scenery unavailable', e); }
     },
     trackEnd(owner) {

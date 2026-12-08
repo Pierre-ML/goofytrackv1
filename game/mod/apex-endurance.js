@@ -366,21 +366,21 @@
   const STYLE = `
 #ui .apex-endurance-gauge {
   position: absolute; right: 16px; bottom: 120px; width: 240px; text-align: left; line-height: normal; padding: 12px 14px; border-radius: var(--apx-r-md, 12px);
-  background-color: var(--apx-glass, rgba(12,14,19,.72)); backdrop-filter: var(--apx-blur, blur(22px));
+  background-color: var(--apx-glass, rgba(10, 12, 17,.72)); backdrop-filter: var(--apx-blur, blur(22px));
   box-shadow: inset 0 0 0 1px var(--apx-line, rgba(255,255,255,.09)); font-family: var(--apx-font, sans-serif); color: var(--apx-fg, #f3f5f8); pointer-events: none;
 }
 #ui .speedometer-ui > .apex-endurance-gauge { right: 0; bottom: calc(100% + 10px); box-sizing: border-box; }
 #ui .speedometer-ui.up > .apex-endurance-gauge { bottom: auto; top: calc(100% + 10px); }
-#ui .apex-endurance-gauge .strategy { margin-bottom: 8px; font-size: 12px; font-weight: 700; letter-spacing: 0.18em; text-transform: uppercase; color: var(--apx-accent, #f20d16); }
+#ui .apex-endurance-gauge .strategy { margin-bottom: 8px; font-size: 12px; font-weight: 700; letter-spacing: 0.18em; text-transform: uppercase; color: var(--apx-accent, #e00a14); }
 #ui .apex-endurance-gauge .meter { display: grid; grid-template-columns: 62px 1fr 52px; align-items: center; gap: 8px; margin: 5px 0; font-size: 13px; }
 #ui .apex-endurance-gauge .meter .label { color: var(--apx-fg-muted, rgba(243,245,248,.62)); }
 #ui .apex-endurance-gauge .meter .bar { height: 8px; border-radius: 4px; background-color: var(--apx-fill-hover, rgba(255,255,255,.11)); overflow: hidden; }
 #ui .apex-endurance-gauge .meter .fill { display: block; height: 100%; background-color: var(--apx-good, #4ff0a1); transition: width 0.3s linear; }
-#ui .apex-endurance-gauge .meter.low .fill { background-color: var(--apx-bad, #ff5a6e); }
+#ui .apex-endurance-gauge .meter.low .fill { background-color: var(--apx-bad, #ff3d3d); }
 #ui .apex-endurance-gauge .meter .value { text-align: right; font-variant-numeric: tabular-nums; }
-#ui .apex-endurance-gauge .status { display: none; margin-top: 8px; font-size: 12px; font-weight: 700; letter-spacing: 0.08em; color: var(--apx-warn, #ffd24a); }
+#ui .apex-endurance-gauge .status { display: none; margin-top: 8px; font-size: 12px; font-weight: 700; letter-spacing: 0.08em; color: var(--apx-warn, #ffb020); }
 #ui .apex-endurance-gauge .status.on { display: block; }
-#ui .apex-endurance-gauge .status.alert { color: var(--apx-bad, #ff5a6e); }
+#ui .apex-endurance-gauge .status.alert { color: var(--apx-bad, #ff3d3d); }
 #ui .apex-endurance-gauge .box { display: none; align-items: center; gap: 8px; margin: 7px 0 2px; font-size: 13px; }
 #ui .apex-endurance-gauge .box.on { display: flex; }
 #ui .apex-endurance-gauge .box .label { width: 62px; color: var(--apx-fg-muted, rgba(243,245,248,.62)); }
@@ -391,13 +391,13 @@
   font-family: var(--apx-font, sans-serif); color: var(--apx-fg, #f3f5f8);
 }
 #ui .apex-endurance-picker .box {
-  width: min(900px, calc(100% - 32px)); padding: 22px 24px; border-radius: var(--apx-r-lg, 18px); background-color: var(--apx-glass-strong, rgba(12,14,19,.92));
+  width: min(900px, calc(100% - 32px)); padding: 22px 24px; border-radius: var(--apx-r-lg, 18px); background-color: var(--apx-glass-strong, rgba(10, 12, 17,.92));
   box-shadow: inset 0 0 0 1px var(--apx-line, rgba(255,255,255,.09)), var(--apx-shadow, none); backdrop-filter: var(--apx-blur, blur(22px)); text-align: center;
   pointer-events: auto;   /* the room board stays usable around it: the host can start the race */
 }
 #ui .apex-endurance-picker h2 { margin: 0 0 6px; font-size: 22px; letter-spacing: 0.16em; text-transform: uppercase; }
 #ui .apex-endurance-picker .hint { margin: 0 0 16px; font-size: 14px; color: var(--apx-fg-muted, rgba(243,245,248,.62)); }
-#ui .apex-endurance-picker .setup-name { margin: 0 0 14px; font-size: 13px; font-weight: 700; letter-spacing: 0.18em; text-transform: uppercase; color: var(--apx-accent, #f20d16); }
+#ui .apex-endurance-picker .setup-name { margin: 0 0 14px; font-size: 13px; font-weight: 700; letter-spacing: 0.18em; text-transform: uppercase; color: var(--apx-accent, #e00a14); }
 #ui .apex-endurance-picker .gauges { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; text-align: left; }
 #ui .apex-endurance-picker .gauge {
   display: flex; flex-direction: column; gap: 10px; padding: 16px; border-radius: var(--apx-r-md, 12px);
@@ -412,16 +412,16 @@
   height: 16px; padding: 0; border: none; border-radius: 3px; cursor: pointer; pointer-events: auto;
   background-color: var(--apx-fill-hover, rgba(255,255,255,.11));
 }
-#ui .apex-endurance-picker .gauge .pip.on { background-color: var(--apx-accent, #f20d16); }
+#ui .apex-endurance-picker .gauge .pip.on { background-color: var(--apx-accent, #e00a14); }
 #ui .apex-endurance-picker .gauge .step {
   width: 28px; height: 28px; padding: 0; border: none; border-radius: 50%; cursor: pointer; pointer-events: auto; font: inherit; font-size: 18px; line-height: 1;
   color: inherit; background-color: var(--apx-fill-hover, rgba(255,255,255,.11));
 }
-#ui .apex-endurance-picker .gauge .step:hover { background-color: var(--apx-accent-soft, rgba(242,13,22,.13)); }
+#ui .apex-endurance-picker .gauge .step:hover { background-color: var(--apx-accent-soft, rgba(224, 10, 20,.13)); }
 #ui .apex-endurance-picker .gauge .info { min-height: 34px; font-size: 12px; line-height: 1.4; color: var(--apx-fg-muted, rgba(243,245,248,.62)); }
 #ui .apex-endurance-picker .confirm {
   margin-top: 16px; padding: 11px 22px; border: none; border-radius: var(--apx-r-md, 12px); cursor: pointer; pointer-events: auto;
-  font: inherit; font-size: 15px; font-weight: 700; color: #fff; background-color: var(--apx-accent, #f20d16);
+  font: inherit; font-size: 15px; font-weight: 700; color: #fff; background-color: var(--apx-accent, #e00a14);
 }
 #ui .apex-endurance-picker .confirm.done { color: var(--apx-fg, #f3f5f8); background-color: var(--apx-fill-hover, rgba(255,255,255,.11)); }
 @media (max-width: 700px) { #ui .apex-endurance-picker .gauges { grid-template-columns: 1fr; } }

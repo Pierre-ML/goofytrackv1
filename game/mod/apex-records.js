@@ -52,7 +52,15 @@
       : `Invalid ghost: ${who}. The track or the game changed since this time was set, it no longer replays to its time. It is reported and will be taken off the board.`;
   }
 
+  // the day a record was set, as on a calendar: 07/12/26 (the leaderboards, patch_bundle.js)
+  function date(d) {
+    if (!(d instanceof Date) || isNaN(d)) return '';
+    const two = n => String(n).padStart(2, '0');
+    return two(d.getDate()) + '/' + two(d.getMonth() + 1) + '/' + two(d.getFullYear() % 100);
+  }
+
   window.ApexRecords = {
+    date,
     invalidGhost,
     invalidText,
     hash,

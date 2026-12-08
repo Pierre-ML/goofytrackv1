@@ -1,6 +1,9 @@
 // The home screen of 2.30 ("Pit Wall TV", the Figma design): the menu becomes a list on the left (apex-theme.css),
 // and a column on the right shows what is going on: the tournament running, the friends online, and the music's
 // "Now playing" player (apex-music.js builds it; it is moved into the column, at its foot).
+// A bar runs across the top: the profile (apex-account.js) on the left; on the right the rankings (apex-rankings.js),
+// the Goofy Coins (apex-economy.js), the friends and the settings (the game's own button, clicked for it). Each
+// module still makes its own element: this one only moves them into the bar. Quit is the last entry of the list.
 (() => {
   'use strict';
 
@@ -27,6 +30,8 @@
     volume: '<path d="M4 9v6h4l5 4V5L8 9z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/><path d="M16 9a4 4 0 0 1 0 6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>',
     mute: '<path d="M4 9v6h4l5 4V5L8 9z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/><path d="M17 9l4 6M21 9l-4 6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>',
     shuffle: '<path d="M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>',
+    people: '<circle cx="9" cy="8" r="3.5" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><path d="M15.5 4.8a3.5 3.5 0 0 1 0 6.4M18 14.8c2 .7 3.2 2.4 3.5 5.2" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>',
+    chevron: '<path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>',
     note: '<path d="M9 18V5l11-2v13" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/><circle cx="6" cy="18" r="3" fill="none" stroke="currentColor" stroke-width="1.9"/><circle cx="17" cy="16" r="3" fill="none" stroke="currentColor" stroke-width="1.9"/>',
   };
 
@@ -74,16 +79,19 @@
       if (!on.length) el(p, 'div', 'sub pad', tr('Aucun ami en ligne pour l\'instant.', 'No friend online right now.'));
       for (const f of on.slice(0, 3)) {
         const r = el(p, 'div', 'friend');
-        const a = el(r, 'span', 'avatar', String(f.nickname || '?').slice(0, 1).toUpperCase());
-        a.style.background = ['#3d8bff', '#ff8a00', '#22e6c8', '#a65cff', '#3fcf62'][f.id % 5];
+        // the player's own car in their frame, and their name with flag and marks (apex-account.js)
+        const car = el(r, 'img', 'car');
         const w = el(r, 'div', 'words');
-        el(w, 'div', 'name', f.nickname);
+        const name = el(w, 'div', 'name');
+        if (window.ApexAccount?.avatar) { window.ApexAccount.avatar(car, f); window.ApexAccount.nameTag(name, f); }
+        else { car.src = 'images/car_thumbnail_placeholder.png'; name.textContent = f.nickname; }
         el(w, 'div', 'sub', f.state === 'hosting' ? tr('Héberge une room', 'Hosting a room') : f.state === 'room' ? tr('Dans une room', 'In a room') : f.state === 'playing' ? tr('En jeu', 'Playing') : tr('Au menu', 'In the menus'));
         if (f.room) { const j = el(r, 'button', 'join', tr('REJOINDRE', 'JOIN')); j.addEventListener('click', () => window.ApexAccount.joinRoom(f.room)); }
       }
       const all = el(p, 'button', 'link', tr('Tous mes amis', 'All my friends'));
       all.addEventListener('click', () => window.ApexAccount?.openFriends?.());
     }
+    friendsCount();
     adoptPlayer();
   }
   // the music's player (apex-music.js) goes to the foot of the column
@@ -99,6 +107,53 @@
     } catch (e) { /* offline */ }
     try { const f = await window.ApexAccount?.friends?.(); friends = f?.friends ?? null; } catch (e) { /* not logged in */ }
     renderSide();
+  }
+
+  // ---------------------------------------------------------------- the top bar
+  // a button of the bar: a div (the theme paints the home screen's last button), an icon and a word
+  function barButton(cls, icon, label, action) {
+    const b = el(null, 'div', 'apex-bar-button ' + cls);
+    b.setAttribute('role', 'button');
+    b.tabIndex = 0;
+    if (icon.startsWith('<')) svg(b, icon); else el(b, 'img', 'icon').src = icon;
+    el(b, 'span', 'label', label);
+    b.addEventListener('click', action);
+    b.addEventListener('keydown', event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); action(); } });
+    return b;
+  }
+  // the game's Quit button (in the bottom bar, the app only): the list's Quit entry clicks it
+  const gameQuit = menu => menu.querySelector(':scope > .button-bar > button:has(> img[src$="quit.svg"])');
+  function friendsCount() {
+    const b = document.querySelector('#ui .apex-friends-button');
+    if (b == null) return;
+    const on = friends ? friends.filter(f => f.online).length : null;
+    const count = b.querySelector('.online');
+    count.hidden = on == null;
+    count.textContent = on == null ? '' : String(on);
+    count.classList.toggle('none', !on);
+  }
+  function topBar(menu) {
+    let bar = menu.querySelector(':scope > .apex-topbar');
+    if (bar == null) {
+      bar = el(menu, 'div', 'apex-topbar');
+      el(bar, 'div', 'left');
+      el(bar, 'div', 'right');
+    }
+    const [left, right] = bar.children;
+    const profile = menu.querySelector('.apex-profile');
+    if (profile && profile.parentNode !== left) left.appendChild(profile);
+    if (profile && !profile.querySelector(':scope > .chev')) svg(profile, ICON.chevron, 'chev');
+    let friendsButton = right.querySelector('.apex-friends-button');
+    if (friendsButton == null) {
+      friendsButton = barButton('apex-friends-button', ICON.people, tr('Amis', 'Friends'), () => window.ApexAccount?.openFriends?.());
+      el(friendsButton, 'span', 'online').hidden = true;
+    }
+    const settings = right.querySelector('.apex-settings-button')
+      || barButton('apex-settings-button', 'images/settings.svg', tr('Paramètres', 'Settings'), () => menu.querySelector(':scope > .main-buttons-container > [data-apex-role="settings"]')?.click());
+    // in this order, each moved only if out of place (the bar is watched)
+    const items = [menu.querySelector('.apex-rankings-button'), menu.querySelector('.apex-coins-button'), friendsButton, settings].filter(Boolean);
+    items.forEach((item, n) => { if (right.children[n] !== item) right.insertBefore(item, right.children[n] || null); });
+    friendsCount();
   }
 
   // ---------------------------------------------------------------- set up on the home screen
@@ -124,6 +179,17 @@
       m.dataset.apexRole = 'market';
       buttons.appendChild(m);
     }
+    topBar(menu);
+    // Quit, last in the list under the Editor (the app only: the game's button is there)
+    if (buttons && gameQuit(menu) && !buttons.querySelector('.apex-quit-tile')) {
+      const q = document.createElement('button');
+      q.className = 'button button-image apex-quit-tile';
+      el(q, 'img').src = 'images/quit.svg';
+      el(q, 'p', null, tr('Quitter', 'Quit'));
+      q.addEventListener('click', () => gameQuit(menu)?.click());
+      q.dataset.apexRole = 'quit';
+      buttons.appendChild(q);
+    }
     if (side == null || !side.isConnected) {
       side = el(menu, 'aside', 'apex-home-side');
       refresh();
@@ -133,6 +199,8 @@
   const watch = new MutationObserver(() => {
     const menu = document.querySelector('#ui .menu-ui');
     if (menu && (!menu.classList.contains('apex-home') || !menu.querySelector(':scope > .apex-home-side') || menu.querySelector(':scope > .apex-player')
+      || !menu.querySelector(':scope > .apex-topbar') || menu.querySelector(':scope > .apex-profile, :scope > .apex-coins-button, :scope > .apex-rankings-button')
+      || (gameQuit(menu) && !menu.querySelector('.apex-quit-tile'))
       || menu.querySelector(':scope > .main-buttons-container > .button-image:not([data-apex-role])'))) setUp();
   });
   window.addEventListener('DOMContentLoaded', () => {

@@ -193,7 +193,7 @@
       tile.addEventListener('click', () => open());
       tiles.insertBefore(tile, tiles.lastElementChild);
     }
-    if (menu.querySelector(':scope > .apex-coins-button') == null) {
+    if (menu.querySelector('.apex-coins-button') == null) {   // it may sit in the home's top bar (apex-home.js)
       const button = el(menu, 'div', 'apex-coins-button');
       button.setAttribute('role', 'button');
       button.tabIndex = 0;
@@ -208,14 +208,14 @@
   // the balance's drop-down (2.27): the way to the shop
   function closeMenu() {
     document.querySelector('#ui .menu-ui > .apex-coins-menu')?.remove();
-    document.querySelector('#ui .menu-ui > .apex-coins-button')?.classList.remove('open');
+    document.querySelector('#ui .menu-ui .apex-coins-button')?.classList.remove('open');
     document.removeEventListener('pointerdown', outside, true);
     document.removeEventListener('keydown', menuKey, true);
   }
   function outside(event) { if (!event.target.closest?.('.apex-coins-menu, .apex-coins-button')) closeMenu(); }
   function menuKey(event) { if (event.key === 'Escape') { event.preventDefault(); event.stopImmediatePropagation(); closeMenu(); } }
   function toggleMenu() {
-    const menu = document.querySelector('#ui .menu-ui'), button = menu?.querySelector(':scope > .apex-coins-button');
+    const menu = document.querySelector('#ui .menu-ui'), button = menu?.querySelector('.apex-coins-button');
     if (button == null) return;
     if (menu.querySelector(':scope > .apex-coins-menu')) { closeMenu(); return; }
     const e = eco(), drop = el(menu, 'div', 'apex-coins-menu');
@@ -233,6 +233,10 @@
     const go = el(drop, 'button', 'go', tr('Accéder à la boutique', 'Go to the shop'));
     go.setAttribute('role', 'menuitem');
     go.addEventListener('click', () => { closeMenu(); open(); });
+    // under the balance, wherever it stands (the top bar of apex-home.js)
+    const b = button.getBoundingClientRect(), m = menu.getBoundingClientRect();
+    drop.style.top = `${b.bottom - m.top + 8}px`;
+    drop.style.right = `${m.right - b.right}px`;
     button.classList.add('open');
     document.addEventListener('pointerdown', outside, true);
     document.addEventListener('keydown', menuKey, true);
@@ -240,7 +244,7 @@
   }
   function updateButton() {
     const e = eco(), free = (e?.free || 0) > 0 || (e?.secret || 0) > 0 || !!e?.daily;
-    const button = document.querySelector('#ui .menu-ui > .apex-coins-button');
+    const button = document.querySelector('#ui .menu-ui .apex-coins-button');
     if (button != null) {
       const label = e == null ? '– GC' : `${number(e.coins)} GC`;   // the balance, not known yet (logged out, server not answering)
       if (button.querySelector('.label').textContent !== label) button.querySelector('.label').textContent = label;
@@ -285,20 +289,25 @@
     const scroll = page.querySelector('.content')?.scrollTop || 0;
     page.textContent = '';
     const top = el(page, 'div', 'top');
+    // the header (2.30, as the Figma screen): the square arrow, BOUTIQUE, the tabs, the wallet
     const back = el(top, 'button', 'button back');
-    back.innerHTML = '<img class="button-icon" src="images/back.svg" alt=""> ';
-    back.append(document.createTextNode(tr('Retour', 'Back')));
+    back.innerHTML = '<img class="button-icon" src="images/ui/back.svg" alt="">';
+    back.title = tr('Retour', 'Back');
     back.addEventListener('click', close);
+    el(top, 'div', 'heading', tr('Boutique', 'Shop'));
     const e = eco();
+    const tabs = el(top, 'div', 'nav');
     const wallet = el(top, 'div', 'wallet');
     if (e != null) {
-      el(wallet, 'span', 'coins', `🪙 ${number(e.coins)} GC`);
+      const coins = el(wallet, 'span', 'coins');
+      el(coins, 'img').src = 'images/ui/coin-gold.svg';
+      el(coins, 'b', null, number(e.coins));
+      el(coins, 'small', null, 'GC');
       if (making(e)) el(wallet, 'span', 'frags', `◆ ${number(e.frags)} ${plural(e.frags, 'fragment', 'fragments')}`);
     }
-    const tabs = el(page, 'div', 'tabs');
     if (tab === 'craft' && !making(e)) tab = 'crates';
     const ready = scrapReady(e);
-    for (const [id, label] of [['crates', tr('Coffres', 'Crates')], ['market', tr('Marché', 'Market')], ['scrap', tr('Recyclage', 'Recycling') + (ready ? ` · ${ready}` : '')], ...(making(e) ? [['craft', tr('Fabrication', 'Making')]] : []), ['earn', tr('Gagner des GoofyCoins', 'Earning GoofyCoins')]]) {
+    for (const [id, label] of [['crates', tr('Coffres', 'Crates')], ['market', tr('Marché', 'Market')], ['scrap', tr('Recyclage', 'Recycling') + (ready ? ` · ${ready}` : '')], ...(making(e) ? [['craft', tr('Fabrication', 'Making')]] : []), ['earn', tr('Gagner des GC', 'Earn GC')]]) {
       const b = el(tabs, 'button', id === tab ? 'on' : null, label);
       b.addEventListener('click', () => { tab = id; render(); });
     }
@@ -389,9 +398,17 @@
   function renderFeatured(body, e) {
     const rule = e.rules?.bundles?.[FEATURED.key];
     if (rule == null) return false;
-    el(body, 'div', 'section', tr('À la une', 'Featured'));
-    const card = el(body, 'div', 'featured');
+    const card = el(body, 'div', 'featured hero');
     card.style.setProperty('--rarity', rarityOf('mythic').color);
+    const info = el(card, 'div', 'info');
+    const badges = el(info, 'div', 'badges');
+    el(badges, 'span', 'badge', tr('À la une', 'Featured'));
+    el(badges, 'span', 'badge kicker', tr('Pack mythique · 3 pièces', 'Mythic pack · 3 parts'));
+    el(info, 'div', 'title', FEATURED.name());
+    el(info, 'div', 'what', FEATURED.what());
+    const stage = el(card, 'div', 'stage');
+    const mainShot = FEATURED.shots[rule.items[0]];
+    if (mainShot) drawShot(el(stage, 'div', 'pic'), mainShot);
     const shots = el(card, 'div', 'shots');
     const owned = rule.items.filter(id => e.inv.includes(id));
     rule.items.forEach((id, n) => {
@@ -404,18 +421,17 @@
       el(label, 'span', 'kind', (KINDS[it?.kind]?.() || '') + (have ? ' · ' + tr('déjà à vous', 'already yours') : ''));
       el(label, 'span', 'name', it?.name || id);
     });
-    const info = el(card, 'div', 'info');
-    el(info, 'div', 'kicker', tr('Pack mythique · 3 pièces', 'Mythic pack · 3 parts'));
-    el(info, 'div', 'title', FEATURED.name());
-    el(info, 'div', 'what', FEATURED.what());
     const all = owned.length === rule.items.length;
     if (owned.length && !all) el(info, 'div', 'have', tr(`Vous avez déjà ${owned.length} des pièces : le pack vous donne celles qui manquent.`,
       `You already own ${owned.length} of the parts: the pack gives you the ones missing.`));
     const asking = !all && confirming > Date.now();
-    const buy = el(info, 'button', 'buy' + (asking ? ' asking' : ''),
-      all ? tr('Déjà à vous', 'Already yours') : asking ? tr(`Confirmer · ${number(rule.price)} GC`, `Confirm · ${number(rule.price)} GC`) : `${number(rule.price)} GC`);
+    const act = el(info, 'div', 'act');
+    const buy = el(act, 'button', 'buy' + (asking ? ' asking' : ''));
+    if (!all) el(buy, 'img').src = 'images/ui/coin.svg';
+    el(buy, 'span', null, all ? tr('Déjà à vous', 'Already yours') : asking ? tr(`Confirmer · ${number(rule.price)} GC`, `Confirm · ${number(rule.price)} GC`) : tr(`Acheter · ${number(rule.price)} GC`, `Buy · ${number(rule.price)} GC`));
     buy.disabled = all || e.coins < rule.price;
-    if (!all && e.coins < rule.price) el(info, 'div', 'short', tr(`Il vous manque ${number(rule.price - e.coins)} GC`, `${number(rule.price - e.coins)} GC short`));
+    if (!all) el(act, 'div', e.coins < rule.price ? 'short' : 'enough', e.coins < rule.price ? tr(`Il vous manque ${number(rule.price - e.coins)} GC`, `${number(rule.price - e.coins)} GC short`)
+      : tr(`Vous avez ${number(e.coins)} GC`, `You have ${number(e.coins)} GC`));
     buy.addEventListener('click', () => {
       if (confirming <= Date.now()) {
         confirming = Date.now() + 5000;
@@ -444,7 +460,10 @@
 
   let picked = null;                   // the crate whose odds are shown (a click on it)
   function renderCrates(body, e) {
-    if (renderFeatured(body, e)) el(body, 'div', 'section', tr('Coffres', 'Crates'));
+    renderFeatured(body, e);
+    const section = el(body, 'div', 'section');
+    el(section, 'span', 'name', tr('Coffres', 'Crates'));
+    el(section, 'span', 'sub', tr('3 cartes par coffre · les communs ne sortent jamais', '3 cards a crate · commons never come out'));
     const row = el(body, 'div', 'crates');
     const shown = CRATES.filter(([type]) => e.rules?.chests?.[type] != null);   // the Secret one too, even with none won yet
     row.style.setProperty('--n', shown.length);
@@ -459,13 +478,19 @@
         row.querySelectorAll(':scope > .crate').forEach(c => c.classList.toggle('picked', c === card));
         showOdds(body.querySelector(':scope > .odds'), e);
       });
+      const can0 = openable(type, e, rule);
+      const tag = type === 'daily' && can0 ? tr('Gratuit', 'Free') : freeCount(type, e) > 0 ? tr(`${freeCount(type, e)} à ouvrir`, `${freeCount(type, e)} to open`) : null;
+      if (tag) el(card, 'span', 'tag' + (type === 'daily' ? ' free' : ''), tag);
       crateArt(el(card, 'div', 'art'), type);
       el(card, 'div', 'name', name());
       el(card, 'div', 'what', what());
       const can = openable(type, e, rule);
       const label = type === 'daily' ? (can ? tr('Ouvrir', 'Open') : tr(`Revient dans ${untilTomorrow()}`, `Back in ${untilTomorrow()}`))
         : free ? (freeCount(type, e) > 0 ? tr(`Ouvrir (${freeCount(type, e)})`, `Open (${freeCount(type, e)})`) : tr('Aucun pour l\'instant', 'None yet')) : `${number(rule.price)} GC`;
-      const b = el(card, 'button', 'buy' + (free ? ' free' : ''), label);
+      // Light (white) to open one given, red with the coin to pay, dark when there is none
+      const b = el(card, 'button', 'buy' + (free ? ' free' : '') + (can && free ? ' light' : '') + (!free ? ' pay' : ''));
+      if (!free) el(b, 'img').src = 'images/ui/coin.svg';
+      el(b, 'span', null, label);
       b.disabled = !can;
       b.addEventListener('click', () => openCrate(type));
     }
@@ -478,7 +503,7 @@
     if (odds == null) return;
     odds.textContent = '';
     const name = CRATES.find(c => c[0] === picked)?.[1]?.() || '';
-    el(odds, 'span', 'title', tr(`Chances par carte · ${name}`, `Odds per card · ${name}`));
+    el(odds, 'span', 'title', tr(`Chances · ${name}`, `Odds · ${name}`));
     for (const [r, pct] of Object.entries(e.rules?.chests?.[picked]?.odds || e.rules?.odds || {})) {
       const chip = el(odds, 'span', 'chip', `${rarityName(r)} ${String(pct).replace('.', tr(',', '.'))} %`);
       chip.style.setProperty('--rarity', rarityOf(r).color);
@@ -1180,21 +1205,21 @@
 #ui .menu-ui > .apex-coins-button {
   position: absolute; z-index: 3; top: 76px; right: calc(16px + var(--safe-area-horizontal, 0px));
   display: flex; align-items: center; gap: 10px; padding: 10px 20px 10px 16px; cursor: pointer; outline: none;
-  border-radius: var(--apx-r-pill, 999px); background-color: var(--apx-glass-strong, rgba(12, 14, 19, 0.92));
+  border-radius: var(--apx-r-pill, 999px); background-color: var(--apx-glass-strong, rgba(10, 12, 17, 0.92));
   box-shadow: inset 0 0 0 1px rgba(247, 194, 26, 0.45), var(--apx-shadow, 0 18px 50px rgba(0, 0, 0, 0.45));
   color: #f7c21a; font-family: var(--apx-font, sans-serif); font-size: 17px; font-weight: 800; pointer-events: auto;
   font-variant-numeric: tabular-nums; transition: background-color 0.15s;
 }
 #ui .menu-ui > .apex-coins-button:hover, #ui .menu-ui > .apex-coins-button:focus-visible { background-color: var(--apx-ink-700, #222835); }
 #ui .menu-ui > .apex-coins-button .icon { font-size: 19px; }
-#ui .menu-ui > .apex-coins-button .dot, #ui .menu-ui .apex-shop-tile > .dot { display: none; width: 9px; height: 9px; border-radius: 50%; background: var(--apx-accent, #f20d16); }
+#ui .menu-ui > .apex-coins-button .dot, #ui .menu-ui .apex-shop-tile > .dot { display: none; width: 9px; height: 9px; border-radius: 50%; background: var(--apx-accent, #e00a14); }
 #ui .menu-ui > .apex-coins-button.free .dot { display: block; }
 #ui .menu-ui > .apex-coins-button.open { background-color: var(--apx-ink-700, #222835); }
 #ui .menu-ui.loading-screen > .apex-coins-button, #ui .menu-ui:has(> .main-buttons-container.hidden) > .apex-coins-button,
 #ui .menu-ui:has(> .main-buttons-container.hidden) > .apex-coins-menu { display: none; }
 #ui .menu-ui > .apex-coins-menu {
   position: absolute; z-index: 4; top: 128px; right: calc(16px + var(--safe-area-horizontal, 0px)); min-width: 250px; padding: 8px;
-  border-radius: 16px; background-color: var(--apx-glass-strong, rgba(12, 14, 19, 0.94)); backdrop-filter: var(--apx-blur);
+  border-radius: 16px; background-color: var(--apx-glass-strong, rgba(10, 12, 17, 0.94)); backdrop-filter: var(--apx-blur);
   box-shadow: inset 0 0 0 1px rgba(247, 194, 26, 0.35), var(--apx-shadow, 0 18px 50px rgba(0, 0, 0, 0.45));
   font-family: var(--apx-font, sans-serif); color: var(--apx-fg, #f3f5f8); text-align: left; pointer-events: auto;
   animation: apx-menu-in 0.16s ease-out; transform-origin: top right;
@@ -1224,7 +1249,7 @@
 }
 #ui .menu-ui .apex-shop-tile > img { opacity: 1; }
 #ui .menu-ui .apex-shop-tile > p { color: #f7c21a; font-weight: 800; }
-#ui .menu-ui .apex-shop-tile.free > .dot { display: block; position: absolute; top: 14px; right: 14px; width: 12px; height: 12px; box-shadow: 0 0 10px var(--apx-accent, #f20d16); }
+#ui .menu-ui .apex-shop-tile.free > .dot { display: block; position: absolute; top: 14px; right: 14px; width: 12px; height: 12px; box-shadow: 0 0 10px var(--apx-accent, #e00a14); }
 #ui .apex-alert.coins { border-left-color: #f7c21a; }
 #ui .apex-alert.coins .title { color: #f7c21a; }
 
@@ -1234,7 +1259,7 @@
   font-family: var(--apx-font, sans-serif); color: var(--apx-fg, #f3f5f8); text-align: left;
   background:
     radial-gradient(ellipse 55% 42% at 50% -4%, rgba(255, 206, 70, 0.30), transparent 72%),
-    radial-gradient(ellipse 45% 40% at 92% 104%, rgba(242, 13, 22, 0.22), transparent 70%),
+    radial-gradient(ellipse 45% 40% at 92% 104%, rgba(224, 10, 20, 0.22), transparent 70%),
     radial-gradient(ellipse 42% 38% at 6% 100%, rgba(166, 92, 255, 0.20), transparent 70%),
     repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.022) 0 2px, transparent 2px 30px),
     linear-gradient(180deg, #161a28 0%, #0b0d15 55%, #07080c 100%);
@@ -1278,10 +1303,10 @@
 }
 #ui .apex-shop .top .sub { font-size: 12px; font-weight: 700; letter-spacing: 0.3em; text-transform: uppercase; color: var(--apx-fg-subtle, rgba(243, 245, 248, 0.4)); }
 #ui .apex-shop .wallet { display: flex; gap: 10px; margin-left: auto; font-size: 18px; font-weight: 800; font-variant-numeric: tabular-nums; }
-#ui .apex-shop .wallet span { padding: 9px 16px; border-radius: 999px; background-color: rgba(12, 14, 19, 0.7); }
+#ui .apex-shop .wallet span { padding: 9px 16px; border-radius: 999px; background-color: rgba(10, 12, 17, 0.7); }
 #ui .apex-shop .wallet .coins { color: #f7c21a; box-shadow: inset 0 0 0 1px rgba(247, 194, 26, 0.5); }
 #ui .apex-shop .wallet .frags { color: #9cfff0; box-shadow: inset 0 0 0 1px rgba(156, 255, 240, 0.35); }
-#ui .apex-shop .tabs { display: flex; gap: 6px; margin-top: 18px; padding: 5px; align-self: flex-start; border-radius: 999px; background-color: rgba(12, 14, 19, 0.6); box-shadow: inset 0 0 0 1px var(--apx-line, rgba(255, 255, 255, 0.09)); }
+#ui .apex-shop .tabs { display: flex; gap: 6px; margin-top: 18px; padding: 5px; align-self: flex-start; border-radius: 999px; background-color: rgba(10, 12, 17, 0.6); box-shadow: inset 0 0 0 1px var(--apx-line, rgba(255, 255, 255, 0.09)); }
 #ui .apex-shop .tabs button {
   padding: 9px 20px; border: none; border-radius: 999px; cursor: pointer; font: inherit; font-size: 15px; font-weight: 800;
   color: var(--apx-fg-muted, rgba(243, 245, 248, 0.62)); background: none;
@@ -1294,7 +1319,7 @@
 #ui .apex-shop .note { margin: 14px 2px 0 2px; font-size: 14px; line-height: 1.45; color: var(--apx-fg-muted, rgba(243, 245, 248, 0.62)); }
 #ui .apex-shop button.buy, #ui .apex-shop button.make {
   padding: 11px 20px; border: none; border-radius: 999px; cursor: pointer; font: inherit; font-size: 16px; font-weight: 800;
-  color: #fff; background-color: var(--apx-accent, #f20d16); box-shadow: 0 8px 22px rgba(242, 13, 22, 0.28);
+  color: #fff; background-color: var(--apx-accent, #e00a14); box-shadow: 0 8px 22px rgba(224, 10, 20, 0.28);
 }
 #ui .apex-shop button.buy { min-width: 150px; }
 #ui .apex-shop .crate button.buy { min-width: 0; width: 100%; max-width: 200px; }
@@ -1309,7 +1334,7 @@
 #ui .apex-shop .featured {
   display: flex; align-items: stretch; gap: 26px; padding: 18px 26px 18px 18px; border-radius: 22px;
   background: radial-gradient(ellipse 60% 90% at 0% 50%, color-mix(in srgb, var(--rarity) 20%, transparent), transparent 70%),
-    linear-gradient(100deg, rgba(20, 9, 59, 0.85), rgba(12, 14, 19, 0.88) 60%);
+    linear-gradient(100deg, rgba(20, 9, 59, 0.85), rgba(10, 12, 17, 0.88) 60%);
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--rarity) 55%, transparent), 0 0 34px color-mix(in srgb, var(--rarity) 18%, transparent), 0 18px 40px rgba(0, 0, 0, 0.35);
 }
 #ui .apex-shop .featured .shots { display: grid; grid-template-columns: 1.7fr 1fr; grid-template-rows: 1fr 1fr; gap: 10px; flex: 0 0 56%; }
@@ -1368,7 +1393,7 @@
 #ui .apex-shop .crate {
   --c: #f7c21a;
   display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 26px 18px 20px; border-radius: 18px; text-align: center;
-  background: radial-gradient(ellipse 80% 55% at 50% 0%, color-mix(in srgb, var(--c) 24%, transparent), transparent 75%), rgba(12, 14, 19, 0.72);
+  background: radial-gradient(ellipse 80% 55% at 50% 0%, color-mix(in srgb, var(--c) 24%, transparent), transparent 75%), rgba(10, 12, 17, 0.72);
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 45%, transparent), 0 18px 40px rgba(0, 0, 0, 0.35);
   transition: transform 0.25s var(--apx-ease, ease);
 }
@@ -1381,7 +1406,7 @@
 #ui .apex-shop .crate .what { flex: 1; font-size: 14px; line-height: 1.4; color: var(--apx-fg-muted, rgba(243, 245, 248, 0.62)); }
 #ui .apex-shop .odds { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 22px; }
 #ui .apex-shop .odds .title { font-size: 13px; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; color: var(--apx-fg-subtle, rgba(243, 245, 248, 0.4)); }
-#ui .apex-shop .chip { padding: 4px 10px; border-radius: 999px; font-size: 13px; font-weight: 700; color: var(--rarity); background: rgba(12, 14, 19, 0.6); box-shadow: inset 0 0 0 1px var(--rarity); }
+#ui .apex-shop .chip { padding: 4px 10px; border-radius: 999px; font-size: 13px; font-weight: 700; color: var(--rarity); background: rgba(10, 12, 17, 0.6); box-shadow: inset 0 0 0 1px var(--rarity); }
 /* the items, as they look */
 #ui .apex-shop .pic, #ui .apex-crate-scene .pic { display: flex; align-items: center; justify-content: center; aspect-ratio: 1; }
 #ui .apex-shop .pic > img, #ui .apex-crate-scene .pic > img { width: 100%; height: 100%; object-fit: contain; animation: apx-pic-in 0.3s ease-out; }
@@ -1391,7 +1416,7 @@
 #ui .apex-shop .craft { display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 12px; }
 #ui .apex-shop .craft .item {
   display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 8px 10px 12px; border-radius: 14px; text-align: center;
-  background: linear-gradient(to bottom, color-mix(in srgb, var(--rarity) 22%, transparent), rgba(12, 14, 19, 0.75) 60%);
+  background: linear-gradient(to bottom, color-mix(in srgb, var(--rarity) 22%, transparent), rgba(10, 12, 17, 0.75) 60%);
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--rarity) 55%, transparent);
 }
 #ui .apex-shop .craft .pic { width: 100%; max-width: 150px; }
@@ -1399,19 +1424,19 @@
 #ui .apex-shop .sorter { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 14px; }
 #ui .apex-shop .sorter .sort {
   --rarity: #f3f5f8; display: inline-flex; align-items: center; gap: 7px; padding: 6px 12px; border: 0; border-radius: 999px; cursor: pointer;
-  font: inherit; font-size: 13px; font-weight: 800; color: var(--rarity); background: rgba(12, 14, 19, 0.6); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--rarity) 55%, transparent);
+  font: inherit; font-size: 13px; font-weight: 800; color: var(--rarity); background: rgba(10, 12, 17, 0.6); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--rarity) 55%, transparent);
   transition: background 0.2s, transform 0.2s;
 }
 #ui .apex-shop .sorter .sort .n { min-width: 18px; padding: 1px 6px; border-radius: 999px; font-size: 12px; background: rgba(255, 255, 255, 0.1); }
-#ui .apex-shop .sorter .sort:hover:not(:disabled) { transform: translateY(-1px); background: color-mix(in srgb, var(--rarity) 18%, rgba(12, 14, 19, 0.6)); }
-#ui .apex-shop .sorter .sort.on { color: #0c0e13; background: var(--rarity); box-shadow: 0 0 16px color-mix(in srgb, var(--rarity) 45%, transparent); }
+#ui .apex-shop .sorter .sort:hover:not(:disabled) { transform: translateY(-1px); background: color-mix(in srgb, var(--rarity) 18%, rgba(10, 12, 17, 0.6)); }
+#ui .apex-shop .sorter .sort.on { color: #0a0c11; background: var(--rarity); box-shadow: 0 0 16px color-mix(in srgb, var(--rarity) 45%, transparent); }
 #ui .apex-shop .sorter .sort.on .n { background: rgba(0, 0, 0, 0.18); }
 #ui .apex-shop .sorter .sort:disabled { cursor: default; opacity: 0.3; }
 #ui .apex-shop .scrap .item.ready { box-shadow: inset 0 0 0 2px var(--rarity), 0 0 22px color-mix(in srgb, var(--rarity) 35%, transparent); }
 #ui .apex-shop .scrap .count { display: flex; gap: 5px; margin-top: 6px; }
 #ui .apex-shop .scrap .count > span { width: 22px; height: 6px; border-radius: 3px; background: rgba(255, 255, 255, 0.15); }
 #ui .apex-shop .scrap .count > span.on { background: var(--rarity); box-shadow: 0 0 8px var(--rarity); }
-#ui .apex-shop .scrap .copies { position: absolute; top: 8px; right: 10px; padding: 2px 8px; border-radius: 999px; font-size: 13px; font-weight: 900; background: rgba(12, 14, 19, 0.8); color: var(--rarity); }
+#ui .apex-shop .scrap .copies { position: absolute; top: 8px; right: 10px; padding: 2px 8px; border-radius: 999px; font-size: 13px; font-weight: 900; background: rgba(10, 12, 17, 0.8); color: var(--rarity); }
 #ui .apex-shop .scrap .item.ready button.make { background-color: #22b864; }
 #ui .apex-shop .scrap .item.ready button.make:hover:not(:disabled) { background-color: #2fd477; }
 #ui .apex-shop .craft .name { font-size: 15px; font-weight: 800; line-height: 1.2; }
@@ -1419,7 +1444,7 @@
 #ui .apex-shop .craft button.make { margin-top: 8px; padding: 8px 14px; font-size: 13px; }
 #ui .apex-shop .earn .row {
   display: flex; align-items: center; gap: 16px; margin-bottom: 10px; padding: 14px 18px; border-radius: 14px;
-  background-color: rgba(12, 14, 19, 0.7); box-shadow: inset 0 0 0 1px var(--apx-line, rgba(255, 255, 255, 0.09));
+  background-color: rgba(10, 12, 17, 0.7); box-shadow: inset 0 0 0 1px var(--apx-line, rgba(255, 255, 255, 0.09));
 }
 #ui .apex-shop .earn .icon { flex: none; width: 46px; height: 46px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 24px; background: rgba(247, 194, 26, 0.12); }
 #ui .apex-shop .earn .words { flex: 1; }
@@ -1579,7 +1604,7 @@
 #ui .apx-crate-art .band { position: absolute; left: 50%; top: 0; bottom: 0; width: 22px; transform: translateX(-50%); background: linear-gradient(90deg, #171a25, #2e3346, #171a25); }
 #ui .apx-crate-art .sign {
   position: absolute; left: 50%; top: 50%; transform: translate(-50%, -46%); width: 48px; height: 48px; border-radius: 50%;
-  display: flex; align-items: center; justify-content: center; font-size: 24px; background: #0c0e13; box-shadow: 0 0 0 3px var(--c), 0 0 16px color-mix(in srgb, var(--c) 70%, transparent);
+  display: flex; align-items: center; justify-content: center; font-size: 24px; background: #0a0c11; box-shadow: 0 0 0 3px var(--c), 0 0 16px color-mix(in srgb, var(--c) 70%, transparent);
 }
 /* the lid, hinged at its back edge (the origin: the back of its underside) */
 #ui .apx-crate-art .lid { transform: translate3d(0, -61px, 0); transform-origin: 0 11px -61px; }
@@ -1631,18 +1656,18 @@
   display: flex; align-items: center; gap: 18px;
 }
 #ui .apex-crate-scene .bar .tools {
-  display: flex; padding: 10px; border-radius: var(--apx-r-lg, 14px); background-color: var(--apx-glass, rgba(12, 14, 19, 0.72));
+  display: flex; padding: 10px; border-radius: var(--apx-r-lg, 14px); background-color: var(--apx-glass, rgba(10, 12, 17, 0.72));
   backdrop-filter: var(--apx-blur); box-shadow: inset 0 0 0 1px var(--apx-line, rgba(255, 255, 255, 0.09));
 }
 #ui .apex-crate-scene .bar .tools .button { margin: 0; font-size: 18px; padding: 8px 14px; }
 #ui .apex-crate-scene .bar .tools .button > img.button-icon { width: 20px; height: 20px; }
 #ui .apex-crate-scene .bar .title {
   padding: 8px 16px; border-radius: 12px; font-size: 24px; font-weight: 800; letter-spacing: 0.04em;
-  background-color: rgba(12, 14, 19, 0.55); text-shadow: 0 2px 10px rgba(0, 0, 0, 0.7);
+  background-color: rgba(10, 12, 17, 0.55); text-shadow: 0 2px 10px rgba(0, 0, 0, 0.7);
 }
 #ui .apex-crate-scene .bar .wallet {
   margin-left: auto; padding: 10px 18px; border-radius: 999px; white-space: pre; font-size: 17px; font-weight: 800; color: #f7c21a;
-  background-color: var(--apx-glass, rgba(12, 14, 19, 0.72)); box-shadow: inset 0 0 0 1px rgba(247, 194, 26, 0.45); font-variant-numeric: tabular-nums;
+  background-color: var(--apx-glass, rgba(10, 12, 17, 0.72)); box-shadow: inset 0 0 0 1px rgba(247, 194, 26, 0.45); font-variant-numeric: tabular-nums;
 }
 /* the stands going dark: a little for a legendary, a lot for a mythic */
 #ui .apex-crate-scene .shade {
@@ -1740,7 +1765,7 @@
 #ui .apex-crate-scene .card .back .mark { font-size: 22px; font-weight: 900; color: #f7c21a; opacity: 0.8; }
 #ui .apex-crate-scene .card .front {
   transform: rotateY(180deg); justify-content: flex-start; overflow: hidden;
-  background: linear-gradient(to bottom, color-mix(in srgb, var(--rarity) 38%, #0c0e13), #0c0e13 78%);
+  background: linear-gradient(to bottom, color-mix(in srgb, var(--rarity) 38%, #0a0c11), #0a0c11 78%);
   box-shadow: inset 0 0 0 2px var(--rarity), 0 0 30px 5px color-mix(in srgb, var(--rarity) 60%, transparent);
 }
 #ui .apex-crate-scene .card .front .pic { width: 100%; margin: -4px 0 2px; }
@@ -1810,9 +1835,9 @@
 #ui .apex-crate-scene .actions { position: absolute; z-index: 4; left: 0; right: 0; bottom: 4%; display: flex; justify-content: center; gap: 14px; }
 #ui .apex-crate-scene button.buy {
   padding: 12px 22px; border: none; border-radius: 999px; cursor: pointer; font: inherit; font-size: 16px; font-weight: 800; color: #fff;
-  background-color: var(--apx-accent, #f20d16); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  background-color: var(--apx-accent, #e00a14); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
 }
-#ui .apex-crate-scene button.buy.ghost { background-color: var(--apx-glass-strong, rgba(12, 14, 19, 0.92)); box-shadow: inset 0 0 0 1px var(--apx-line, rgba(255, 255, 255, 0.2)), 0 8px 24px rgba(0, 0, 0, 0.45); }
+#ui .apex-crate-scene button.buy.ghost { background-color: var(--apx-glass-strong, rgba(10, 12, 17, 0.92)); box-shadow: inset 0 0 0 1px var(--apx-line, rgba(255, 255, 255, 0.2)), 0 8px 24px rgba(0, 0, 0, 0.45); }
 #ui .apex-crate-scene button.buy:disabled { opacity: 0.5; cursor: default; }
 @media (prefers-reduced-motion: reduce) {
   #ui .apex-crate-scene *, #ui .apex-crate-scene *::before, #ui .apex-crate-scene *::after, #ui .apex-shop .coin, #ui .apex-shop .apx-crate-art { animation-duration: 0.01s !important; animation-iteration-count: 1 !important; }

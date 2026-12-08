@@ -549,7 +549,7 @@
 }
 #ui .apex-tournament > .panel {
   display: flex; flex-direction: column; width: min(860px, calc(100% - 32px)); max-height: calc(100% - 64px);
-  border-radius: var(--apx-r-lg, 18px); background-color: var(--apx-glass-strong, rgba(12, 14, 19, 0.92));
+  border-radius: var(--apx-r-lg, 18px); background-color: var(--apx-glass-strong, rgba(10, 12, 17, 0.92));
   box-shadow: inset 0 0 0 1px var(--apx-line, rgba(255, 255, 255, 0.09)), var(--apx-shadow, 0 18px 50px rgba(0, 0, 0, 0.45));
   backdrop-filter: var(--apx-blur, blur(22px)); color: var(--apx-fg, #f3f5f8); font-family: var(--apx-font, sans-serif); text-align: left;
 }
@@ -562,35 +562,35 @@
 #ui .apex-tournament .intro p.rooms { font-size: 13px; color: var(--apx-fg-subtle, rgba(243,245,248,.36)); }
 #ui .apex-tournament .actions { display: flex; gap: 10px; justify-content: flex-end; margin: 12px 6px 4px; }
 #ui .apex-tournament .button { margin: 0; padding: 8px 16px; font-size: 15px; cursor: pointer; pointer-events: auto; }
-#ui .apex-tournament .button.primary { background-color: var(--apx-accent, #f20d16); color: var(--apx-accent-ink, #fff); }
-#ui .apex-tournament .button.stop { color: var(--apx-bad, #ff5a6e); }
+#ui .apex-tournament .button.primary { background-color: var(--apx-accent, #e00a14); color: var(--apx-accent-ink, #fff); }
+#ui .apex-tournament .button.stop { color: var(--apx-bad, #ff3d3d); }
 #ui .apex-tournament .button:disabled { opacity: 0.4; cursor: default; }
 #ui .apex-tournament .empty, #ui .apex-tournament .message { margin: 8px 6px; font-size: 14px; color: var(--apx-fg-subtle, rgba(243,245,248,.36)); }
-#ui .apex-tournament .message { color: var(--apx-warn, #ffd24a); }
+#ui .apex-tournament .message { color: var(--apx-warn, #ffb020); }
 #ui .apex-tournament .card {
   display: grid; grid-template-columns: 112px 1fr auto; gap: 6px 16px; align-items: center; margin: 8px 0; padding: 12px;
   border-radius: var(--apx-r-md, 12px); background-color: var(--apx-fill, rgba(255,255,255,.055)); box-shadow: inset 0 0 0 1px var(--apx-line, rgba(255,255,255,.09));
 }
-#ui .apex-tournament .card.live { box-shadow: inset 3px 0 0 var(--apx-accent, #f20d16), inset 0 0 0 1px var(--apx-line, rgba(255,255,255,.09)); }
+#ui .apex-tournament .card.live { box-shadow: inset 3px 0 0 var(--apx-accent, #e00a14), inset 0 0 0 1px var(--apx-line, rgba(255,255,255,.09)); }
 #ui .apex-tournament .card .thumb { width: 112px; height: 63px; object-fit: cover; border-radius: var(--apx-r-sm, 8px); background: #000; image-rendering: pixelated; }
 #ui .apex-tournament .card .name { font-size: 18px; font-weight: 700; }
 #ui .apex-tournament .card .meta, #ui .apex-tournament .card .leader, #ui .apex-tournament .card .self, #ui .apex-tournament .card .winner { font-size: 13px; color: var(--apx-fg-muted, rgba(243,245,248,.62)); font-variant-numeric: tabular-nums; }
-#ui .apex-tournament .card .time { font-size: 13px; font-weight: 600; color: var(--apx-accent, #f20d16); font-variant-numeric: tabular-nums; }
+#ui .apex-tournament .card .time { font-size: 13px; font-weight: 600; color: var(--apx-accent, #e00a14); font-variant-numeric: tabular-nums; }
 #ui .apex-tournament .card .time.over { color: var(--apx-fg-subtle, rgba(243,245,248,.36)); }
-#ui .apex-tournament .card .winner { color: var(--apx-warn, #ffd24a); font-weight: 600; }
+#ui .apex-tournament .card .winner { color: var(--apx-warn, #ffb020); font-weight: 600; }
 #ui .apex-tournament .card .self { color: var(--apx-fg, #f3f5f8); }
 #ui .apex-tournament .card .side { display: flex; flex-direction: column; gap: 6px; }
 #ui .apex-tournament .card .board { grid-column: 1 / -1; margin-top: 6px; padding-top: 8px; border-top: 1px solid var(--apx-line, rgba(255,255,255,.09)); }
 #ui .apex-tournament .board .row { display: grid; grid-template-columns: 34px 1fr 96px 70px; padding: 3px 6px; font-size: 14px; font-variant-numeric: tabular-nums; border-radius: 6px; }
-#ui .apex-tournament .board .row.self { background-color: var(--apx-accent-soft, rgba(242,13,22,.13)); }
+#ui .apex-tournament .board .row.self { background-color: var(--apx-accent-soft, rgba(224, 10, 20,.13)); }
 #ui .apex-tournament .board .rank { color: var(--apx-fg-subtle, rgba(243,245,248,.36)); }
 #ui .apex-tournament .board .gap, #ui .apex-tournament .board .more { text-align: right; color: var(--apx-fg-muted, rgba(243,245,248,.62)); }
 #ui .apex-tournament .create { display: flex; flex-direction: column; gap: 8px; padding: 6px; }
 #ui .apex-tournament .create label { margin-top: 8px; font-size: 13px; letter-spacing: 0.2em; text-transform: uppercase; color: var(--apx-fg-muted, rgba(243,245,248,.62)); }
 #ui .apex-tournament .create select { padding: 8px 10px; font-size: 15px; font-family: inherit; color: var(--apx-fg, #f3f5f8); background-color: var(--apx-ink-800, #171b24); border: 1px solid var(--apx-line-strong, rgba(255,255,255,.18)); border-radius: var(--apx-r-sm, 8px); pointer-events: auto; }
 #ui .apex-tournament .create .duration { display: flex; align-items: center; gap: 14px; }
-#ui .apex-tournament .create .slider { flex: 1; accent-color: var(--apx-accent, #f20d16); pointer-events: auto; cursor: pointer; }
-#ui .apex-tournament .create .value { min-width: 80px; text-align: right; font-size: 20px; font-weight: 700; color: var(--apx-accent, #f20d16); }
+#ui .apex-tournament .create .slider { flex: 1; accent-color: var(--apx-accent, #e00a14); pointer-events: auto; cursor: pointer; }
+#ui .apex-tournament .create .value { min-width: 80px; text-align: right; font-size: 20px; font-weight: 700; color: var(--apx-accent, #e00a14); }
 #ui .apex-tournament .create .hint { margin: 10px 0 0; font-size: 13px; line-height: 1.45; color: var(--apx-fg-subtle, rgba(243,245,248,.36)); }
 #ui .apex-tournament.hidden { display: none; }
 #ui .apex-tournament .intro strong { color: var(--apx-fg, #f3f5f8); font-weight: 600; }
@@ -600,40 +600,40 @@
   font-family: inherit; color: inherit; background-color: var(--apx-fill, rgba(255,255,255,.055)); box-shadow: inset 0 0 0 1px var(--apx-line, rgba(255,255,255,.09)); pointer-events: auto;
 }
 #ui .apex-tournament .create .kind:hover { background-color: var(--apx-fill-hover, rgba(255,255,255,.11)); }
-#ui .apex-tournament .create .kind.selected { background-color: var(--apx-accent-soft, rgba(242,13,22,.13)); box-shadow: inset 0 0 0 2px var(--apx-accent, #f20d16); }
+#ui .apex-tournament .create .kind.selected { background-color: var(--apx-accent-soft, rgba(224, 10, 20,.13)); box-shadow: inset 0 0 0 2px var(--apx-accent, #e00a14); }
 #ui .apex-tournament .create .kind .name { font-size: 16px; font-weight: 700; }
 #ui .apex-tournament .create .kind .info { font-size: 12px; line-height: 1.4; color: var(--apx-fg-muted, rgba(243,245,248,.62)); }
 #ui .apex-tournament .create .track-pick { display: flex; align-items: center; gap: 14px; padding: 8px; text-align: left; }
 #ui .apex-tournament .create .track-pick .thumb { width: 112px; height: 63px; object-fit: cover; border-radius: var(--apx-r-sm, 8px); background: #000; image-rendering: pixelated; }
 #ui .apex-tournament .create .track-pick .name { flex: 1; font-size: 18px; font-weight: 700; }
 #ui .apex-tournament .create .track-pick .name.placeholder { color: var(--apx-fg-muted, rgba(243,245,248,.62)); }
-#ui .apex-tournament .create .track-pick .change { font-size: 13px; color: var(--apx-accent, #f20d16); }
+#ui .apex-tournament .create .track-pick .change { font-size: 13px; color: var(--apx-accent, #e00a14); }
 #ui .apex-tournament .create .circuits { display: flex; flex-direction: column; gap: 8px; }
-#ui .apex-tournament .create .track-pick.selected { background-color: var(--apx-accent-soft, rgba(242,13,22,.13)); box-shadow: inset 0 0 0 2px var(--apx-accent, #f20d16); }
+#ui .apex-tournament .create .track-pick.selected { background-color: var(--apx-accent-soft, rgba(224, 10, 20,.13)); box-shadow: inset 0 0 0 2px var(--apx-accent, #e00a14); }
 #ui .apex-tournament .create .options { display: flex; gap: 10px; }
 #ui .apex-tournament .create .options .toggle { flex: 1; }
-#ui .apex-tournament .create .options .toggle.selected { background-color: var(--apx-accent-soft, rgba(242,13,22,.13)); box-shadow: inset 0 0 0 1px var(--apx-accent-ring, rgba(242,13,22,.55)); }
+#ui .apex-tournament .create .options .toggle.selected { background-color: var(--apx-accent-soft, rgba(224, 10, 20,.13)); box-shadow: inset 0 0 0 1px var(--apx-accent-ring, rgba(224, 10, 20,.55)); }
 #ui .apex-tournament-pickbar {
   position: absolute; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 110; display: flex; align-items: center; gap: 16px; padding: 10px 12px 10px 20px;
-  border-radius: var(--apx-r-pill, 999px); background-color: var(--apx-glass-strong, rgba(12,14,19,.9)); box-shadow: inset 0 0 0 2px var(--apx-accent, #f20d16), var(--apx-shadow, none);
+  border-radius: var(--apx-r-pill, 999px); background-color: var(--apx-glass-strong, rgba(10, 12, 17,.9)); box-shadow: inset 0 0 0 2px var(--apx-accent, #e00a14), var(--apx-shadow, none);
   font-family: var(--apx-font, sans-serif); font-size: 16px; font-weight: 600; color: var(--apx-fg, #f3f5f8); pointer-events: auto;
 }
 #ui .apex-tournament-pickbar .button { margin: 0; padding: 6px 14px; pointer-events: auto; }
 #ui .apex-tournament-hud {
   position: absolute; left: 50%; top: 64px; transform: translateX(-50%); display: flex; gap: 12px; align-items: center; padding: 7px 16px;
-  border-radius: var(--apx-r-pill, 999px); background-color: var(--apx-glass, rgba(12,14,19,.72)); backdrop-filter: var(--apx-blur, blur(22px));
+  border-radius: var(--apx-r-pill, 999px); background-color: var(--apx-glass, rgba(10, 12, 17,.72)); backdrop-filter: var(--apx-blur, blur(22px));
   box-shadow: inset 0 0 0 1px var(--apx-line, rgba(255,255,255,.09)); font-family: var(--apx-font, sans-serif); pointer-events: none; white-space: nowrap;
 }
-#ui .apex-tournament-hud .tag { font-size: 13px; font-weight: 700; letter-spacing: 0.16em; color: var(--apx-accent, #f20d16); }
+#ui .apex-tournament-hud .tag { font-size: 13px; font-weight: 700; letter-spacing: 0.16em; color: var(--apx-accent, #e00a14); }
 #ui .apex-tournament-hud .info { font-size: 14px; color: var(--apx-fg, #f3f5f8); font-variant-numeric: tabular-nums; }
 #ui .apex-race-hud ~ .apex-tournament-hud { top: 100px; }
-#ui .apex-tournament .card .kind { font-size: 12px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: #f5c518; }
+#ui .apex-tournament .card .kind { font-size: 12px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: #f7c21a; }
 #ui .apex-tournament .empty.special-empty { padding: 28px 12px; font-size: 17px; font-weight: 600; text-align: center; }
-#ui .apex-tournament-toast.special { box-shadow: inset 0 0 0 1px #f5c518, var(--apx-shadow, none); color: #f5c518; }
+#ui .apex-tournament-toast.special { box-shadow: inset 0 0 0 1px #f7c21a, var(--apx-shadow, none); color: #f7c21a; }
 #ui .apex-tournament-toast {
   position: absolute; left: 50%; bottom: 40px; transform: translateX(-50%); z-index: 120; padding: 12px 22px; border-radius: var(--apx-r-md, 12px);
-  background-color: var(--apx-glass-strong, rgba(12,14,19,.9)); box-shadow: inset 0 0 0 1px var(--apx-warn, #ffd24a), var(--apx-shadow, none);
-  color: var(--apx-warn, #ffd24a); font-family: var(--apx-font, sans-serif); font-size: 16px; font-weight: 600; pointer-events: none;
+  background-color: var(--apx-glass-strong, rgba(10, 12, 17,.9)); box-shadow: inset 0 0 0 1px var(--apx-warn, #ffb020), var(--apx-shadow, none);
+  color: var(--apx-warn, #ffb020); font-family: var(--apx-font, sans-serif); font-size: 16px; font-weight: 600; pointer-events: none;
 }
 `;
   window.addEventListener('DOMContentLoaded', () => { document.head.appendChild(document.createElement('style')).textContent = STYLE; });

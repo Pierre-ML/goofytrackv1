@@ -158,7 +158,7 @@
   // the button, top right of the home screen (the profile badge is top left: apex-account.js)
   function addButton() {
     const menu = document.querySelector('#ui .menu-ui');
-    if (menu == null || menu.querySelector(':scope > .apex-rankings-button') != null) return;
+    if (menu == null || menu.querySelector('.apex-rankings-button') != null) return;   // it may sit in the home's top bar (apex-home.js)
     const button = el(menu, 'div', 'apex-rankings-button');   // a div: the theme paints the home screen's last button
     button.setAttribute('role', 'button');
     button.tabIndex = 0;
@@ -172,7 +172,7 @@
 #ui .menu-ui > .apex-rankings-button {
   position: absolute; z-index: 3; top: 16px; right: calc(16px + var(--safe-area-horizontal, 0px));
   display: flex; align-items: center; gap: 10px; padding: 12px 22px 12px 18px; cursor: pointer; outline: none;
-  border-radius: var(--apx-r-pill, 999px); background-color: var(--apx-glass-strong, rgba(12, 14, 19, 0.92));
+  border-radius: var(--apx-r-pill, 999px); background-color: var(--apx-glass-strong, rgba(10, 12, 17, 0.92));
   box-shadow: inset 0 0 0 1px var(--apx-line, rgba(255, 255, 255, 0.09)), var(--apx-shadow, 0 18px 50px rgba(0, 0, 0, 0.45));
   color: var(--apx-fg, #f3f5f8); font-family: var(--apx-font, sans-serif); font-size: 18px; font-weight: 700; pointer-events: auto;
   transition: background-color 0.15s;
@@ -186,7 +186,7 @@
 }
 #ui .apex-rankings > .panel {
   display: flex; flex-direction: column; width: min(920px, calc(100% - 32px)); height: min(680px, calc(100% - 64px));
-  border-radius: var(--apx-r-lg, 18px); background-color: var(--apx-glass-strong, rgba(12, 14, 19, 0.92));
+  border-radius: var(--apx-r-lg, 18px); background-color: var(--apx-glass-strong, rgba(10, 12, 17, 0.92));
   box-shadow: inset 0 0 0 1px var(--apx-line, rgba(255, 255, 255, 0.09)), var(--apx-shadow, 0 18px 50px rgba(0, 0, 0, 0.45));
   backdrop-filter: var(--apx-blur, blur(22px)); color: var(--apx-fg, #f3f5f8); font-family: var(--apx-font, sans-serif); text-align: left;
 }
@@ -213,7 +213,7 @@
   text-align: left; font: inherit; font-size: 15px; font-weight: 600; color: var(--apx-fg-muted, rgba(243, 245, 248, 0.62)); background: none;
 }
 #ui .apex-rankings .stats button:hover { color: var(--apx-fg, #f3f5f8); background-color: var(--apx-fill, rgba(255, 255, 255, 0.055)); }
-#ui .apex-rankings .stats button.on { color: var(--apx-accent-ink, #fff); background-color: var(--apx-accent, #f20d16); }
+#ui .apex-rankings .stats button.on { color: var(--apx-accent-ink, #fff); background-color: var(--apx-accent, #e00a14); }
 #ui .apex-rankings .board { display: flex; flex-direction: column; flex: 1; min-width: 0; padding: 14px 18px 12px 18px; }
 #ui .apex-rankings h3 { margin: 4px 6px 12px 6px; font-size: 20px; font-weight: 700; }
 #ui .apex-rankings .list { flex: 1; overflow-y: auto; }
@@ -222,7 +222,7 @@
   border-radius: var(--apx-r-md, 12px); font: inherit; text-align: left; color: var(--apx-fg, #f3f5f8); background-color: var(--apx-fill, rgba(255, 255, 255, 0.055));
 }
 #ui .apex-rankings .row:hover { background-color: var(--apx-fill-hover, rgba(255, 255, 255, 0.11)); }
-#ui .apex-rankings .row.me { box-shadow: inset 0 0 0 2px var(--apx-accent, #f20d16); }
+#ui .apex-rankings .row.me { box-shadow: inset 0 0 0 2px var(--apx-accent, #e00a14); }
 #ui .apex-rankings .row .rank { flex: none; width: 40px; font-size: 18px; font-weight: 800; text-align: center; color: var(--apx-fg-muted, rgba(243, 245, 248, 0.62)); }
 #ui .apex-rankings .row.p1 .rank { color: #f7c21a; }
 #ui .apex-rankings .row.p2 .rank { color: #cfd6e0; }
@@ -230,7 +230,7 @@
 #ui .apex-rankings .row .who { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; font-size: 17px; font-weight: 600; }
 #ui .apex-rankings .row .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #ui .apex-rankings .row .flag { flex: none; width: 24px; height: 18px; }
-#ui .apex-rankings .row .verified { flex: none; display: inline-flex; width: 18px; height: 18px; color: #f5c518; }
+#ui .apex-rankings .row .verified { flex: none; display: inline-flex; width: 18px; height: 18px; color: #f7c21a; }
 #ui .apex-rankings .row .verified.vip { width: 28px; height: 18px; filter: drop-shadow(0 0 3px rgba(180, 92, 255, 0.55)); }
 #ui .apex-rankings .row .verified svg { width: 100%; height: 100%; }
 #ui .apex-rankings .row .value { flex: none; font-size: 17px; font-weight: 700; font-variant-numeric: tabular-nums; }

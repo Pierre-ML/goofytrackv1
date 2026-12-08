@@ -1015,7 +1015,7 @@
   // The picks are the game's own (toggle: its list of opponents, which Play and Watch read), kept here by recording.
   // Elsewhere (no track page), a click on another player's time still asks in a small box (boardPopup).
   const MAX_GHOSTS = 10;               // the game's own limit
-  let ghosts = null;                   // { panel, box, mode: 'one' | 'many', focus: { entry, toggle } | null, picked: Map(id -> toggle), watchOne }
+  let ghosts = null;                   // { panel, box, focus: entry | null, picked: Map(id -> { entry, toggle }), watchOne, warn }
   const trackPanel = () => document.querySelector('#ui .track-info-ui > .side-panel');
   function ghostState() {
     const panel = trackPanel();
@@ -1028,7 +1028,7 @@
       const box = document.createElement('div');
       box.className = 'apex-ghost-panel';
       panel.insertBefore(box, watch);
-      ghosts = { panel, box, watch, play, mode: 'one', focus: null, picked: new Map(), watchOne: false,
+      ghosts = { panel, box, watch, play, focus: null, picked: new Map(), watchOne: false, warn: false,
         labels: { watch: buttonLabel(watch), play: buttonLabel(play) }, profile: null };
       renderGhosts();
     }
@@ -1041,15 +1041,17 @@
     if (node == null) b.prepend(document.createTextNode(text)); else if (node.data !== text) node.data = text;
   }
   function clearPicked(g) {
-    for (const toggle of g.picked.values()) toggle();   // the game's toggle: picked, so it takes it off
+    for (const p of g.picked.values()) p.toggle();   // the game's toggle: picked, so it takes it off
     g.picked.clear();
   }
-  function setGhostMode(mode) {
+  // 2.30: no modes any more. A click on a time picks it, a second click lets it go; up to 10 times picked, raced and
+  // watched together. One picked: its player's profile and its replay; several: "Watch the times"
+  function setGhostMode() {
     const g = ghostState();
     if (g == null) return;
     clearPicked(g);
     g.focus = null;
-    g.mode = mode;
+    g.warn = false;
     renderGhosts();
   }
   function boardEntry(entry, toggle) {
@@ -1057,33 +1059,25 @@
     if (g == null) return boardPopup(entry, toggle);
     const id = entry.recordingId;
     // what the game has picked comes first (a pick of an older row of the board, kept by recording)
-    if (entry.selected && !g.picked.has(id)) g.picked.set(id, toggle);
+    if (entry.selected && !g.picked.has(id)) g.picked.set(id, { entry, toggle });
     if (!entry.selected) g.picked.delete(id);
-    if (g.mode === 'many') {
-      if (entry.selected) { toggle(); g.picked.delete(id); }
-      else if (g.picked.size < MAX_GHOSTS && !entry.full) { toggle(); g.picked.set(id, toggle); }
-      else g.box.querySelector('.hint')?.classList.add('warn');
-    } else if (g.focus != null && g.focus.entry.recordingId === id) {
-      clearPicked(g);
-      g.focus = null;
-    } else {
-      clearPicked(g);
-      toggle();
-      g.picked.set(id, toggle);
-      g.focus = { entry, toggle };
-    }
+    g.warn = false;
+    if (entry.selected) { toggle(); g.picked.delete(id); }
+    else if (g.picked.size < MAX_GHOSTS && !entry.full) { toggle(); g.picked.set(id, { entry, toggle }); }
+    else g.warn = true;
+    g.focus = [...g.picked.values()].pop()?.entry || null;
     renderGhosts();
   }
   // "Watch" (patch_bundle.js): the times it replays; none is your own record
   function boardWatch(list) {
     const g = ghosts;
     if (g == null || g.panel !== trackPanel()) return list;
-    if (g.mode === 'many' || g.watchOne) { g.watchOne = false; return list; }
+    if (g.watchOne) { g.watchOne = false; return list; }
     return [];
   }
   function watchFocused() {
     const g = ghostState();
-    if (g?.focus == null) return;
+    if (g == null || g.picked.size === 0) return;
     g.watchOne = true;
     g.watch.disabled = false;
     g.watch.click();
@@ -1094,39 +1088,34 @@
     if (g == null) return;
     const box = g.box;
     box.textContent = '';
-    if (g.mode === 'many') {
-      el(box, 'div', 'title', tr('Regarder plusieurs chronos', 'Watch several times'));
-      el(box, 'p', 'hint', g.picked.size === 0
-        ? tr(`Choisissez jusqu'à ${MAX_GHOSTS} chronos dans le classement à gauche, puis cliquez sur Regarder.`, `Pick up to ${MAX_GHOSTS} times on the board on the left, then click Watch.`)
-        : g.picked.size >= MAX_GHOSTS
-          ? tr(`${MAX_GHOSTS} chronos choisis : c'est le maximum.`, `${MAX_GHOSTS} times picked: that is the most.`)
-          : tr(`${g.picked.size} chrono${g.picked.size > 1 ? 's' : ''} choisi${g.picked.size > 1 ? 's' : ''} (jusqu'à ${MAX_GHOSTS}).`, `${g.picked.size} time${g.picked.size > 1 ? 's' : ''} picked (up to ${MAX_GHOSTS}).`));
-      el(box, 'button', 'button back', tr('Retour', 'Back')).addEventListener('click', () => setGhostMode('one'));
-    } else if (g.focus != null) {
-      const entry = g.focus.entry;
-      el(box, 'div', 'title', tr('Chrono sélectionné', 'Selected time'));
+    const n = g.picked.size;
+    if (n > 0) {
+      el(box, 'div', 'title', n === 1 ? tr('Chrono sélectionné', 'Selected time') : tr(`${n} chronos sélectionnés`, `${n} times selected`) + ` · ${tr('max', 'max')} ${MAX_GHOSTS}`);
       const head = el(box, 'div', 'who');
-      el(head, 'span', 'name', (entry.nickname || '?') + (entry.isSelf ? tr(' (vous)', ' (you)') : ''));
+      for (const p of g.picked.values()) el(head, 'span', 'name', (p.entry.nickname || '?') + (p.entry.isSelf ? tr(' (vous)', ' (you)') : ''));
       const off = el(head, 'button', 'off', '✕');
-      off.title = tr('Désélectionner', 'Deselect');
-      off.addEventListener('click', () => setGhostMode('one'));
+      off.title = n === 1 ? tr('Désélectionner', 'Deselect') : tr('Tout désélectionner', 'Deselect all');
+      off.addEventListener('click', () => setGhostMode());
+      if (g.warn) el(box, 'p', 'hint warn', tr(`${MAX_GHOSTS} chronos au plus à la fois.`, `${MAX_GHOSTS} times at most at once.`));
       const row = el(box, 'div', 'row');
-      const profile = el(row, 'button', 'button', tr('Voir le profil', 'See the profile'));
-      el(row, 'button', 'button', tr('Regarder le chrono', 'Watch the time')).addEventListener('click', watchFocused);
-      if (g.profile?.id !== entry.recordingId) {
-        const lookup = g.profile = { id: entry.recordingId, player: undefined };
-        findBoardPlayer(entry).then(player => { lookup.player = player; if (ghosts === g && g.profile === lookup) renderGhosts(); });
+      if (n === 1) {
+        const entry = g.focus;
+        const profile = el(row, 'button', 'button', tr('Voir le profil', 'See the profile'));
+        if (g.profile?.id !== entry.recordingId) {
+          const lookup = g.profile = { id: entry.recordingId, player: undefined };
+          findBoardPlayer(entry).then(player => { lookup.player = player; if (ghosts === g && g.profile === lookup) renderGhosts(); });
+        }
+        const player = g.profile.player;
+        profile.disabled = player == null;
+        if (player === undefined) profile.textContent = tr('Recherche du profil…', 'Looking for the profile…');
+        else if (player === null) profile.textContent = tr('Pas de compte GoofyTrack', 'No GoofyTrack account');
+        else profile.addEventListener('click', () => openPlayer(player.id));
       }
-      const player = g.profile.player;
-      profile.disabled = player == null;
-      if (player === undefined) profile.textContent = tr('Recherche du profil…', 'Looking for the profile…');
-      else if (player === null) profile.textContent = tr('Pas de compte GoofyTrack', 'No GoofyTrack account');
-      else profile.addEventListener('click', () => openPlayer(player.id));
+      el(row, 'button', 'button', n === 1 ? tr('Regarder le chrono', 'Watch the time') : tr('Regarder les chronos', 'Watch the times')).addEventListener('click', watchFocused);
     } else {
       el(box, 'div', 'title', tr('Fantômes', 'Ghosts'));
-      el(box, 'p', 'hint', tr('Cliquez sur un chrono du classement pour affronter son fantôme, voir le profil du joueur ou regarder sa course.',
-        'Click a time on the board to race its ghost, see the player\'s profile or watch the run.'));
-      el(box, 'button', 'button many', tr('Regarder plusieurs chronos', 'Watch several times')).addEventListener('click', () => setGhostMode('many'));
+      el(box, 'p', 'hint', tr(`Cliquez sur plusieurs chronos de joueurs pour affronter et regarder plusieurs fantômes à la fois (jusqu'à ${MAX_GHOSTS}).`,
+        `Click several players' times to race and watch several ghosts at once (up to ${MAX_GHOSTS}).`));
     }
     syncGhostButtons();
   }
@@ -1134,25 +1123,19 @@
   function syncGhostButtons() {
     const g = ghosts;
     if (g == null) return;
-    if (g.mode === 'many') {
-      const n = g.picked.size;
-      setButtonLabel(g.watch, n > 0 ? tr(`Regarder (${n})`, `Watch (${n})`) : g.labels.watch);
-      g.watch.disabled = n === 0;
-      setButtonLabel(g.play, n > 0 ? tr(`Affronter (${n})`, `Race (${n})`) : g.labels.play);
-    } else {
-      setButtonLabel(g.watch, tr('Regarder mon chrono', 'Watch my time'));
-      g.watch.disabled = g.watch.dataset.apexOwn !== '1';
-      setButtonLabel(g.play, g.focus != null ? tr('Affronter ce fantôme', 'Race this ghost') : g.labels.play);
-    }
+    const n = g.picked.size;
+    setButtonLabel(g.watch, tr('Regarder mon chrono', 'Watch my time'));
+    g.watch.disabled = g.watch.dataset.apexOwn !== '1';
+    setButtonLabel(g.play, n === 0 ? g.labels.play : n === 1 ? tr('Affronter ce fantôme', 'Race this ghost') : tr(`Affronter les fantômes (${n})`, `Race the ghosts (${n})`));
   }
   setInterval(() => { if (ghostState() != null) syncGhostButtons(); }, 250);
   // Escape lets the focused time go, or leaves "many", before it leaves the track's page
   document.addEventListener('keydown', event => {
     if (event.key !== 'Escape' || ghosts == null || overlay != null || boardPick != null || ghosts.panel !== trackPanel()) return;
-    if (ghosts.mode !== 'many' && ghosts.focus == null) return;
+    if (ghosts.picked.size === 0) return;
     event.preventDefault();
     event.stopImmediatePropagation();
-    setGhostMode('one');
+    setGhostMode();
   }, true);
   let boardPick = null;
   function closeBoardPick() {
@@ -1562,11 +1545,11 @@
   const FRAME_KEY = 'goofytrack.frame';       // id of the frame picked (synced)
   const metal = (a, b, c) => `linear-gradient(160deg, ${a} 0%, ${b} 45%, ${c} 100%)`;
   const FRAMES = [
-    { id: 'red', label: ['Rouge', 'Red'], ring: '#f20d16' },
+    { id: 'red', label: ['Rouge', 'Red'], ring: '#e00a14' },
     { id: 'white', label: ['Blanc', 'White'], ring: '#f3f5f8' },
     { id: 'orange', label: ['Orange', 'Orange'], ring: '#ff8a1f' },
     { id: 'blue', label: ['Bleu', 'Blue'], ring: '#2f7bff' },
-    { id: 'green', label: ['Vert', 'Green'], ring: '#2ecc71' },
+    { id: 'green', label: ['Vert', 'Green'], ring: '#2bb673' },
     { id: 'purple', label: ['Violet', 'Purple'], ring: '#9b5cff' },
     { id: 'pink', label: ['Rose', 'Pink'], ring: '#ff5fa8' },
     // won: a podium on a circuit of the mod (bronze for any, silver for P2 or P1, gold for P1), the creators', the VIPs'
@@ -1576,7 +1559,7 @@
       hint: ['Gagné en étant P1 ou P2 du classement d\'un circuit du mod', 'Won by being P1 or P2 on a mod circuit\'s board'] },
     { id: 'gold', label: ['Or', 'Gold'], ring: metal('#ffe58a', '#f2c230', '#c48f0a'), needs: ['p1'], glow: 'gold',
       hint: ['Gagné en étant P1 du classement d\'un circuit du mod', 'Won by being P1 on a mod circuit\'s board'] },
-    { id: 'creator', label: ['Créateur', 'Creator'], ring: 'conic-gradient(from 200deg, #f5c518, #f20d16, #f5c518, #f20d16, #f5c518)', needs: ['creator'], glow: 'gold',
+    { id: 'creator', label: ['Créateur', 'Creator'], ring: 'conic-gradient(from 200deg, #f7c21a, #e00a14, #f7c21a, #e00a14, #f7c21a)', needs: ['creator'], glow: 'gold',
       hint: ['Réservé aux co-créateurs de GoofyTrack', 'For the GoofyTrack co-creators'] },
     { id: 'vip', label: ['VIP', 'VIP'], ring: metal('#6a3dff', '#b45cff', '#ff5fa8'), needs: ['vip'], glow: 'vip',
       hint: ['Réservé aux VIP de GoofyTrack', 'For the GoofyTrack VIPs'] },
@@ -1589,6 +1572,10 @@
   const pickedFrame = (id = get(FRAME_KEY)) => FRAMES.find(f => f.id === id && frameAllowed(f, frameKeys())) || (statusOfSelf().vip ? VIP_FRAME() : FRAMES[0]);
   const frameById = id => FRAMES.find(f => f.id === id) || FRAMES[0];
   const frameOfPlayer = v => (v?.frame ? frameById(v.frame) : statusOfPlayer(v).vip ? VIP_FRAME() : FRAMES[0]);
+  // the card's border (2.30): only a frame picked (or a VIP's); none picked, a plain border. Red is the frame every
+  // profile had before frames could be picked (and is still saved as the default): it counts as none
+  const cardFrameOfSelf = () => { const f = FRAMES.find(x => x.id === get(FRAME_KEY) && x.id !== 'red' && frameAllowed(x, frameKeys())); return f || (statusOfSelf().vip ? VIP_FRAME() : null); };
+  const cardFrameOfPlayer = v => (v?.frame && v.frame !== 'red' ? frameById(v.frame) : statusOfPlayer(v).vip ? VIP_FRAME() : null);
   function paintFrame(img, f) {
     img.style.setProperty('--apx-frame', f.ring.startsWith('#') ? `linear-gradient(${f.ring}, ${f.ring})` : f.ring);
     img.classList.add('framed');
@@ -1605,7 +1592,7 @@
   // ---------------------------------------------------------------- badge (home screen, top left)
   function addBadge() {
     const menu = document.querySelector('#ui .menu-ui');
-    if (menu == null || menu.querySelector(':scope > .apex-profile') != null) return;
+    if (menu == null || menu.querySelector('.apex-profile') != null) return;   // it may sit in the home's top bar (apex-home.js)
     // a div, not a button: the theme paints the last button of the home screen in the accent colour
     const badge = document.createElement('div');
     badge.className = 'apex-profile';
@@ -1820,10 +1807,34 @@
   let viewingFrom = null;        // 'friends': the card has a way back to the friends list
   let editing = false;           // the profile editor, shown instead of the profile
   let securing = null;           // the account's security (password, recovery code), shown instead: { code } just made
+  // the card drawn again; its height eased from the old one to the new (Profil, Badges, Stats, Amis are not as tall)
   function render() {
+    const panel = overlay?.querySelector('.panel');
+    if (panel == null) return renderNow();
+    const before = panel.getBoundingClientRect().height;
+    renderNow();
+    if (overlay == null || !panel.isConnected || before === 0 || overlay.classList.contains('docked')) return;
+    panel.style.transition = 'none';
+    panel.style.height = '';
+    const after = panel.getBoundingClientRect().height;
+    if (Math.abs(after - before) < 2) return;
+    panel.style.height = before + 'px';
+    void panel.offsetHeight;
+    panel.style.transition = 'height 0.28s cubic-bezier(0.2, 0.8, 0.2, 1)';
+    panel.style.height = after + 'px';
+    clearTimeout(panel.apexEase);
+    panel.apexEase = setTimeout(() => { panel.style.height = ''; panel.style.transition = ''; }, 320);
+  }
+  // the player's frame as the card's border too (the creator's, the VIP's…): their card wears it
+  function paintCard(panel, f) {
+    if (f == null) { panel.classList.remove('framed', 'glow-gold', 'glow-vip'); panel.style.removeProperty('--apx-frame'); return; }
+    paintFrame(panel, f);
+  }
+  function renderNow() {
     if (overlay == null) return;
     const panel = overlay.querySelector('.panel');
     panel.textContent = '';
+    paintCard(panel, null);
     if (required) return renderRequired(panel);
     if (viewing) return renderPlayer(panel, viewing);
     if (editing) return renderEditor(panel);
@@ -1837,6 +1848,7 @@
     car.draggable = false;
     if (p) showCar(car, p.carStyle);
     paintFrame(car, pickedFrame());
+    paintCard(panel, cardFrameOfSelf());
     const who = el(header, 'div', 'who');
     const title = el(who, 'h2');
     el(title, 'span', null, p ? p.nickname : tr('Profil', 'Profile'));
@@ -1856,8 +1868,8 @@
     closeButton.title = tr('Fermer', 'Close');
     closeButton.addEventListener('click', close);
 
-    const tabs = el(panel, 'div', 'card-tabs');
     if (tab === 'stats' && !p) tab = 'profile';
+    const tabs = el(panel, 'div', 'card-tabs');
     for (const [t, label] of [['profile', tr('Profil', 'Profile')], ['badges', tr('Badges', 'Badges')], ...(p ? [['stats', tr('Stats', 'Stats')]] : []), ['friends', tr('Amis', 'Friends')]]) {
       const button = el(tabs, 'button', t === tab ? 'active' : null, label);
       if (t === 'friends' && account && social.requests > 0) el(button, 'span', 'count', String(social.requests));
@@ -2411,16 +2423,18 @@
 
   function renderPlayer(panel, v) {
     overlay.dataset.view = 'player';
+    const header = el(panel, 'div', 'header');
     if (viewingFrom === 'friends') {
-      const back = el(panel, 'button', 'back', '← ' + tr('Amis', 'Friends'));
+      const back = el(header, 'button', 'back-to', tr('Amis', 'Friends'));
+      back.insertAdjacentHTML('afterbegin', '<img src="images/ui/back.svg" alt="">');
       back.addEventListener('click', () => { viewing = null; viewingFrom = null; tab = 'friends'; render(); });
     }
-    const header = el(panel, 'div', 'header');
     const car = el(header, 'img', 'car');
     car.src = 'images/car_thumbnail_placeholder.png';
     car.draggable = false;
     if (v.carStyle) showCar(car, v.carStyle, false);
     paintFrame(car, v.self ? pickedFrame() : frameOfPlayer(v));
+    paintCard(panel, v.self ? cardFrameOfSelf() : cardFrameOfPlayer(v));
     const who = el(header, 'div', 'who');
     const title = el(who, 'h2');
     el(title, 'span', null, v.nickname);
@@ -2439,7 +2453,7 @@
       visit.addEventListener('click', () => {
         const id = v.id, from = viewingFrom;
         close();
-        if (!window.ApexGarage.view(v.carStyle, v.nickname, () => openPlayer(id, from))) openPlayer(id, from);
+        if (!window.ApexGarage.view(v.carStyle, v.nickname, () => openPlayer(id, from), { country: v.countryCode || null, countryName: v.countryCode ? countryName(v.countryCode) : null })) openPlayer(id, from);
       });
     }
     const closeButton = el(header, 'button', 'close', '✕');
@@ -2610,7 +2624,7 @@
   function open() {
     if (overlay != null) return;
     overlay = document.createElement('div');
-    overlay.className = 'apex-account' + (homeReady() ? '' : ' docked');   // in a game: bottom right, the game seen beside it (2.26)
+    overlay.className = 'apex-account' + (homeReady() || document.querySelector('#ui .track-info-ui, #ui .track-selection-ui, #ui .apex-shop') ? '' : ' docked');   // in a game: bottom right, the game seen beside it (2.26)
     overlay.addEventListener('click', event => { if (event.target === overlay) close(); });
     // typing a name must not drive the game
     for (const type of ['keydown', 'keyup', 'keypress']) overlay.addEventListener(type, event => { if (event.key !== 'Escape') event.stopPropagation(); });
@@ -2633,7 +2647,7 @@
 #ui .menu-ui > .apex-profile {
   position: absolute; z-index: 3; top: 16px; left: calc(16px + var(--safe-area-horizontal, 0px));
   display: flex; align-items: center; gap: 12px; max-width: 320px; padding: 6px 20px 6px 6px; cursor: pointer; outline: none;
-  border-radius: var(--apx-r-pill, 999px); background-color: var(--apx-glass-strong, rgba(12, 14, 19, 0.92));
+  border-radius: var(--apx-r-pill, 999px); background-color: var(--apx-glass-strong, rgba(10, 12, 17, 0.92));
   box-shadow: inset 0 0 0 1px var(--apx-line, rgba(255, 255, 255, 0.09)), var(--apx-shadow, 0 18px 50px rgba(0, 0, 0, 0.45));
   color: var(--apx-fg, #f3f5f8); font-family: var(--apx-font, sans-serif); text-align: left; pointer-events: auto;
   transition: background-color 0.15s;
@@ -2643,7 +2657,7 @@
 #ui .menu-ui.loading-screen > .apex-profile, #ui .menu-ui:has(> .main-buttons-container.hidden) > .apex-profile { display: none; }
 #ui .apex-profile .car, #ui .apex-account .header .car {
   flex: none; width: 56px; height: 56px; border-radius: 50%; object-fit: cover;
-  background: radial-gradient(circle at 50% 45%, #4a5266, #1c2029 75%); box-shadow: 0 0 0 2px var(--apx-accent, #f20d16);
+  background: radial-gradient(circle at 50% 45%, #4a5266, #1c2029 75%); box-shadow: 0 0 0 2px var(--apx-accent, #e00a14);
 }
 /* the frame picked (paintFrame): a ring drawn by the border, which takes gradients */
 #ui .apex-profile img.car.framed, #ui .apex-account img.car.framed {
@@ -2654,8 +2668,8 @@
 #ui .apex-profile img.car.glow-vip, #ui .apex-account img.car.glow-vip { animation: apx-frame-vip 2.8s ease-in-out infinite; }
 @keyframes apx-frame-vip { 0%, 100% { box-shadow: 0 0 6px rgba(180, 92, 255, 0.55); } 50% { box-shadow: 0 0 14px rgba(255, 95, 168, 0.85); } }
 @media (prefers-reduced-motion: reduce) { #ui .car.glow-vip { animation: none; box-shadow: 0 0 8px rgba(180, 92, 255, 0.6); } }
-#ui .apex-account button.warn { box-shadow: inset 0 0 0 1px var(--apx-warn, #f5a524); }
-#ui .apex-account .hint.warn { color: var(--apx-warn, #f5a524); }
+#ui .apex-account button.warn { box-shadow: inset 0 0 0 1px var(--apx-warn, #ffb020); }
+#ui .apex-account .hint.warn { color: var(--apx-warn, #ffb020); }
 #ui .apex-account button.link { align-self: flex-start; padding: 2px 0; background: none; font-size: 13px; text-decoration: underline; color: var(--apx-fg-muted, rgba(243, 245, 248, 0.75)); }
 #ui .apex-account button.link:hover:not(:disabled) { background: none; color: var(--apx-fg, #f3f5f8); }
 #ui .apex-account .recovery-code {
@@ -2676,10 +2690,10 @@
 #ui .apex-profile .name > span { overflow: hidden; text-overflow: ellipsis; }
 #ui .apex-profile .flag, #ui .apex-account .flag { flex: none; width: 22px; height: auto; border-radius: 3px; }
 #ui .apex-profile .status { display: flex; align-items: center; gap: 6px; margin-top: 2px; font-size: 13px; color: var(--apx-fg-muted, rgba(243, 245, 248, 0.75)); }
-#ui .apex-profile .status::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background-color: #3ccf6e; }
+#ui .apex-profile .status::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background-color: #4ff0a1; }
 #ui .apex-profile .status.busy::before { background-color: var(--apx-fg-muted, rgba(243, 245, 248, 0.75)); }
-#ui .apex-profile .status.offline::before { background-color: var(--apx-warn, #f5a524); }
-#ui .apex-profile .status.out { color: var(--apx-accent, #f20d16); font-weight: 600; }
+#ui .apex-profile .status.offline::before { background-color: var(--apx-warn, #ffb020); }
+#ui .apex-profile .status.out { color: var(--apx-accent, #e00a14); font-weight: 600; }
 #ui .apex-profile .status.out::before { display: none; }
 
 #ui .apex-account {
@@ -2690,7 +2704,7 @@
 #ui .apex-account[data-view="required"] { align-items: center; justify-content: center; padding: 16px; background-color: rgba(0, 0, 0, 0.6); }
 #ui .apex-account > .panel {
   display: flex; flex-direction: column; width: min(400px, calc(100% - 32px)); max-height: 100%;
-  border-radius: var(--apx-r-lg, 18px); background-color: var(--apx-glass-strong, rgba(12, 14, 19, 0.92));
+  border-radius: var(--apx-r-lg, 18px); background-color: var(--apx-glass-strong, rgba(10, 12, 17, 0.92));
   box-shadow: inset 0 0 0 1px var(--apx-line, rgba(255, 255, 255, 0.09)), var(--apx-shadow, 0 18px 50px rgba(0, 0, 0, 0.45));
   backdrop-filter: var(--apx-blur, blur(22px)); color: var(--apx-fg, #f3f5f8); font-family: var(--apx-font, sans-serif); text-align: left;
 }
@@ -2718,8 +2732,8 @@
 }
 #ui .apex-account button:hover:not(:disabled) { background-color: var(--apx-fill-hover, rgba(255, 255, 255, 0.11)); }
 #ui .apex-account button:disabled { opacity: 0.5; cursor: default; }
-#ui .apex-account button.primary { color: var(--apx-accent-ink, #fff); background-color: var(--apx-accent, #f20d16); font-weight: 600; }
-#ui .apex-account button.primary:hover:not(:disabled) { filter: brightness(1.12); background-color: var(--apx-accent, #f20d16); }
+#ui .apex-account button.primary { color: var(--apx-accent-ink, #fff); background-color: var(--apx-accent, #e00a14); font-weight: 600; }
+#ui .apex-account button.primary:hover:not(:disabled) { filter: brightness(1.12); background-color: var(--apx-accent, #e00a14); }
 #ui .apex-account .close { width: 36px; height: 36px; padding: 0; border-radius: 50%; font-size: 16px; }
 #ui .apex-account .body { overflow-y: auto; padding: 16px 22px 20px 22px; font-size: 15px; }
 #ui .apex-account .tabs { display: flex; gap: 6px; margin: 10px 0 14px 0; padding: 4px; border-radius: var(--apx-r-pill, 999px); background-color: var(--apx-fill, rgba(255, 255, 255, 0.055)); }
@@ -2733,7 +2747,7 @@
   color: var(--apx-fg, #f3f5f8); background-color: var(--apx-fill, rgba(255, 255, 255, 0.055));
   box-shadow: inset 0 0 0 1px var(--apx-line, rgba(255, 255, 255, 0.09));
 }
-#ui .apex-account input:focus { box-shadow: inset 0 0 0 2px var(--apx-accent, #f20d16); }
+#ui .apex-account input:focus { box-shadow: inset 0 0 0 2px var(--apx-accent, #e00a14); }
 #ui .apex-account p { margin: 0 0 12px 0; line-height: 1.45; }
 #ui .apex-account form p { margin: 0; }
 #ui .apex-account .hint { font-size: 13px; color: var(--apx-fg-muted, rgba(243, 245, 248, 0.75)); }
@@ -2741,11 +2755,11 @@
 #ui .apex-account .state strong { color: var(--apx-fg, #f3f5f8); }
 #ui .apex-account .state.error, #ui .apex-account .state.offline { color: #ff6b6b; }
 #ui .apex-account .row { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 12px 0; }
-#ui .apex-profile .verified, #ui .apex-account .verified { flex: none; display: inline-flex; width: 18px; height: 18px; color: #f5c518; }
+#ui .apex-profile .verified, #ui .apex-account .verified { flex: none; display: inline-flex; width: 18px; height: 18px; color: #f7c21a; }
 #ui .apex-account h2 .verified { width: 22px; height: 22px; }
 /* the statuses next to a name drawn by the game or a room (player list, standings: markName), sized to its text */
 #ui .player-list-ui .verified, #ui .apex-room-board .verified {
-  flex: none; display: inline-flex; vertical-align: middle; width: 1em; height: 1em; margin-left: 6px; color: #f5c518;
+  flex: none; display: inline-flex; vertical-align: middle; width: 1em; height: 1em; margin-left: 6px; color: #f7c21a;
 }
 #ui .player-list-ui .verified.vip, #ui .apex-room-board .verified.vip { width: 1.6em; filter: drop-shadow(0 0 3px rgba(180, 92, 255, 0.55)); }
 #ui .player-list-ui .verified svg, #ui .apex-room-board .verified svg { width: 100%; height: 100%; }
@@ -2790,12 +2804,12 @@
 }
 #ui .badge-km svg { width: 15px; height: 15px; flex: none; }
 #ui .badge-km path { fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; }
-#ui .badge-km.green { background: linear-gradient(160deg, #8ef5ae 0%, #2ecc71 45%, #13813f 100%); color: #03200e; text-shadow: none; }
+#ui .badge-km.green { background: linear-gradient(160deg, #8ef5ae 0%, #2bb673 45%, #13813f 100%); color: #03200e; text-shadow: none; }
 #ui .badge-km.blue { background: linear-gradient(160deg, #a9cdff 0%, #2f7bff 45%, #1546a8 100%); }
 #ui .badge-km.purple { background: linear-gradient(160deg, #d6bcff 0%, #9b5cff 45%, #5a2bb3 100%); }
 #ui .badge-km.gold { background: linear-gradient(160deg, #ffe58a 0%, #f2c230 45%, #c48f0a 100%); color: #2a1d02; text-shadow: none; }
-#ui .badge-km.red { background: linear-gradient(160deg, #ffa3a3 0%, #f20d16 45%, #8f070c 100%); }
-#ui .badge-km.world { background: linear-gradient(120deg, #2ecc71, #2f7bff 35%, #9b5cff 60%, #ff5fa8 80%, #f5c518); animation: apx-world-glow 2.8s ease-in-out infinite; }
+#ui .badge-km.red { background: linear-gradient(160deg, #ffa3a3 0%, #e00a14 45%, #8f070c 100%); }
+#ui .badge-km.world { background: linear-gradient(120deg, #2bb673, #2f7bff 35%, #9b5cff 60%, #ff5fa8 80%, #f7c21a); animation: apx-world-glow 2.8s ease-in-out infinite; }
 /* the TGV record: the V150's silver, steel blue and violet, a light running along it */
 #ui .badge-km.tgv { background: linear-gradient(100deg, #5a2bb3 0%, #2f5fd0 30%, #c9d3e6 55%, #2f5fd0 80%, #5a2bb3 100%); background-size: 220% 100%; animation: apx-tgv-run 2.2s linear infinite; }
 @keyframes apx-tgv-run { from { background-position: 100% 0; } to { background-position: -120% 0; } }
@@ -2817,11 +2831,11 @@
 #ui .apex-account .badge-tile .name { font-size: 15px; font-weight: 700; }
 #ui .apex-account .badge-tile .how { font-size: 12px; color: var(--apx-fg-muted, rgba(243, 245, 248, 0.75)); }
 #ui .apex-account .badge-tile .progress { height: 4px; margin: 6px 0 3px 0; border-radius: 2px; overflow: hidden; background-color: rgba(255, 255, 255, 0.1); }
-#ui .apex-account .badge-tile .progress span { display: block; height: 100%; border-radius: 2px; background-color: var(--apx-accent, #f20d16); }
-#ui .apex-account .badge-tile .shown { margin-top: 3px; font-size: 12px; font-weight: 700; color: var(--apx-accent, #f20d16); }
+#ui .apex-account .badge-tile .progress span { display: block; height: 100%; border-radius: 2px; background-color: var(--apx-accent, #e00a14); }
+#ui .apex-account .badge-tile .shown { margin-top: 3px; font-size: 12px; font-weight: 700; color: var(--apx-accent, #e00a14); }
 #ui .apex-account .badge-tile.locked .mark, #ui .apex-account .badge-circuit .place.locked { filter: grayscale(1); opacity: 0.35; }
 #ui .apex-account .badge-tile.selected, #ui .apex-account .badge-circuit .place.selected {
-  background-color: var(--apx-accent-soft, rgba(242, 13, 22, 0.18)); box-shadow: inset 0 0 0 2px var(--apx-accent, #f20d16);
+  background-color: var(--apx-accent-soft, rgba(224, 10, 20, 0.18)); box-shadow: inset 0 0 0 2px var(--apx-accent, #e00a14);
 }
 #ui .apex-account .badge-circuits { display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px; }
 #ui .apex-account .badge-circuit {
@@ -2838,8 +2852,8 @@
 #ui .apex-badge-toast {
   position: absolute; top: 22px; left: 50%; z-index: 102; transform: translateX(-50%); display: flex; align-items: center; gap: 16px;
   padding: 12px 22px 12px 16px; border-radius: 16px; pointer-events: auto; cursor: pointer; font-family: var(--apx-font, sans-serif);
-  color: var(--apx-fg, #f3f5f8); background-color: var(--apx-glass-strong, rgba(12, 14, 19, 0.92));
-  box-shadow: inset 0 0 0 1px var(--apx-line, rgba(255, 255, 255, 0.09)), 0 0 0 2px var(--apx-accent, #f20d16), var(--apx-shadow, 0 18px 50px rgba(0, 0, 0, 0.45));
+  color: var(--apx-fg, #f3f5f8); background-color: var(--apx-glass-strong, rgba(10, 12, 17, 0.92));
+  box-shadow: inset 0 0 0 1px var(--apx-line, rgba(255, 255, 255, 0.09)), 0 0 0 2px var(--apx-accent, #e00a14), var(--apx-shadow, 0 18px 50px rgba(0, 0, 0, 0.45));
   animation: apx-badge-in 0.5s cubic-bezier(0.2, 1.4, 0.4, 1); transition: opacity 0.5s, transform 0.5s;
 }
 #ui .apex-badge-toast.gone { opacity: 0; transform: translate(-50%, -14px); }
@@ -2847,7 +2861,7 @@
 @media (prefers-reduced-motion: reduce) { #ui .apex-badge-toast { animation: none; transition: none; } }
 #ui .apex-badge-toast .mark { display: flex; padding: 0 12px; }
 #ui .apex-badge-toast .mark .badge-km { transform: scale(1.7); }
-#ui .apex-badge-toast .title { font-size: 12px; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; color: var(--apx-accent, #f20d16); }
+#ui .apex-badge-toast .title { font-size: 12px; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; color: var(--apx-accent, #e00a14); }
 #ui .apex-badge-toast .name { font-size: 19px; font-weight: 800; }
 #ui .apex-badge-toast .sub { font-size: 13px; color: var(--apx-fg-muted, rgba(243, 245, 248, 0.75)); }
 #ui .apex-account .editor h3 { margin-top: 16px; }
@@ -2859,7 +2873,7 @@
 }
 #ui .apex-account .flag-option span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #ui .apex-account .flag-option.selected, #ui .apex-account .badge-option.selected {
-  background-color: var(--apx-accent-soft, rgba(242, 13, 22, 0.18)); box-shadow: inset 0 0 0 2px var(--apx-accent, #f20d16);
+  background-color: var(--apx-accent-soft, rgba(224, 10, 20, 0.18)); box-shadow: inset 0 0 0 2px var(--apx-accent, #e00a14);
 }
 #ui .apex-account .badge-list { display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px; }
 #ui .apex-account .editor .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 6px; }
@@ -2874,7 +2888,7 @@
   font: inherit; font-size: 14px; font-weight: 700; color: var(--apx-fg, #f3f5f8); background-color: var(--apx-fill, rgba(255, 255, 255, 0.08));
   box-shadow: inset 0 0 0 1px var(--apx-line, rgba(255, 255, 255, 0.09));
 }
-#ui .apex-account .garage-visit:hover:not(:disabled) { background-color: var(--apx-accent, #f20d16); color: var(--apx-accent-ink, #fff); }
+#ui .apex-account .garage-visit:hover:not(:disabled) { background-color: var(--apx-accent, #e00a14); color: var(--apx-accent-ink, #fff); }
 #ui .apex-account .garage-visit:disabled { cursor: default; opacity: 0.45; }
 #ui .apex-account .garage-visit img { width: 18px; height: 18px; filter: brightness(0) invert(1); }
 #ui .apex-account .made { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
@@ -2884,10 +2898,10 @@
 }
 #ui .track-info-ui .track-author > span.apex-author {
   display: inline-flex; align-items: center; gap: 5px; cursor: pointer; pointer-events: auto;
-  text-decoration: underline; text-decoration-color: var(--apx-accent, #f20d16); text-underline-offset: 3px;
+  text-decoration: underline; text-decoration-color: var(--apx-accent, #e00a14); text-underline-offset: 3px;
 }
-#ui .track-info-ui .track-author > span.apex-author:hover { color: var(--apx-accent, #f20d16); }
-#ui .track-info-ui .track-author .verified { display: inline-flex; width: 16px; height: 16px; color: #f5c518; }
+#ui .track-info-ui .track-author > span.apex-author:hover { color: var(--apx-accent, #e00a14); }
+#ui .track-info-ui .track-author .verified { display: inline-flex; width: 16px; height: 16px; color: #f7c21a; }
 #ui .track-info-ui .track-author .verified svg { width: 100%; height: 100%; }
 #ui .track-info-ui .track-author .verified.vip { width: 25px; height: 16px; }
 #ui .apex-account .card-tabs { display: flex; gap: 6px; margin: 12px 22px 0 22px; padding: 4px; border-radius: var(--apx-r-pill, 999px); background-color: var(--apx-fill, rgba(255, 255, 255, 0.055)); }
@@ -2895,7 +2909,7 @@
 #ui .apex-account .card-tabs button.active { background-color: var(--apx-ink-700, #222835); font-weight: 600; }
 #ui .apex-account .card-tabs .count {
   display: inline-block; min-width: 18px; margin-left: 8px; padding: 1px 5px; border-radius: 999px; box-sizing: border-box;
-  font-size: 12px; font-weight: 700; color: var(--apx-accent-ink, #fff); background-color: var(--apx-accent, #f20d16);
+  font-size: 12px; font-weight: 700; color: var(--apx-accent-ink, #fff); background-color: var(--apx-accent, #e00a14);
 }
 #ui .apex-account .add-friend { flex-direction: row; gap: 8px; margin-bottom: 6px; }
 #ui .apex-account .add-friend input { flex: 1; min-width: 0; font-size: 15px; }
@@ -2919,9 +2933,9 @@
 #ui .apex-account .friend .sub { font-size: 12px; }
 #ui .apex-account .friend .presence { display: flex; align-items: center; gap: 6px; font-size: 12px; }
 #ui .apex-account .friend .presence::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background-color: var(--apx-fg-subtle, rgba(243, 245, 248, 0.35)); }
-#ui .apex-account .friend .presence.menu::before, #ui .apex-account .friend .presence.playing::before { background-color: #3ccf6e; }
+#ui .apex-account .friend .presence.menu::before, #ui .apex-account .friend .presence.playing::before { background-color: #4ff0a1; }
 #ui .apex-account .friend .presence.hosting { color: var(--apx-fg, #f3f5f8); font-weight: 600; }
-#ui .apex-account .friend .presence.hosting::before { background-color: var(--apx-accent, #f20d16); }
+#ui .apex-account .friend .presence.hosting::before { background-color: var(--apx-accent, #e00a14); }
 #ui .apex-account .friend .actions { display: flex; gap: 6px; }
 #ui .apex-account .friend .actions button { padding: 7px 12px; font-size: 13px; }
 #ui .apex-account .friend .actions .remove { width: 30px; height: 30px; padding: 0; border-radius: 50%; }
@@ -2941,21 +2955,21 @@
 #ui .apex-account .badge-count { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 4px; }
 #ui .apex-account .badge-count .state { margin: 0; }
 #ui .apex-account .account-line { margin: 4px 0 0 0; }
-#ui .menu-ui > .apex-profile.requests::after {
+#ui .menu-ui .apex-profile.requests::after {
   content: ""; position: absolute; top: 4px; left: 48px; width: 12px; height: 12px; border-radius: 50%;
-  background-color: var(--apx-accent, #f20d16); box-shadow: 0 0 0 2px var(--apx-glass-strong, rgba(12, 14, 19, 0.92));
+  background-color: var(--apx-accent, #e00a14); box-shadow: 0 0 0 2px var(--apx-glass-strong, rgba(10, 12, 17, 0.92));
 }
 #ui .apex-account-toast {
   position: absolute; left: 50%; bottom: 24px; z-index: 101; transform: translateX(-50%); display: flex; align-items: center; gap: 12px;
   padding: 10px 12px 10px 20px; border-radius: var(--apx-r-pill, 999px); pointer-events: auto; font-family: var(--apx-font, sans-serif); font-size: 15px;
-  color: var(--apx-fg, #f3f5f8); background-color: var(--apx-glass-strong, rgba(12, 14, 19, 0.92));
+  color: var(--apx-fg, #f3f5f8); background-color: var(--apx-glass-strong, rgba(10, 12, 17, 0.92));
   box-shadow: inset 0 0 0 1px var(--apx-line, rgba(255, 255, 255, 0.09)), var(--apx-shadow, 0 18px 50px rgba(0, 0, 0, 0.45));
 }
 #ui .apex-account-toast button {
   padding: 6px 14px; border: none; border-radius: var(--apx-r-pill, 999px); cursor: pointer; font: inherit; font-size: 14px;
   color: var(--apx-fg, #f3f5f8); background-color: var(--apx-fill, rgba(255, 255, 255, 0.055));
 }
-#ui .apex-account-toast button:first-of-type { color: var(--apx-accent-ink, #fff); background-color: var(--apx-accent, #f20d16); }
+#ui .apex-account-toast button:first-of-type { color: var(--apx-accent-ink, #fff); background-color: var(--apx-accent, #e00a14); }
 #ui .apex-account-toast button:last-of-type { color: var(--apx-fg, #f3f5f8); background-color: var(--apx-fill, rgba(255, 255, 255, 0.055)); }
 #ui.apex-has-ingame .apex-room-board { top: 80px; }
 #ui .apex-account.docked {
@@ -2967,24 +2981,24 @@
 /* the ☰ on the left, the car in its frame on the right (2.26) */
 #ui .apex-ingame > .badge {
   position: relative; display: flex; flex-direction: row-reverse; align-items: center; gap: 10px; padding: 5px 5px 5px 14px; border: none; cursor: pointer;
-  border-radius: var(--apx-r-pill, 999px); color: var(--apx-fg, #f3f5f8); background-color: var(--apx-glass-strong, rgba(12, 14, 19, 0.92));
+  border-radius: var(--apx-r-pill, 999px); color: var(--apx-fg, #f3f5f8); background-color: var(--apx-glass-strong, rgba(10, 12, 17, 0.92));
   box-shadow: inset 0 0 0 1px var(--apx-line, rgba(255, 255, 255, 0.09)), var(--apx-shadow, 0 18px 50px rgba(0, 0, 0, 0.45));
 }
 #ui .apex-ingame > .badge:hover { background-color: var(--apx-ink-700, #222835); }
 #ui .apex-ingame .car {
   width: 44px; height: 44px; border-radius: 50%; object-fit: cover;
-  background: radial-gradient(circle at 50% 45%, #4a5266, #1c2029 75%); box-shadow: 0 0 0 2px var(--apx-accent, #f20d16);
+  background: radial-gradient(circle at 50% 45%, #4a5266, #1c2029 75%); box-shadow: 0 0 0 2px var(--apx-accent, #e00a14);
 }
 #ui .apex-ingame img.car.framed { margin: -2px; border: 2px solid transparent; box-shadow: none; background: radial-gradient(circle at 50% 45%, #4a5266, #1c2029 75%) padding-box, var(--apx-frame) border-box; }
 #ui .apex-ingame .burger { width: 24px; height: 24px; }
 #ui .apex-ingame .burger path { fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; }
 #ui .apex-ingame.requests > .badge::after {
   content: ""; position: absolute; top: 3px; right: 3px; width: 12px; height: 12px; border-radius: 50%;
-  background-color: var(--apx-accent, #f20d16); box-shadow: 0 0 0 2px var(--apx-glass-strong, rgba(12, 14, 19, 0.92));
+  background-color: var(--apx-accent, #e00a14); box-shadow: 0 0 0 2px var(--apx-glass-strong, rgba(10, 12, 17, 0.92));
 }
 #ui .apex-ingame > .menu {
   position: absolute; top: calc(100% + 8px); right: 0; display: flex; flex-direction: column; gap: 2px; min-width: 240px; padding: 6px;
-  border-radius: var(--apx-r-md, 12px); background-color: var(--apx-glass-strong, rgba(12, 14, 19, 0.96));
+  border-radius: var(--apx-r-md, 12px); background-color: var(--apx-glass-strong, rgba(10, 12, 17, 0.96));
   box-shadow: inset 0 0 0 1px var(--apx-line, rgba(255, 255, 255, 0.09)), var(--apx-shadow, 0 18px 50px rgba(0, 0, 0, 0.45));
 }
 #ui .apex-ingame .item {
@@ -2994,7 +3008,7 @@
 #ui .apex-ingame .item:hover:not(:disabled) { background-color: var(--apx-fill, rgba(255, 255, 255, 0.08)); }
 #ui .apex-ingame .item:disabled { opacity: 0.4; cursor: default; }
 #ui .apex-ingame .item .label { flex: 1; }
-#ui .apex-ingame .item .count { padding: 1px 7px; border-radius: 999px; font-size: 12px; color: #fff; background-color: var(--apx-accent, #f20d16); }
+#ui .apex-ingame .item .count { padding: 1px 7px; border-radius: 999px; font-size: 12px; color: #fff; background-color: var(--apx-accent, #e00a14); }
 #ui .apex-shortcut .apex-fixed-key { cursor: default; pointer-events: none; }
 #ui .apex-ingame kbd {
   padding: 2px 7px; border-radius: 5px; font-family: inherit; font-size: 12px; font-weight: 700;
@@ -3003,7 +3017,7 @@
 #ui .apex-tutorial-done {
   position: absolute; left: 50%; bottom: 120px; z-index: 102; transform: translateX(-50%); padding: 16px 34px; border: none; cursor: pointer;
   border-radius: var(--apx-r-pill, 999px); pointer-events: auto; font-family: var(--apx-font, sans-serif); font-size: 22px; font-weight: 800;
-  color: var(--apx-accent-ink, #fff); background-color: var(--apx-accent, #f20d16); box-shadow: var(--apx-shadow, 0 18px 50px rgba(0, 0, 0, 0.45));
+  color: var(--apx-accent-ink, #fff); background-color: var(--apx-accent, #e00a14); box-shadow: var(--apx-shadow, 0 18px 50px rgba(0, 0, 0, 0.45));
   animation: apex-alert-in 0.3s ease-out;
 }
 #ui .track-info-ui > .side-panel.apex-ghosts > .opponents-title,
@@ -3014,12 +3028,12 @@
   box-shadow: inset 0 0 0 1px var(--apx-line, rgba(255, 255, 255, 0.09));
 }
 #ui .track-info-ui > .side-panel > .apex-ghost-panel ~ .button.watch { margin-top: 0; }
-#ui .leaderboard-ui > .container > button.main.selected { box-shadow: inset 0 0 0 2px var(--apx-accent, #f20d16); }
+#ui .leaderboard-ui > .container > button.main.selected { box-shadow: inset 0 0 0 2px var(--apx-accent, #e00a14); }
 #ui .apex-ghost-panel .title {
   font-size: 13px; font-weight: 600; letter-spacing: 0.22em; text-transform: uppercase; text-align: center; color: var(--apx-fg-muted, rgba(243, 245, 248, 0.62));
 }
 #ui .apex-ghost-panel .hint { margin: 0; font-size: 15px; line-height: 1.35; text-align: center; color: var(--apx-fg-muted, rgba(243, 245, 248, 0.75)); }
-#ui .apex-ghost-panel .hint.warn { color: var(--apx-accent, #f20d16); }
+#ui .apex-ghost-panel .hint.warn { color: var(--apx-accent, #e00a14); }
 #ui .apex-ghost-panel .who { display: flex; align-items: center; justify-content: center; gap: 10px; }
 #ui .apex-ghost-panel .who .name { font-size: 20px; font-weight: 800; overflow-wrap: anywhere; }
 #ui .apex-ghost-panel .who .off {
@@ -3039,7 +3053,7 @@
 }
 #ui .apex-board-pick .card {
   display: flex; flex-direction: column; gap: 10px; width: min(380px, calc(100% - 32px)); padding: 20px; border-radius: var(--apx-r-md, 12px);
-  color: var(--apx-fg, #f3f5f8); background-color: var(--apx-glass-strong, rgba(12, 14, 19, 0.96));
+  color: var(--apx-fg, #f3f5f8); background-color: var(--apx-glass-strong, rgba(10, 12, 17, 0.96));
   box-shadow: inset 0 0 0 1px var(--apx-line, rgba(255, 255, 255, 0.09)), var(--apx-shadow, 0 18px 50px rgba(0, 0, 0, 0.45));
 }
 #ui .apex-board-pick .name { margin-bottom: 4px; font-size: 22px; font-weight: 800; overflow-wrap: anywhere; }
@@ -3047,7 +3061,7 @@
   padding: 11px 16px; border: none; border-radius: var(--apx-r-pill, 999px); cursor: pointer; font: inherit; font-size: 16px; font-weight: 700;
   color: var(--apx-fg, #f3f5f8); background-color: var(--apx-fill, rgba(255, 255, 255, 0.08));
 }
-#ui .apex-board-pick button.primary { color: var(--apx-accent-ink, #fff); background-color: var(--apx-accent, #f20d16); }
+#ui .apex-board-pick button.primary { color: var(--apx-accent-ink, #fff); background-color: var(--apx-accent, #e00a14); }
 #ui .apex-board-pick button.cancel { background: none; font-weight: 500; color: var(--apx-fg-muted, rgba(243, 245, 248, 0.75)); }
 #ui .apex-board-pick button:disabled { cursor: default; opacity: 0.5; }
 #ui .apex-board-pick .hint { margin: 2px 0 0; font-size: 13px; line-height: 1.4; color: var(--apx-fg-muted, rgba(243, 245, 248, 0.75)); }
@@ -3055,7 +3069,7 @@
   position: absolute; left: 50%; top: 84px; z-index: 102; transform: translateX(-50%); display: flex; align-items: center; gap: 16px;
   min-width: 300px; max-width: min(520px, calc(100% - 32px)); padding: 12px 14px 12px 18px; border-radius: var(--apx-r-sm, 8px);
   pointer-events: auto; font-family: var(--apx-font, sans-serif); color: var(--apx-fg, #f3f5f8);
-  background-color: var(--apx-glass-strong, rgba(12, 14, 19, 0.92)); border-left: 6px solid var(--apx-accent, #f20d16);
+  background-color: var(--apx-glass-strong, rgba(10, 12, 17, 0.92)); border-left: 6px solid var(--apx-accent, #e00a14);
   box-shadow: var(--apx-shadow, 0 18px 50px rgba(0, 0, 0, 0.45)); animation: apex-alert-in 0.25s ease-out; transition: opacity 0.4s, transform 0.4s;
 }
 #ui .apex-alert.pit { border-left-color: #f2c230; }
@@ -3068,7 +3082,7 @@
 #ui .apex-alert .text { margin-top: 2px; font-size: 14px; color: var(--apx-fg-muted, rgba(243, 245, 248, 0.75)); }
 #ui .apex-alert button {
   padding: 7px 16px; border: none; border-radius: var(--apx-r-pill, 999px); cursor: pointer; font: inherit; font-size: 14px; font-weight: 700;
-  color: var(--apx-accent-ink, #fff); background-color: var(--apx-accent, #f20d16);
+  color: var(--apx-accent-ink, #fff); background-color: var(--apx-accent, #e00a14);
 }
 `;
 
@@ -3119,6 +3133,14 @@
     // the friends and where they are (apex-home.js, 2.30): { friends: [{ id, nickname, online, state, room... }] } or null
     friends: () => (account ? call('GET', '/account/friends', null, account.session).catch(() => null) : Promise.resolve(null)),
     joinRoom: code => joinRoom(code),
+    // a player's car in their frame, and their name with flag and marks, as in the friends list (apex-home.js)
+    avatar: (img, f) => {
+      img.src = 'images/car_thumbnail_placeholder.png';
+      img.draggable = false;
+      if (f?.carStyle && homeReady()) showCar(img, f.carStyle, false);
+      paintFrame(img, frameOfPlayer(f));
+    },
+    nameTag: (parent, f) => { flag(parent, f?.countryCode); el(parent, 'span', null, f?.nickname ?? '?'); nameMarks(parent, statusOfPlayer(f), badgesOfPlayer(f)); },
     openFriends,
     carImage,                                // a car style drawn from a point of view (apex-economy.js)
     // a creator gives coins to a player by number, or takes some (from the console: ApexAccount.giveCoins(42, 500))

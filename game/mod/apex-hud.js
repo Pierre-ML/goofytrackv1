@@ -36,7 +36,9 @@
   let frame = 0;
   let lastDelta = null;
   let statFrames = -1;            // race time of the last distance counted (profile stats)
+  let runMetres = 0;               // the distance of this run, for the track page's length (2.30, apex-screens.js)
   let statFinished = false;       // the run counted as finished (profile stats)
+  let liveSplits = [], liveLast = -1, bestSplits = null;   // the checkpoints of this run and of the best of the session (apex-timer.js, 2.30)
   let mapHidden = false;
   const loadMapHidden = () => { try { mapHidden = localStorage.getItem(MAP_HIDDEN_KEY) === 'true'; } catch (e) { /* storage unavailable */ } };
   loadMapHidden();
@@ -145,7 +147,7 @@
       const i = 4 * (x + y * w);
       if (px[i + 3] === 0) continue;
       const isStart = px[i] === 51 && px[i + 1] === 140, isFinish = px[i] === 209 && px[i + 1] === 41, isCheckpoint = px[i] === 226 && px[i + 1] === 192;
-      g.fillStyle = isStart ? '#4aa3ff' : isFinish ? '#ff5a6e' : isCheckpoint ? '#ffd24a' : 'rgba(243, 245, 248, 0.82)';
+      g.fillStyle = isStart ? '#4aa3ff' : isFinish ? '#ff3d3d' : isCheckpoint ? '#ffb020' : 'rgba(243, 245, 248, 0.82)';
       g.fillRect((x - minX) * s, (y - minY) * s, s + 0.5, s + 0.5); // slight overlap: no hairlines between tiles
     }
     return {
@@ -165,7 +167,7 @@
       const [x, y] = map.toPixel(p.x, p.z);
       g.beginPath(); g.arc(x, y, r * 0.8, 0, 2 * Math.PI);
       g.fillStyle = '#f3f5f8'; g.fill();
-      g.lineWidth = r * 0.35; g.strokeStyle = '#0c0e13'; g.stroke();
+      g.lineWidth = r * 0.35; g.strokeStyle = '#0a0c11'; g.stroke();
     }
     // Own car: an arrow pointing where the car points
     const state = self.getCarState();
@@ -176,8 +178,8 @@
     g.save();
     g.translate(x, y); g.rotate(a);
     g.beginPath(); g.moveTo(r * 1.5, 0); g.lineTo(-r, r); g.lineTo(-r * 0.45, 0); g.lineTo(-r, -r); g.closePath();
-    g.fillStyle = '#f20d16'; g.fill();
-    g.lineWidth = r * 0.35; g.strokeStyle = '#0c0e13'; g.stroke();
+    g.fillStyle = '#e00a14'; g.fill();
+    g.lineWidth = r * 0.35; g.strokeStyle = '#0a0c11'; g.stroke();
     g.restore();
   }
 
@@ -301,6 +303,48 @@
     requestAnimationFrame(tick);
   })();
 
+  // The time of the run, its sectors and its gap (apex-timer.js, 2.30)
+  function timer(state) {
+    if (window.ApexTimer == null) return;
+    if (state.frames < liveLast) liveSplits = [];
+    liveLast = state.frames;
+    while ((state.nextCheckpointIndex | 0) > liveSplits.length) liveSplits.push(state.frames);
+    const finished = state.finishFrames != null;
+    if (finished && liveSplits.length === (state.nextCheckpointIndex | 0)) {
+      liveSplits.push(state.finishFrames);
+      if (bestSplits == null || state.finishFrames < bestSplits[bestSplits.length - 1]) bestSplits = liveSplits.slice();
+    }
+    let ref = null;
+    try {
+      if (reference != null && reference === ghostRef) ref = window.ApexTimer.replaySplits(ghostRef.replay.replay, ghostRef.frames);
+      else if (reference != null && bestSplits != null) ref = bestSplits;
+    } catch (e) { ref = null; }
+    let key = null;
+    try { key = ctx.track.getTrackData().getId?.() ?? null; } catch (e) { /* no id */ }
+    const fr = String(window.apexLanguage || navigator.language || '').toLowerCase().startsWith('fr');
+    window.ApexTimer.show({
+      source: 'race', key, finished, time: finished ? state.finishFrames : state.frames,
+      title: finished ? (fr ? 'Arrivée' : 'Finish') : (fr ? 'Chrono · en cours' : 'Time · running'),
+      best: reference != null ? reference.frames : null, delta: lastDelta,
+      total: window.ApexTimer.checkpoints(), splits: liveSplits, ref,
+    });
+  }
+
+  // The keys pressed (the game's input visualizer, in replays and while driving): shown or hidden with their key
+  // ("Show the keys pressed", Spectator part of the controls, I by default), kept from one game to the next (2.30)
+  const INPUTS_HIDDEN_KEY = 'goofytrack.inputsHidden';
+  const showInputs = () => document.getElementById('ui')?.classList.toggle('apex-no-inputs', localStorage.getItem(INPUTS_HIDDEN_KEY) === 'true');
+  window.addEventListener('DOMContentLoaded', showInputs);
+  window.addEventListener('keydown', e => {
+    const s = window.ApexSettings;
+    if (e.repeat || s == null || typeof s.manager.checkKeyBinding !== 'function') return;
+    if (e.target instanceof Element && e.target.closest('input, textarea, [contenteditable]')) return;
+    if (document.querySelector('#ui .settings-menu-ui') != null) return;
+    if (!s.manager.checkKeyBinding(e, 36)) return;           // ApexToggleInputs (patch_bundle.js)
+    try { localStorage.setItem(INPUTS_HIDDEN_KEY, String(localStorage.getItem(INPUTS_HIDDEN_KEY) !== 'true')); } catch (err) { /* storage off */ }
+    showInputs();
+  }, true);
+
   // ================================================================== hooks called by the game
   window.ApexHud = {
     // Read-only snapshot for the console (also used to drive the car in automated tests)
@@ -325,6 +369,15 @@
     },
     update() {
       if (ctx == null) return;
+      // the shortest finished run of the track picked on its page: its length
+      const keepLength = () => {
+        const name = window.apexTrackPick;
+        if (!name || !(runMetres > 50)) return;
+        try {
+          const all = JSON.parse(localStorage.getItem('apexTrackLength') || '{}') || {};
+          if (!(all[name] > 0) || runMetres < all[name]) { all[name] = Math.round(runMetres); localStorage.setItem('apexTrackLength', JSON.stringify(all)); }
+        } catch (e) { /* storage full or off */ }
+      };
       const self = ctx.getSelfCar();
       if (self == null) return;
       if (map === null) {
@@ -336,13 +389,16 @@
       // nothing while paused, and nothing across a restart (the time goes back) or after the finish; and the finishes
       const dt = state.frames - statFrames, kmh = Math.abs(state.speedKmh);
       statFrames = state.frames;
+      if (dt <= 0 || dt >= 500) runMetres = dt < 0 ? 0 : runMetres;
+      if (dt > 0 && dt < 500 && state.finishFrames == null) runMetres += kmh / 3.6 * dt / 1000;
       if (dt > 0 && dt < 500 && state.finishFrames == null) window.ApexStats?.drive(kmh / 3.6 * dt / 1000, dt / 1000, kmh);
-      if (state.finishFrames != null && !statFinished) { window.ApexStats?.finish(); window.ApexTournament?.finished(state.finishFrames); window.ApexEconomy?.finished(ctx.track); }   // and the coins of a track finished (2.27, apex-economy.js)
+      if (state.finishFrames != null && !statFinished) { window.ApexStats?.finish(); window.ApexTournament?.finished(state.finishFrames); window.ApexEconomy?.finished(ctx.track); keepLength(); }   // and the coins of a track finished (2.27, apex-economy.js)
       statFinished = state.finishFrames != null;
       if (++frame % 2 === 0) {                 // 30 redraws per second are plenty for both widgets
         if (map) drawMap(self);
         showDelta(state, self);
       }
+      timer(state);
     },
     // The "Mini-map" key (patch_bundle.js adds it to the game's key bindings)
     toggleMap() {
@@ -351,6 +407,7 @@
       showMapState();
     },
     mapLabel: () => translate('map'),
+    inputsLabel: () => (String(window.apexLanguage || navigator.language || '').toLowerCase().startsWith('fr') ? 'Afficher les touches' : 'Show the keys pressed'),
     // Name tags above the other cars (ghosts, opponents, room ghost): the "Players" settings that
     // patch_bundle.js adds to the game's settings menu. 0: hidden
     tagOpacity() {
@@ -392,6 +449,9 @@
     // The mini-map key of 2.5 was the QWERTY M ("KeyM", the "," key on AZERTY): left as it was then
     // (M alone), it moves to the key showing M, unless something else already uses that key.
     migrateKeys(bindings, ids) {
+      // the keys pressed key (2.30): I, for bindings saved before it existed
+      if (ids.ApexToggleInputs != null && !bindings.some(([id]) => id === ids.ApexToggleInputs) && !bindings.some(([, keys]) => keys.includes('KeyI')))
+        bindings = bindings.concat([[ids.ApexToggleInputs, ['KeyI', null]]]);
       if (!bindings.some(([id]) => id === ids.ApexToggleMinimap))
         return bindings.map(([id, keys]) => (id === ids.VehicleCockpitCamera ? [id, keys.map(k => (k === 'KeyM' ? null : k))] : [id, keys]));
       const m = letterKey('m');
@@ -402,7 +462,7 @@
       if (owner !== undefined && ctx != null && ctx.owner !== owner) return;
       if (map) map.canvas.remove();
       if (delta != null) { delta.remove(); delta = null; }
-      ctx = null; map = null; remotes = new Map(); run = []; best = null; ghostRef = null; reference = null; lastFrames = -1; refIndex = 0; lastDelta = null; statFrames = -1; statFinished = false;
+      ctx = null; map = null; remotes = new Map(); run = []; best = null; ghostRef = null; reference = null; lastFrames = -1; refIndex = 0; lastDelta = null; statFrames = -1; statFinished = false; runMetres = 0; liveSplits = []; liveLast = -1; bestSplits = null; window.ApexTimer?.hide();
       window.ApexStats?.flush();
       window.ApexTournament?.track(null);
     },

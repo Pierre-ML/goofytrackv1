@@ -275,7 +275,7 @@
     else if (digit) { event.preventDefault(); event.stopImmediatePropagation(); if (!window.ApexRoom?.carLocked?.()) switchTo(Number(digit[1]) - 1); }
   }, true);
   css.textContent += '#ui .apx-quick-livery{position:absolute;inset:0;z-index:103;display:flex;align-items:center;justify-content:center;pointer-events:auto;background:rgba(8,10,14,.45)}'
-    + '#ui .apx-quick-livery .card{display:flex;flex-direction:column;gap:12px;max-width:calc(100% - 32px);padding:18px 20px;border-radius:12px;color:#f3f5f8;background:rgba(12,14,19,.95);box-shadow:inset 0 0 0 1px rgba(255,255,255,.09),0 18px 50px rgba(0,0,0,.45)}'
+    + '#ui .apx-quick-livery .card{display:flex;flex-direction:column;gap:12px;max-width:calc(100% - 32px);padding:18px 20px;border-radius:12px;color:#f3f5f8;background:rgba(10, 12, 17,.95);box-shadow:inset 0 0 0 1px rgba(255,255,255,.09),0 18px 50px rgba(0,0,0,.45)}'
     + '#ui .apx-quick-livery .title{font-size:20px;font-weight:800}'
     + '#ui .apx-quick-livery p{margin:0;font-size:13px;color:rgba(243,245,248,.7)}'
     + '#ui .apx-quick-livery .slots{display:flex;gap:10px;flex-wrap:wrap}'
@@ -351,12 +351,21 @@
     tools.className = 'tools';
     const back = tools.appendChild(document.createElement('button'));
     back.className = 'button back';
-    back.innerHTML = '<img class="button-icon" src="images/back.svg" alt=""> ';
+    back.innerHTML = '<img class="button-icon" src="images/ui/back.svg" alt=""> ';
     back.append(document.createTextNode(tr('Retour au profil', 'Back to the profile')));
     back.addEventListener('click', leaveVisit);
     const title = bar.appendChild(document.createElement('div'));
     title.className = 'title';
-    title.textContent = tr('Garage de ', 'Garage of ') + (viewing.name || '?');
+    // as the editor's title: the name large, the flag beside it
+    title.appendChild(document.createElement('div')).className = 'name';
+    title.firstChild.textContent = tr('Garage de ', 'Garage of ') + (viewing.name || '?');
+    if (viewing.info?.country) {
+      const img = title.appendChild(document.createElement('img'));
+      img.className = 'flag';
+      img.src = 'images/countries/' + viewing.info.country + '.svg';
+      img.alt = '';
+      img.title = viewing.info.countryName || '';
+    }
     const hint = bar.appendChild(document.createElement('div'));
     hint.className = 'hint';
     hint.textContent = tr('Glissez pour tourner autour de la voiture', 'Drag to turn round the car');
@@ -381,7 +390,7 @@
     + '#ui.apex-garage-visit .customization-ui > .save-message,'
     + '#ui.apex-garage-visit .customization-ui > .customization-panel-ui{display:none!important}'
     + '#ui .apx-visit-bar{position:absolute;left:calc(16px + var(--safe-area-horizontal,0px));right:calc(16px + var(--safe-area-horizontal,0px));top:16px;z-index:20;display:flex;align-items:center;gap:18px;pointer-events:none;font-family:var(--apx-font,sans-serif);color:#f3f5f8}'
-    + '#ui .apx-visit-bar .tools{display:flex;padding:10px;border-radius:var(--apx-r-lg,14px);background-color:var(--apx-glass,rgba(12,14,19,.72));-webkit-backdrop-filter:var(--apx-blur);backdrop-filter:var(--apx-blur);box-shadow:inset 0 0 0 1px var(--apx-line,rgba(255,255,255,.09));pointer-events:auto}'
+    + '#ui .apx-visit-bar .tools{display:flex;padding:10px;border-radius:var(--apx-r-lg,14px);background-color:var(--apx-glass,rgba(10, 12, 17,.72));-webkit-backdrop-filter:var(--apx-blur);backdrop-filter:var(--apx-blur);box-shadow:inset 0 0 0 1px var(--apx-line,rgba(255,255,255,.09));pointer-events:auto}'
     + '#ui .apx-visit-bar .tools .button{margin:0;font-size:18px;padding:8px 14px}'
     + '#ui .apx-visit-bar .tools .button>img.button-icon{width:20px;height:20px}'
     + '#ui .apx-visit-bar .title{font-size:24px;font-weight:800;text-shadow:0 2px 10px rgba(0,0,0,.6)}'
@@ -445,7 +454,7 @@
     open: () => openGarageOver(),
     allowed: garageAllowed,
     // another player's car (a serialized car style), from their profile; back: called once the visit is left
-    view: (style, name, back) => typeof style === 'string' && style !== '' && openGarageOver({ style, name, back }),
+    view: (style, name, back, info = {}) => typeof style === 'string' && style !== '' && openGarageOver({ style, name, back, info }),
     // the player's own cars, the garage's interface hidden (opened: once it is up; back: once it is left)
     showcase: (opened, back) => openGarageOver({ showcase: true, opened, back }),
     leave: () => { if (viewing != null) leaveVisit(); },
@@ -729,6 +738,20 @@
   window.ApexLivery = {
     // the car being driven, every frame (patch_bundle.js): F3 works while it is fresh
     drivingCar(car) { liveCar = car; liveSeen = performance.now(); },
+    // the garage's camera, every frame (patch_bundle.js): the picture shifted right by half the left panel, so the
+    // car sits in the middle of the space left free (eased, as the panel changes from one tab to another)
+    frame(camera) {
+      if (camera?.setViewOffset == null) return;
+      const w = window.innerWidth, h = window.innerHeight;
+      const side = document.querySelector('#ui .customization-panel-ui > :is(.options-panel, .color-panel):not(.hidden)');
+      const goal = side != null ? Math.max(0, side.getBoundingClientRect().right) / 2 : 0;
+      const at = camera.apexShift ?? goal;
+      const shift = Math.abs(goal - at) < 0.5 ? goal : at + (goal - at) * 0.2;
+      if (shift === camera.apexShift && w === camera.apexW && h === camera.apexH) return;
+      camera.apexShift = shift; camera.apexW = w; camera.apexH = h;
+      camera.setViewOffset(w, h, -shift, 0, w, h);
+      camera.updateProjectionMatrix();
+    },
     garage(api) {
       garage = api;
       if (api == null) { close(); wingPanel = null; history = null; return; }

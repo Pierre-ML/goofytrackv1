@@ -480,7 +480,7 @@
     const rank = id => { const i = order.indexOf(id); return i < 0 ? order.length : i; };
     return players.filter(p => !p.isSelf && !isSpectator(p.id) && remotes.get(p.id)?.car != null)
       .sort((a, b) => rank(a.id) - rank(b.id))
-      .map(p => ({ id: p.id, name: p.nickname, info: watchInfo(p, order), car: remotes.get(p.id).car }));
+      .map(p => ({ id: p.id, name: p.nickname, flag: p.countryCode || null, info: watchInfo(p, order), car: remotes.get(p.id).car }));
   }
   function watchInfo(p, order) {
     if (race != null && race.phase === 'race' && race.grid != null) {

@@ -73,7 +73,7 @@
 #ui .speedometer-ui > .box > .apex-gear {
   margin: 0 14px 0 2px; padding: 4px 7px 3px 7px; min-width: 0.8em; align-self: center;
   line-height: 1; font-size: 18px; font-weight: 800; text-align: center;
-  border-radius: 6px; color: #ff6a70; background-color: rgba(242, 13, 22, 0.16);
+  border-radius: 6px; color: #ff6a70; background-color: rgba(224, 10, 20, 0.16);
   box-shadow: inset 0 0 0 1px rgba(255, 106, 112, 0.6);
 }
 `;

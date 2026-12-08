@@ -51,8 +51,7 @@
   // the account's save, come down as the game starts (apex-account.js)
   window.addEventListener('apex-account-save', () => {
     loadAmbiance();
-    const button = document.querySelector('#ui .apex-ambiance');
-    if (button) button.textContent = ambianceLabel();
+    markAmbiance();
     applySky();
     applied = null;
   });
@@ -61,7 +60,6 @@
   const originals = new WeakMap(); // light or fog -> the game's own colours
 
   const french = () => String(window.apexLanguage || navigator.language || '').toLowerCase().startsWith('fr');
-  const ambianceLabel = () => (french() ? 'Ambiance : ' : 'Mood: ') + AMBIANCES[ambiance].label[french() ? 0 : 1];
 
   function applySky() {
     if (skyMaterial == null) return;
@@ -91,22 +89,38 @@
     }
   }
 
-  // "Ambiance" button in the home screen's bottom bar
+  // "Ambiance" in the home screen's bottom bar (2.30): its label, then one button per ambiance, the one on lit
+  function markAmbiance() {
+    for (const b of document.querySelectorAll('#ui .apex-ambiance button')) {
+      b.classList.toggle('on', b.dataset.ambiance === ambiance);
+      b.setAttribute('aria-pressed', String(b.dataset.ambiance === ambiance));
+    }
+  }
   function addMenuButton() {
     const bar = document.querySelector('#ui .menu-ui > .button-bar');
     if (bar == null || bar.querySelector('.apex-ambiance') != null) return;
-    const button = document.createElement('button');
-    button.className = 'button apex-ambiance';
-    button.textContent = ambianceLabel();
-    button.addEventListener('click', () => {
-      const names = Object.keys(AMBIANCES);
-      ambiance = names[(names.indexOf(ambiance) + 1) % names.length];
-      try { localStorage.setItem(STORAGE_KEY, ambiance); } catch (e) { /* storage unavailable */ }
-      button.textContent = ambianceLabel();
-      applySky();
-      applied = null;
-    });
-    bar.insertBefore(button, bar.querySelector('.right'));
+    const group = document.createElement('div');
+    group.className = 'apex-ambiance';
+    group.setAttribute('role', 'group');
+    group.appendChild(document.createElement('span')).className = 'label';
+    group.firstChild.textContent = french() ? 'Ambiance' : 'Mood';
+    const choices = group.appendChild(document.createElement('div'));
+    choices.className = 'choices';
+    for (const [name, a] of Object.entries(AMBIANCES)) {
+      const button = choices.appendChild(document.createElement('button'));
+      button.dataset.ambiance = name;
+      button.textContent = a.label[french() ? 0 : 1];
+      button.addEventListener('click', () => {
+        if (ambiance === name) return;
+        ambiance = name;
+        try { localStorage.setItem(STORAGE_KEY, ambiance); } catch (e) { /* storage unavailable */ }
+        markAmbiance();
+        applySky();
+        applied = null;
+      });
+    }
+    bar.insertBefore(group, bar.firstChild);
+    markAmbiance();
   }
   window.addEventListener('DOMContentLoaded', () => {
     new MutationObserver(addMenuButton).observe(document.getElementById('ui'), { childList: true, subtree: true });

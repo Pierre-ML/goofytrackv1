@@ -27,11 +27,11 @@
 
   const TEXTS = {
     fr: { watching: 'SPECTATEUR', free: 'CAMÉRA LIBRE', nobody: 'En attente d\'un pilote', driver: 'pilote', view: 'vue',
-      freeCam: 'Caméra libre', back: 'Suivre un pilote', leave: 'Reprendre le volant', quit: 'quitter', move: 'bouger',
+      freeCam: 'Caméra libre', back: 'Suivre un pilote', leave: 'Reprendre le volant', watchingWho: 'Tu regardes', drivers: 'Pilotes · clique pour suivre', camera: 'Caméra', freeShort: 'Libre', settings: 'Paramètres', close: 'Fermer', moreStats: 'Autres stats', keysTitle: 'Commandes', driverKey: 'Pilote', viewKey: 'Vue', menu: 'Menu', speed: 'vitesse', quit: 'quitter', move: 'bouger',
       upDown: 'monter, descendre', fast: 'vite', wheel: 'molette : vitesse', drag: 'glisser : regarder', shift: 'Maj', esc: 'Échap',
       views: { chase: 'Poursuite', wide: 'Large', onboard: 'Embarquée', tv: 'TV' } },
     en: { watching: 'SPECTATOR', free: 'FREE CAMERA', nobody: 'Waiting for a driver', driver: 'driver', view: 'view',
-      freeCam: 'Free camera', back: 'Follow a driver', leave: 'Back to driving', quit: 'leave', move: 'move',
+      freeCam: 'Free camera', back: 'Follow a driver', leave: 'Back to driving', watchingWho: 'You are watching', drivers: 'Drivers · click to follow', camera: 'Camera', freeShort: 'Free', settings: 'Settings', close: 'Close', moreStats: 'More stats', keysTitle: 'Controls', driverKey: 'Driver', viewKey: 'View', menu: 'Menu', speed: 'speed', quit: 'leave', move: 'move',
       upDown: 'up, down', fast: 'fast', wheel: 'wheel: speed', drag: 'drag: look', shift: 'Shift', esc: 'Esc', views: { chase: 'Chase', wide: 'Wide', onboard: 'Onboard', tv: 'TV' } },
   };
   const T = () => TEXTS[(window.apexLanguage || navigator.language || '').toLowerCase().startsWith('fr') ? 'fr' : 'en'];
@@ -66,6 +66,7 @@
   function before(scene, camera) {
     const now = performance.now(), dt = Math.min(0.1, Math.max(0, (now - lastAt) / 1000));
     lastAt = now;
+    if (source != null) { if (mode !== 'follow') lastList = source.cars(); feedTimer(); if (source.kind === 'replay') { decorateGraph(); settingsButton(); } }
     if (source == null || mode === 'off' || (window.ApexShow && window.ApexShow.active())) { remember(camera); render(); return; }
     saved = { position: camera.position.clone(), quaternion: camera.quaternion.clone() };
     const placed = mode === 'free' ? placeFree(camera, dt) : placeFollow(camera, dt);
@@ -218,7 +219,9 @@
       if (move != null) { if (down) held.add(move); else held.delete(move); eat(e); }
       return;
     }
+    if (mode === 'off' && source.kind === 'replay' && down && !e.repeat && (code === 'KeyC' || code === 'KeyV')) { view = 0; nextView(); setMode('follow'); eat(e); return; }
     if (mode !== 'follow') return;
+    if (source.kind !== 'room' && code !== 'KeyC' && code !== 'KeyV') return;   // the replay's own keys (its time bar)
     if (code === 'ArrowRight' || code === 'KeyD') { if (down && !e.repeat) cycle(1); eat(e); }
     else if (code === 'ArrowLeft' || code === 'KeyA') { if (down && !e.repeat) cycle(-1); eat(e); }
     else if (code === 'KeyC' || code === 'KeyV') { if (down && !e.repeat) nextView(); eat(e); }
@@ -270,35 +273,190 @@
     return b;
   };
 
-  // Drawn again only when what it shows changes (it is asked every frame)
+  // Drawn again only when what it shows changes (it is asked every frame). As the Figma (2.30): at the top who is
+  // watched (Spectator · You're watching · the name · their place or time), the drivers on the right when there are
+  // several (a click follows one), the cameras at the bottom left, the keys in the middle, Back to driving on the right
+  // the colours of the replay's Graphs (the game's own, by car): a driver keeps one colour on the list and the curves
+  const COLORS = ['hsl(210, 100%, 65%)', 'hsl(30, 100%, 50%)', 'hsl(160, 100%, 30%)', 'hsl(330, 100%, 70%)', 'hsl(0, 100%, 40%)', 'hsl(60, 100%, 50%)', 'hsl(0, 0%, 60%)', 'hsl(180, 100%, 50%)', 'hsl(30, 60%, 40%)', 'hsl(0, 0%, 100%)'];
+  const EYE = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="2"/></svg>';
+  const CAMERA = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5" fill="none" stroke="currentColor" stroke-width="2"/></svg>';
+  function pickCamera(k) {
+    if (k === 'free') { if (mode !== 'free') setMode('free'); return; }
+    const i = VIEWS.findIndex(v => v.key === k);
+    if (i < 0) return;
+    // the replay's own camera is a chase camera, on the car the replay follows: Poursuite gives it back
+    if (source.kind === 'replay' && k === 'chase') { const t = lastList.find(c => c.id === targetId); if (t) switchGameTo(t); view = 0; setMode('off'); render(); return; }
+    view = i; follow.tv = null; follow.id = null;
+    if (mode !== 'follow') setMode('follow'); else render();
+  }
+  function followCar(id) {
+    targetId = id;
+    // a replay: its own car moves too (its "Switch car"), so its sound, time bar and camera are this driver's
+    if (source.kind === 'replay') {
+      const t = lastList.find(c => c.id === id);
+      if (t) switchGameTo(t);
+      if (mode === 'off' || mode === 'free') { if (mode === 'free') setMode('off'); render(); return; }
+    }
+    if (mode !== 'follow') setMode('follow'); else render();
+  }
+  function switchGameTo(t) {
+    const bar = document.querySelector('#ui .preview-toolbar-ui');
+    const button = bar ? [...bar.querySelectorAll(':scope > button:not(.apex-settings)')][2] : null;
+    for (let i = 0; button && i < lastList.length && gameTarget() !== t; i++) button.click();
+  }
+  // the replay's Graphs (2.30): a close cross, the kind of curve under the title, "More stats" for the list of kinds,
+  // and under the mouse the lines of its time and height (a click there goes to that moment: patch_bundle.js)
+  const ARROW = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" d="M4 12h15M13 6l6 6-6 6"/></svg>';
+  function decorateGraph() {
+    const g = document.querySelector('#ui .graph-ui');
+    if (g == null) return;
+    const tx = T();
+    const buttons = g.querySelectorAll(':scope > .buttons-container > button');
+    const closeButton = buttons[0], kinds = buttons[1];
+    if (!g.querySelector(':scope > .apex-close') && closeButton) {
+      const x = el(g, 'button', 'apex-close', '✕');
+      x.title = tx.close;
+      x.addEventListener('click', () => closeButton.click());
+    }
+    let stat = g.querySelector(':scope > .apex-graph-stat');
+    if (!stat) { stat = el(null, 'div', 'apex-graph-stat'); g.querySelector(':scope > h2')?.after(stat); }
+    if (kinds) {
+      // the game writes the kind picked on this button: it moves under the title, the button says "More stats"
+      if (!kinds.querySelector('.apex-more')) {
+        const kind = kinds.textContent.trim();
+        if (kind) stat.textContent = kind;
+        kinds.textContent = '';
+        el(kinds, 'span', 'apex-more', tx.moreStats);
+        kinds.insertAdjacentHTML('beforeend', ARROW);
+      }
+    }
+  }
+  function graphHover(e, ms) {
+    const g = document.querySelector('#ui .graph-ui'), canvas = g?.querySelector('canvas');
+    if (canvas == null) return;
+    const host = canvas.parentElement;
+    let cross = host.querySelector(':scope > .apex-cross');
+    if (e == null || ms == null) { cross?.remove(); return; }
+    if (!cross) { cross = el(host, 'div', 'apex-cross'); el(cross, 'div', 'v'); el(cross, 'div', 'h'); el(cross, 'div', 'chip'); }
+    const c = canvas.getBoundingClientRect(), h = host.getBoundingClientRect();
+    const x = e.clientX - h.left, y = e.clientY - h.top;
+    cross.style.left = (c.left - h.left) + 'px'; cross.style.top = (c.top - h.top) + 'px'; cross.style.width = c.width + 'px'; cross.style.height = c.height + 'px';
+    cross.children[0].style.left = (x - (c.left - h.left)) + 'px';
+    cross.children[1].style.top = (y - (c.top - h.top)) + 'px';
+    cross.children[2].style.left = (x - (c.left - h.left)) + 'px';
+    cross.children[2].textContent = timeText({ numberOfFrames: Math.round(ms) });
+  }
+  // the replay at a moment (ms): as a click on its time bar, whose length is the slowest run (patch_bundle.js)
+  function seek(ms) {
+    const bar = document.querySelector('#ui .time-bar-ui > .bar');
+    const total = Math.max(0, ...lastList.map(c => c.finish || 0));
+    if (bar == null || !(total > 0)) return;
+    const rect = bar.getBoundingClientRect(), x = rect.left + Math.max(0, Math.min(1, ms / total)) * (rect.width - 8);
+    bar.dispatchEvent(new PointerEvent('pointerdown', { clientX: x, clientY: rect.top + 2, button: 0, bubbles: true }));
+    window.dispatchEvent(new PointerEvent('pointerup', { clientX: x, clientY: rect.top + 2, button: 0 }));
+  }
+  // the replay's toolbar (Back, Graphs, Switch car) gets Settings (patch_bundle.js: apexOpenSettings)
+  function settingsButton() {
+    const bar = document.querySelector('#ui .preview-toolbar-ui');
+    if (bar == null || typeof window.apexOpenSettings !== 'function' || bar.querySelector(':scope > .apex-settings')) return;
+    const b = document.createElement('button');
+    b.className = 'button apex-settings';
+    b.innerHTML = '<img class="button-icon" src="images/settings.svg" alt=""> ';
+    b.append(T().settings);
+    b.addEventListener('click', () => window.apexOpenSettings());
+    bar.appendChild(b);
+  }
+  // the timer of the driver watched (apex-timer.js): their time, their sectors against the fastest of the replay
+  const roomSplits = new Map();     // car id -> { last, splits } (a room: counted as the cars go)
+  // the car the replay's own camera follows (its "Switch car" moves it): the one whose name its timer writes
+  function gameTarget() {
+    const name = (document.querySelector('#ui .timer-ui .title')?.textContent || '').replace(/["“”]/g, '').trim().toLowerCase();
+    return (name && lastList.find(c => String(c.name || '').toLowerCase() === name)) || lastList[0] || null;
+  }
+  function feedTimer() {
+    if (window.ApexTimer == null || source == null || (window.ApexShow && window.ApexShow.active())) return;
+    const t = (mode === 'follow' ? lastList.find(c => c.id === targetId) : null) || (mode === 'off' ? gameTarget() : lastList[0]);
+    if (t == null || t.car == null) return;
+    let state = null;
+    try { state = t.car.getCarState(); } catch (e) { return; }
+    if (state == null) return;
+    const finished = state.finishFrames != null;
+    const data = { source: 'spectate', title: t.name || '', flag: t.flag || null, finished, time: finished ? state.finishFrames : state.frames,
+      best: null, delta: null, total: window.ApexTimer.checkpoints(), splits: [], ref: null };
+    if (source.kind === 'replay') {
+      const all = window.ApexTimer.replaySplits(t.replay, t.finish) || [];
+      data.splits = finished ? all : all.filter(f => f <= state.frames);
+      const lead = lastList.filter(c => c.finish > 0).sort((a, b) => a.finish - b.finish)[0];
+      if (lead) data.best = lead.finish;
+      data.chapters = all;
+      data.seek = seek;
+      if (lead && lead !== t) {
+        data.ref = window.ApexTimer.replaySplits(lead.replay, lead.finish);
+        const k = data.splits.length - 1;
+        if (k >= 0 && data.ref && data.ref.length > k) data.delta = (data.splits[k] - data.ref[k]) / 1000;
+      }
+    } else {
+      let r = roomSplits.get(t.id);
+      if (r == null || state.frames < r.last) roomSplits.set(t.id, r = { last: 0, splits: [] });
+      r.last = state.frames;
+      while ((state.nextCheckpointIndex | 0) > r.splits.length) r.splits.push(state.frames);
+      if (finished && r.splits.length === (state.nextCheckpointIndex | 0)) r.splits.push(state.finishFrames);
+      data.splits = r.splits;
+    }
+    window.ApexTimer.show(data);
+  }
   function render() {
     const ui = document.getElementById('ui');
     if (source == null || ui == null || (window.ApexShow && window.ApexShow.active() && source.kind === 'room')) { removeOverlay(); return; }
-    const t = mode === 'follow' ? lastList.find(c => c.id === targetId) || null : null;
-    const key = [source.kind, mode, view, t && t.id, t && t.name, t && t.info, lastList.length, freeCam.speed.toFixed(1), apexLanguageKey()].join('|');
+    const t = mode === 'free' ? null : mode === 'off' ? gameTarget() : lastList.find(c => c.id === targetId) || lastList[0] || null;
+    const key = [source.kind, mode, view, t && t.id, t && t.name, t && t.info, lastList.map(c => c.id + ':' + c.name).join(','), freeCam.speed.toFixed(1), apexLanguageKey()].join('|');
     if (overlay != null && overlay.isConnected && key === overlayKey) return;
     overlayKey = key;
     if (overlay == null || !overlay.isConnected) { overlay = el(null, 'div'); ui.appendChild(overlay); }
     overlay.className = 'apex-spectate ' + source.kind + ' ' + mode;
     overlay.textContent = '';
-    const tx = T();
-    if (mode === 'off') {                       // the replay viewer, before the free camera
-      button(overlay, 'open', tx.freeCam, () => setMode('free')).appendChild(el(null, 'kbd', null, 'F'));
-      return;
-    }
+    const tx = T(), fr = tx === TEXTS.fr;
+    // who is watched
     const head = el(overlay, 'div', 'head');
-    el(head, 'span', 'badge', mode === 'free' ? tx.free : tx.watching);
-    if (mode === 'follow') {
-      if (lastList.length > 1) button(head, 'step', '‹', () => cycle(-1));
-      el(head, 'span', 'name', t ? t.name : tx.nobody);
-      if (t && t.info) el(head, 'span', 'info', t.info);
-      if (lastList.length > 1) button(head, 'step', '›', () => cycle(1));
-    } else el(head, 'span', 'info', '×' + freeCam.speed.toFixed(1));
-    const keys = el(overlay, 'div', 'keys');
-    if (mode === 'follow') {
-      if (lastList.length > 1) hint(keys, [keyName('KeyA'), keyName('KeyD')], tx.driver);
-      hint(keys, [keyName('KeyC')], tx.view + ' : ' + tx.views[VIEWS[view].key]);
-      hint(keys, ['F'], tx.freeCam.toLowerCase());
+    const badge = el(head, 'span', 'badge');
+    badge.innerHTML = EYE;
+    el(badge, 'span', null, mode === 'free' ? tx.free : tx.watching);
+    const who = el(head, 'div', 'who');
+    if (mode === 'free') el(who, 'span', 'info', tx.speed + ' ×' + freeCam.speed.toFixed(1));
+    else {
+      el(who, 'span', 'lead', tx.watchingWho);
+      const name = el(who, 'span', 'name', t ? t.name || '?' : tx.nobody);
+      name.style.setProperty('--driver', COLORS[Math.max(0, lastList.indexOf(t)) % COLORS.length]);
+      if (t && t.info) el(who, 'span', 'info', t.info);
+    }
+    // on the right: the drivers (when there are several), the cameras, the keys
+    const side = el(overlay, 'div', 'side');
+    if (lastList.length > 1) {
+      const list = el(side, 'div', 'drivers');
+      el(list, 'div', 'title', tx.drivers);
+      lastList.forEach((c, i) => {
+        const row = button(list, 'driver' + (mode !== 'free' && t === c ? ' on' : ''), '', () => followCar(c.id));
+        el(row, 'span', 'pos', String(i + 1));
+        const n = el(row, 'span', 'name', c.name || '?');
+        n.style.setProperty('--driver', COLORS[i % COLORS.length]);
+        if (c.info) el(row, 'span', 'info', c.info);
+        if (mode !== 'free' && t === c) row.insertAdjacentHTML('beforeend', CAMERA);
+      });
+    }
+    // the cameras
+    const low = el(overlay, 'div', 'low');
+    const keys = el(low, 'div', 'keys');
+    const cams = el(low, 'div', 'cameras');
+    el(cams, 'div', 'title', tx.camera);
+    const seg = el(cams, 'div', 'seg');
+    const current = mode === 'free' ? 'free' : mode === 'off' ? 'chase' : VIEWS[view].key;
+    for (const k of ['chase', 'wide', 'onboard', 'tv', 'free']) button(seg, k === current ? 'on' : '', k === 'free' ? tx.freeShort : tx.views[k], () => pickCamera(k));
+    // the keys
+    if (mode !== 'free') {
+      if (lastList.length > 1 && source.kind === 'room') hint(keys, ['←', '→'], tx.driverKey);
+      hint(keys, [keyName('KeyC')], tx.viewKey);
+      hint(keys, ['F'], tx.freeCam);
+      if (source.kind === 'room') hint(keys, [tx.esc], tx.menu);
     } else {
       hint(keys, [keyName('KeyW'), keyName('KeyA'), keyName('KeyS'), keyName('KeyD')], tx.move);
       hint(keys, [keyName('KeyE'), keyName('KeyQ')], tx.upDown);
@@ -307,12 +465,21 @@
       el(keys, 'span', 'hint', tx.drag);
       hint(keys, source.kind === 'replay' ? ['F', tx.esc] : ['F'], tx.quit);
     }
-    const actions = el(overlay, 'div', 'actions');
-    if (mode === 'follow') button(actions, '', tx.views[VIEWS[(view + 1) % VIEWS.length].key], nextView);
-    if (source.kind === 'room') button(actions, '', mode === 'free' ? tx.back : tx.freeCam, toggleFree);
-    else button(actions, '', tx.quit, () => setMode('off'));
-    if (source.kind === 'room' && source.leave) button(actions, 'leave', tx.leave, () => source.leave());
+    settingsButton();
+    decorateGraph();
+    if (source.kind === 'room' && source.leave) {
+      const leave = button(overlay, 'leave', tx.leave, () => source.leave());
+      leave.insertAdjacentHTML('afterbegin', '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" d="M7 4l13 8-13 8z"/></svg>');
+    }
+    void fr;
   }
+  // a run's time (the game's time: numberOfFrames in milliseconds) as the game writes it
+  const timeText = time => {
+    const ms = time?.numberOfFrames;
+    if (!(ms >= 0)) return null;
+    const m = Math.floor(ms / 60000), sec = Math.floor(ms / 1000) % 60;
+    return String(m).padStart(2, '0') + ':' + String(sec).padStart(2, '0') + '.' + String(ms % 1000).padStart(3, '0');
+  };
   const apexLanguageKey = () => (window.apexLanguage || navigator.language || '').slice(0, 2);
   function removeOverlay() {
     if (overlay != null) { overlay.remove(); overlay = null; }
@@ -320,6 +487,7 @@
   }
 
   function close() {
+    roomSplits.clear();
     source = null; mode = 'off'; lastList = []; held.clear(); drag = null; follow.id = null; follow.tv = null;
     removeOverlay();
   }
@@ -341,7 +509,9 @@
     unwatch(owner) { if (source != null && source.kind === 'room' && (owner === undefined || source.owner === owner)) close(); },
 
     // The replay viewer: the free camera, off until F (or its button). cars() -> [{ car }]
-    replay(owner, cars) { close(); source = { kind: 'replay', owner, cars: () => cars().map((c, i) => ({ id: i, car: c.car })) }; render(); },
+    replay(owner, cars) { close(); source = { kind: 'replay', owner, cars: () => cars().map((c, i) => ({ id: i, car: c.car, name: c.settings?.nickname || null, flag: c.settings?.countryCode || null, info: timeText(c.settings?.time), replay: c.replay, finish: c.settings?.time?.numberOfFrames })) }; render(); },
+    graphHover,
+    seek: ms => { if (source != null && source.kind === 'replay') seek(ms); },
     replayEnd(owner) { if (source != null && source.kind === 'replay' && source.owner === owner) close(); },
   };
 })();

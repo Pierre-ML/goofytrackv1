@@ -110,18 +110,18 @@
 }
 .apex-update > .panel {
   width: min(520px, calc(100% - 32px)); padding: 28px 30px 24px 30px; box-sizing: border-box;
-  border-radius: var(--apx-r-lg, 18px); background-color: var(--apx-glass-strong, rgba(12, 14, 19, 0.92));
+  border-radius: var(--apx-r-lg, 18px); background-color: var(--apx-glass-strong, rgba(10, 12, 17, 0.92));
   box-shadow: inset 0 0 0 1px var(--apx-line, rgba(255, 255, 255, 0.09)), var(--apx-shadow, 0 18px 50px rgba(0, 0, 0, 0.45));
   backdrop-filter: var(--apx-blur, blur(22px)); color: var(--apx-fg, #f3f5f8); font-family: var(--apx-font, sans-serif);
   text-align: left;
 }
 .apex-update .badge {
   display: inline-block; padding: 3px 12px; border-radius: var(--apx-r-pill, 999px); font-size: 13px; font-weight: 600;
-  letter-spacing: 0.08em; color: var(--apx-accent-ink, #fff); background-color: var(--apx-accent, #f20d16);
+  letter-spacing: 0.08em; color: var(--apx-accent-ink, #fff); background-color: var(--apx-accent, #e00a14);
 }
 .apex-update h2 { margin: 12px 0 10px 0; font-size: 22px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; }
 .apex-update p { margin: 8px 0; font-size: 15px; line-height: 1.5; color: var(--apx-fg-muted, rgba(243, 245, 248, 0.75)); }
-.apex-update p.error { color: var(--apx-accent, #f20d16); }
+.apex-update p.error { color: var(--apx-accent, #e00a14); }
 .apex-update p.error:empty { display: none; }
 .apex-update .buttons { display: flex; justify-content: flex-end; gap: 10px; margin-top: 20px; }
 .apex-update button {
@@ -130,7 +130,7 @@
   background-color: var(--apx-fill, rgba(255, 255, 255, 0.055));
 }
 .apex-update button:hover { background-color: var(--apx-fill-hover, rgba(255, 255, 255, 0.11)); }
-.apex-update button.go { color: var(--apx-accent-ink, #fff); background-color: var(--apx-accent, #f20d16); }
+.apex-update button.go { color: var(--apx-accent-ink, #fff); background-color: var(--apx-accent, #e00a14); }
 .apex-update button.go:hover { filter: brightness(1.12); }
 .apex-update button:disabled { opacity: 0.6; cursor: default; }
 `;

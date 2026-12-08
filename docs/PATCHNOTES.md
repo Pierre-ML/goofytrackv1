@@ -15,9 +15,40 @@ Chaque nouvelle version ajoute son paragraphe en haut de cette liste (le jeu l'a
 **Mise à jour** : ce qu'il faut faire pour passer à cette version (rebuild, serveur…).
 -->
 
-## V2.31 : la course redevient fluide
+## V2.31 : Refonte complète de l'UX/UI et mode manette
 
-**Corrections**
+_8 décembre 2026_
+
+**Nouveautés : l'interface**
+- **Nouvel accueil** : une barre en haut avec votre profil à gauche, et à droite les Classements, vos Goofy Coins, les amis et les Paramètres. Quitter devient la dernière entrée de la liste, sous l'Éditeur. Le lecteur « En écoute » montre la pochette, le titre et l'artiste, l'avancement du morceau, lecture / pause (qui remplace « Musique : On/Off ») et le morceau suivant. « Ambiance » dans la barre du bas choisit l'heure du jour.
+- **Le chrono de course** façon télé, dans tous les modes (course, replays, spectateur) : meilleur temps à gauche, chrono au milieu, écart à droite, et en dessous **un secteur par checkpoint** (vert si plus rapide que la référence, violet pour le meilleur de la session, jaune si plus lent). Avec beaucoup de checkpoints, la rangée défile au fil de la course.
+- **Spectateur et replays** repensés : en haut qui on regarde (son nom, sa place ou son temps), les pilotes à droite quand il y en a plusieurs (un clic pour le suivre), les caméras en bas à gauche, Retour à la conduite à droite. La barre de temps d'un replay va jusqu'à la course la plus lente, et Paramètres est accessible depuis le replay.
+- **Statistiques d'un replay** : une croix pour fermer, le type de courbe sous le titre, « Plus de stats » pour les autres, le temps et la hauteur sous la souris, et un clic sur une courbe amène le replay à ce moment.
+- **Afficher les touches** : les touches pressées se montrent ou se cachent avec une touche (I par défaut, partie Spectateur des commandes), et le choix est gardé d'une partie à l'autre.
+- **Page d'une piste** comme la maquette : la piste dans une grande carte (son tracé, son nom, son auteur et son environnement), les tuiles Longueur, Votre record et Meilleur temps, l'auteur dans sa carte (un clic ouvre son profil). Le classement se filtre en **Monde / Amis / Pays**.
+- **Classements des pistes plus simples** : un clic sur un temps le choisit, un second le retire ; jusqu'à 10 temps choisis, à affronter ou à regarder ensemble.
+- **Éditeur de pistes** comme la maquette : en haut, retour, le nom de la piste (le crayon ouvre ses réglages), les outils en icônes au milieu et Tester à droite ; les pièces dans un panneau à gauche, filtrées par catégorie (Départ · arrivée, Routes, Virages, Murs, Panneaux…) ; les outils d'édition et de placement à droite. Chaque outil affiche son nom au survol.
+- **Garage** : la voiture se recentre dans l'espace libre quand le panneau de gauche change de taille.
+- **Carte du pilote** : sa bordure est le cadre choisi (ou celui d'un VIP) ; sans cadre, une bordure simple. La carte change de hauteur en douceur d'un onglet à l'autre.
+- **Boutique** : un en-tête comme la maquette (flèche, BOUTIQUE, onglets, porte-monnaie) et des boutons d'ouverture plus lisibles (blanc si offert, rouge avec la pièce si payant).
+- **Remerciements** et **patch notes** s'ouvrent dans une fenêtre du jeu ; la liste des versions montre leur date (7/12/26).
+- **Les icônes de la maquette Figma** remplacent celles de PolyTrack un peu partout.
+- **Les classements affichent la date du record** (ex. 07/12/26) au lieu de « Il y a 1 mois ».
+
+**Nouveautés : le mode manette**
+- **GoofyTrack se joue à la manette** (Xbox, PlayStation et les autres manettes reconnues par Windows), branchée en USB ou en Bluetooth : un message « Manette connectée » s'affiche dès qu'on appuie sur un bouton.
+  - **En course**, par défaut : gâchette droite (RT / R2) pour accélérer, gâchette gauche (LT / L2) pour freiner et reculer, stick gauche ou croix pour tourner ; A / ✕ revient au dernier checkpoint passé, Y / △ recommence du départ, B / ○ passe en vue cockpit, Start met en pause.
+  - **La direction reste « tout ou rien »** comme au clavier : manette et clavier sont à égalité, les records et les rooms ne changent pas.
+  - **Dans les menus** : un curseur rouge passe d'un bouton à l'autre avec la croix ou le stick gauche, A / ✕ valide, B / ○ revient en arrière, LB / RB (L1 / R1) passent d'un onglet à l'autre (paramètres, boutique, listes de pistes…), le stick droit fait défiler les listes, gauche / droite règlent les curseurs (volume…). Quand l'écran change, le curseur se place sur son bouton principal (en ouvrant une piste, directement sur « Jouer »). Écrire du texte (compte, recherche, code de room) demande encore le clavier.
+  - **Dans les paramètres**, B / ○ revient pas à pas : d'un réglage à sa section à gauche (Langue, Jouabilité, Graphismes…), puis sur la croix de fermeture, puis ferme les paramètres.
+  - **En pause**, le curseur va sur les boutons de la course (Quitter, Paramètres, Garage, Piste suivante) ; B / ○ ou Start reprend la course. Sans pause, le bouton Vue / Share y amène aussi le curseur.
+  - **Paramètres > Commandes manette** : chaque action de course peut changer de bouton (clic, puis appui sur le bouton voulu), avec la zone morte du stick et le seuil des gâchettes. La section des touches s'appelle maintenant « Commandes clavier ».
+  - Un rappel des boutons s'affiche quelques secondes quand on utilise la manette ; bouger la souris enlève le curseur.
+- **Les records faits à la manette** ont une petite icône de manette à côté du nom dans les classements.
+- **Les replays d'un record fait à la manette** montrent une manette au lieu des 4 flèches : les gâchettes s'allument quand la voiture accélère ou freine, le stick penche du côté où elle tourne (tout ou rien, comme ce que la voiture a réellement reçu). Pareil en course quand on conduit à la manette.
+
+**Correctifs**
+- **Record de Julio retiré du Monaco GP** (52.898) : il datait d'avant la V2.19, quand la voiture tombait de 0,35 m au départ, et son fantôme ne retombait plus sur son temps. Julio en signera un nouveau.
 - **Fini les saccades en course.** Depuis la 2.30, le jeu tournait à plus de 140 images par seconde mais saccadait. Les images arrivaient par rafales, et la voiture restait figée sur environ 70 % d'entre elles avant de sauter d'un coup. Le jeu est de nouveau synchronisé sur l'écran (V-Sync) : la physique et l'image avancent ensemble, à chaque image.
 - Le réglage « Limite de FPS » (Paramètres › Graphismes) propose 30, 60, 120, 144, 240 ou **V-Sync** (par défaut, à la fréquence de l'écran) à la place d'« Illimité ». Une limite proche de la fréquence de l'écran suit l'écran, pour rester régulière.
 - Les badges de distance et de temps de conduite sont vérifiés toutes les 10 secondes en roulant, au lieu de toutes les 600 images : plus de petit gel régulier à haut FPS.

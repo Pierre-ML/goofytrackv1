@@ -1,6 +1,6 @@
 # Architecture de GoofyTrack
 
-Vue d'ensemble technique, au niveau des fichiers et des modules (les noms de fonctions changent vite, pas les modules). Version décrite : 2.30.0. Guide rapide : `CLAUDE.md`.
+Vue d'ensemble technique, au niveau des fichiers et des modules (les noms de fonctions changent vite, pas les modules). Version décrite : 2.31.0. Guide rapide : `CLAUDE.md`.
 
 ## 1. Vue d'ensemble
 
@@ -35,7 +35,7 @@ Le jeu ne parle à Rust que par un `window.electron` de compatibilité (`shim/el
 
 ## 3. Version
 
-`package.json` porte la version (`2.30.0`). `tauri.conf.json` la lit (`"version": "../package.json"`) et `goofy-build` aussi. Pour la changer : `npm run version:set 2.31.0` (`scripts/set-version.mjs`).
+`package.json` porte la version (`2.31.0`). `tauri.conf.json` la lit (`"version": "../package.json"`) et `goofy-build` aussi. Pour la changer : `npm run version:set 2.31.0` (`scripts/set-version.mjs`).
 
 ## 4. App Tauri (`src-tauri/src`)
 

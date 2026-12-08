@@ -126,3 +126,18 @@ impl Out {
         }
     }
 }
+
+#[test]
+fn pad_input_marks_the_entry() {
+    let mut r = records();
+    let mut pad = run('a', MOD, 50000, "A");
+    pad.0.push(("input".into(), "pad".into()));
+    r.submit(&pad, 1.0);
+    let mut other = run('b', MOD, 60000, "B");
+    other.0.push(("input".into(), "keyboard".into()));
+    r.submit(&other, 2.0);
+    let board = r.leaderboard(&Form::parse(&format!("trackId={MOD}")));
+    let list = js::stringify(&board);
+    assert_eq!(list.matches(r#""input":"pad""#).count(), 1);
+    assert!(!list.contains("keyboard"));
+}

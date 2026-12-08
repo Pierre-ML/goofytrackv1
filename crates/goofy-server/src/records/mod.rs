@@ -5,7 +5,7 @@
 //   GET  /leaderboard?trackId=&skip=&amount=&userTokenHash=     a page of the board, and the player's own entry
 //   GET  /leaderboardUserEntry?trackId=&userTokenHash=          the player's own entry, or null
 //   GET  /recordings?ids=1,2                                    runs to replay (ghosts, "Watch")
-//   POST /leaderboard   userToken, userTokenHash, nickname, countryCode, carStyle, trackId, frames, recording
+//   POST /leaderboard   userToken, userTokenHash, nickname, countryCode, carStyle, trackId, frames, recording, [input=pad]
 //   POST /invalidRecord userToken, userTokenHash, trackId, nickname, frames, build   a ghost that no longer replays
 //   POST /carStyle      userToken, userTokenHash, trackId, frames, carStyle          (builds up to 2.28)
 //   GET  /carStyles?trackId=&users=hash1,hash2                                        { hash: [frames, carStyle] }
@@ -59,9 +59,12 @@ fn anonymous(nickname: Option<&Value>) -> bool {
     js::trim(&n).to_lowercase() == "anonymous"
 }
 
-// Records the team takes off the boards, by name and time in ms: PURGED_RECORDS="Julio:13985,..."
+// Records the team takes off the boards, by name and time in ms: PURGED_RECORDS="Julio:13985,...". By default those of
+// an old account named Julio that no longer exists (Killer Loop 13.985, Monaco GP 1:48.884, Montbeliard 34.299), and
+// Julio's Monaco GP 52.898, set before 2.19 put the car on the road at the start (it dropped from 0.35 m then): its
+// ghost no longer replays, and its player will set a new one.
 fn purged_records() -> Vec<(String, f64)> {
-    let list = std::env::var("PURGED_RECORDS").unwrap_or_else(|_| "Julio:13985,Julio:108884,Julio:34299".into());
+    let list = std::env::var("PURGED_RECORDS").unwrap_or_else(|_| "Julio:13985,Julio:108884,Julio:34299,Julio:52898".into());
     list.split(',')
         .filter(|s| !s.is_empty())
         .filter_map(|item| {
@@ -120,12 +123,19 @@ fn user_entry(entries: &[Value], user: Option<&str>) -> Value {
             .done(),
     }
 }
+fn is_pad(e: &Value) -> bool {
+    js::str_of(js::get(e, "input")) == Some("pad")
+}
 fn public_entry(e: &Value) -> Value {
     let mut o = Obj::new();
     for k in ["id", "userId", "nickname", "countryCode", "frames", "time", "carStyle"] {
         o = o.opt(k, js::get(e, k).cloned());
     }
-    o.set("verifiedState", 1).done() // 1 = Verified: nobody re-simulates the runs here
+    o = o.set("verifiedState", 1); // 1 = Verified: nobody re-simulates the runs here
+    if is_pad(e) {
+        o = o.set("input", "pad"); // set with a controller (2.31): a mark on the board
+    }
+    o.done()
 }
 fn sort_entries(entries: &mut [Value]) {
     entries.sort_by(|a, b| {
@@ -263,12 +273,17 @@ impl Records {
             ids.split(',')
                 .take(50)
                 .map(|id| match by_id.get(&(js::str_to_number(id) + 0.0).to_bits()) {
-                    Some(e) => Obj::new()
-                        .opt("recording", js::get(e, "recording").cloned())
-                        .opt("frames", js::get(e, "frames").cloned())
-                        .set("verifiedState", 1)
-                        .opt("carStyle", js::get(e, "carStyle").cloned())
-                        .done(),
+                    Some(e) => {
+                        let mut o = Obj::new()
+                            .opt("recording", js::get(e, "recording").cloned())
+                            .opt("frames", js::get(e, "frames").cloned())
+                            .set("verifiedState", 1)
+                            .opt("carStyle", js::get(e, "carStyle").cloned());
+                        if is_pad(e) {
+                            o = o.set("input", "pad");
+                        }
+                        o.done()
+                    }
                     None => Value::Null,
                 })
                 .collect(),
@@ -345,11 +360,16 @@ impl Records {
         let build = js::slice(form.get("build").unwrap_or(""), 80);
         let next_id = js::f64_of(js::get(&self.data, "nextId"));
         js::obj(&mut self.data).insert("nextId".into(), js::num(next_id + 1.0));
-        let entry = json!({
+        // the controller it was driven with (2.31): the board shows a mark next to the name
+        let pad = form.get("input") == Some("pad");
+        let mut entry = json!({
             "id": js::num(next_id), "userId": user, "nickname": nickname, "countryCode": cc, "carStyle": car_style,
             "frames": js::num(frames), "recording": recording, "time": js::iso(now),
             "build": if build.is_empty() { Value::Null } else { Value::String(build) },
         });
+        if pad {
+            js::obj(&mut entry).insert("input".into(), json!("pad"));
+        }
         let entries = entries_mut(&mut self.data, track).unwrap();
         if let Some(i) = old {
             entries.remove(i);

@@ -34,12 +34,88 @@ pub const SIM_DATA: &[u8] = include_bytes!("../simulation_assets.bin");
 /// Global singleton for the decoded assets.
 static ASSETS: OnceLock<SimulationAssets> = OnceLock::new();
 
+/// MODIFICATION GOOFYTRACK : pièces propres au mod (circuits), ajoutées après celles du jeu d'origine,
+/// dans l'ordre où le mod les déclare. À enregistrer avant le premier appel à [`assets`].
+static EXTRA: OnceLock<ExtraParts> = OnceLock::new();
+
+/// MODIFICATION GOOFYTRACK : les pièces ajoutées par le mod.
+#[derive(Debug, Clone)]
+pub struct ExtraParts {
+    /// Pièces à ajouter à la table, dans l'ordre d'envoi au moteur.
+    pub parts: Vec<TrackPart>,
+    /// Pièces dont le circuit apporte son propre terrain : pas de montagnes autour de la piste.
+    pub own_land_ids: Vec<u32>,
+}
+
+/// MODIFICATION GOOFYTRACK : enregistre les pièces du mod. Renvoie `false` si c'est trop tard
+/// (les assets sont déjà chargés) ou si d'autres pièces sont déjà enregistrées.
+pub fn register_extra_parts(extra: ExtraParts) -> bool {
+    if ASSETS.get().is_some() {
+        return false;
+    }
+    EXTRA.set(extra).is_ok()
+}
+
+/// MODIFICATION GOOFYTRACK : les pièces du mod, si elles sont enregistrées.
+pub fn extra_parts() -> Option<&'static ExtraParts> {
+    EXTRA.get()
+}
+
+/// Identifiants (un octet dans les fichiers de piste) des pièces de point de passage, comme
+/// `polytrack_codes::v6::CP_IDS` plus celles du mod. MODIFICATION GOOFYTRACK.
+pub fn checkpoint_ids() -> Vec<u8> {
+    ids_with_extra(&polytrack_codes::v6::CP_IDS, 52, |p, type_ref| {
+        p.detector.as_ref().is_some_and(|d| Some(d.detector_type) == type_ref)
+    })
+}
+
+/// Identifiants des pièces d'arrivée (74, 6, 78, 76 plus celles du mod). MODIFICATION GOOFYTRACK.
+pub fn finish_ids() -> Vec<u8> {
+    ids_with_extra(&[74, 6, 78, 76], 76, |p, type_ref| {
+        p.detector.as_ref().is_some_and(|d| Some(d.detector_type) == type_ref)
+    })
+}
+
+/// Identifiants des pièces de départ (`polytrack_codes::v6::START_IDS` plus celles du mod). MODIFICATION GOOFYTRACK.
+pub fn start_ids() -> Vec<u8> {
+    ids_with_extra(&polytrack_codes::v6::START_IDS, 0, |p, _| p.start_offset.is_some())
+}
+
+/// Les identifiants du jeu, plus ceux des pièces du mod qui satisfont `est` (le type de détecteur de la
+/// pièce `ref_id` du jeu est passé en second argument).
+fn ids_with_extra(base: &[u8], ref_id: u32, est: impl Fn(&TrackPart, Option<i32>) -> bool) -> Vec<u8> {
+    let mut ids = base.to_vec();
+    if let Some(extra) = EXTRA.get() {
+        let type_ref = assets()
+            .track_parts
+            .iter()
+            .find(|p| p.id == ref_id)
+            .and_then(|p| p.detector.as_ref())
+            .map(|d| d.detector_type);
+        for p in extra.parts.iter().filter(|p| est(p, type_ref)) {
+            if let Ok(id) = u8::try_from(p.id) {
+                if !ids.contains(&id) {
+                    ids.push(id);
+                }
+            }
+        }
+    }
+    ids
+}
+
 /// Returns a reference to the globally-loaded simulation assets.
 ///
 /// Decoded exactly once on first call using [`OnceLock`]; subsequent calls
 /// return the cached value.  Safe to call from multiple threads.
 pub fn assets() -> &'static SimulationAssets {
-    ASSETS.get_or_init(|| load_assets(SIM_DATA))
+    ASSETS.get_or_init(|| {
+        let mut a = load_assets(SIM_DATA);
+        // MODIFICATION GOOFYTRACK : les pièces du mod viennent après celles du jeu
+        if let Some(extra) = EXTRA.get() {
+            a.track_parts.extend(extra.parts.iter().cloned());
+        }
+        a
+    })
 }
 
 /// Trigger volume attached to a track part, used by the physics engine to

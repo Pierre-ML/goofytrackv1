@@ -8,6 +8,7 @@ pub const PART_SIZE: f32 = 5.0;
 
 /// Part IDs that represent finish-line pieces.  Used when determining the
 /// target position for a car that has completed all checkpoints.
+#[allow(dead_code)] // MODIFICATION GOOFYTRACK : remplacé par data_reader::finish_ids()
 pub const FINISH_LINE_IDS: [u8; 4] = [74, 6, 78, 76];
 
 /// Pre-computed rotation quaternions indexed by `[direction][rotation]`.

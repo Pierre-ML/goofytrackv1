@@ -10,3 +10,6 @@ anyhow = "1"
 polysim = { path = "vendor/polysim" }
 flate2 = { version = "1", default-features = false, features = ["zlib-rs"] }
 polytrack-codes = "0.3"
+goofy-physics = { path = "../goofy-physics" }
+serde_json = "1"
+sha2 = "0.10"

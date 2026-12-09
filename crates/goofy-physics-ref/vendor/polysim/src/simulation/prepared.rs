@@ -15,7 +15,7 @@ use polytrack_codes::v6::{Block, TrackInfo};
 
 use super::{
     track::{MountainMesh, build_mountain_mesh, decode_track, pack_track_data},
-    types::{FINISH_LINE_IDS, PART_SIZE, StartTransform, face_rotation},
+    types::{PART_SIZE, StartTransform, face_rotation},
 };
 use crate::data_reader::{TrackPart, assets};
 
@@ -81,7 +81,16 @@ impl PreparedTrack {
         let start_block = find_start_block(&track_info, &asset_by_id)?;
         let start = calculate_start_transform(&start_block, &track_info);
         let track_bytes = pack_track_data(&track_info);
-        let mountain = build_mountain_mesh(&track_info);
+        // MODIFICATION GOOFYTRACK : un circuit qui apporte son propre terrain n'a pas de montagnes
+        // (comme dans le jeu du mod : `createMountainVertices` renvoie alors un maillage vide)
+        let own_land = crate::data_reader::extra_parts().is_some_and(|extra| {
+            track_info.parts.iter().any(|p| extra.own_land_ids.contains(&u32::from(p.id)))
+        });
+        let mountain = if own_land {
+            MountainMesh { vertices: vec![], offset: [0.0; 3] }
+        } else {
+            build_mountain_mesh(&track_info)
+        };
 
         // Build the checkpoint position table (computed once, used every
         // frame). The first block encountered for each checkpoint index wins,
@@ -99,10 +108,12 @@ impl PreparedTrack {
         }
 
         // Collect world-space positions of every finish-line block.
+        // MODIFICATION GOOFYTRACK : les arrivées du mod comptent aussi
+        let finish_ids = crate::data_reader::finish_ids();
         let finish_positions: Vec<[f32; 3]> = track_info
             .parts
             .iter()
-            .filter(|p| FINISH_LINE_IDS.contains(&p.id))
+            .filter(|p| finish_ids.contains(&p.id))
             .flat_map(|p| p.blocks.iter())
             .map(|b| block_world_pos(b, &track_info))
             .collect();

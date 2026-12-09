@@ -13,8 +13,8 @@ use polytrack_codes::{
     v5,
     v6::{
         Block, Direction,
-        Environment::{Desert, Summer, Winter},
-        Part, TrackInfo, decode_track_code, decode_track_data,
+        Environment::{self, Desert, Summer, Winter},
+        Part, TrackInfo, decode_track_code,
     },
 };
 
@@ -109,7 +109,70 @@ pub fn decode_track(export_string: &str) -> anyhow::Result<TrackInfo> {
     }
     let track =
         decode_track_code(export_string).ok_or_else(|| anyhow!("failed to decode track code"))?;
-    decode_track_data(&track.track_data).ok_or_else(|| anyhow!("failed to decode track data"))
+    // MODIFICATION GOOFYTRACK : décodeur qui connaît aussi les pièces du mod (point de passage, départ)
+    decode_track_data_goofy(&track.track_data).ok_or_else(|| anyhow!("failed to decode track data"))
+}
+
+/// MODIFICATION GOOFYTRACK : copie de `polytrack_codes::v6::decode_track_data` dont les listes
+/// d'identifiants (points de passage, départs) incluent les pièces du mod : un octet de plus à lire
+/// après chaque bloc de ces pièces, sans quoi la suite du fichier est mal alignée.
+fn decode_track_data_goofy(data: &[u8]) -> Option<TrackInfo> {
+    let cp_ids = crate::data_reader::checkpoint_ids();
+    let start_ids = crate::data_reader::start_ids();
+    let mut at = 0usize;
+    let octet = |at: &mut usize| -> Option<u8> {
+        let b = *data.get(*at)?;
+        *at += 1;
+        Some(b)
+    };
+    let u32_le = |at: &mut usize| -> Option<u32> {
+        let b = data.get(*at..*at + 4)?;
+        *at += 4;
+        Some(u32::from_le_bytes(b.try_into().ok()?))
+    };
+
+    let env = Environment::try_from(octet(&mut at)?).ok()?;
+    let sun_dir = octet(&mut at)?;
+    let min_x = u32_le(&mut at)? as i32;
+    let min_y = u32_le(&mut at)? as i32;
+    let min_z = u32_le(&mut at)? as i32;
+    let data_bytes = octet(&mut at)?;
+    let (x_bytes, y_bytes, z_bytes) = (data_bytes & 3, (data_bytes >> 2) & 3, (data_bytes >> 4) & 3);
+
+    let mut parts = Vec::new();
+    while at < data.len() {
+        let id = octet(&mut at)?;
+        let amount = u32_le(&mut at)?;
+        let mut blocks = Vec::new();
+        for _ in 0..amount {
+            let coord = |n: u8, at: &mut usize| -> Option<u32> {
+                let mut v = 0u32;
+                for i in 0..n {
+                    v |= u32::from(*data.get(*at + i as usize)?) << (8 * i);
+                }
+                *at += n as usize;
+                Some(v)
+            };
+            let x = coord(x_bytes, &mut at)?;
+            let y = coord(y_bytes, &mut at)?;
+            let z = coord(z_bytes, &mut at)?;
+            let rot_dir = octet(&mut at)?;
+            let rotation = rot_dir & 3;
+            let dir = Direction::try_from((rot_dir >> 2) & 7).ok()?;
+            let color = octet(&mut at)?;
+            let cp_order = if cp_ids.contains(&id) {
+                let b = data.get(at..at + 2)?;
+                at += 2;
+                Some(u16::from_le_bytes([b[0], b[1]]))
+            } else {
+                None
+            };
+            let start_order = if start_ids.contains(&id) { Some(u32_le(&mut at)?) } else { None };
+            blocks.push(Block { x, y, z, rotation, dir, color, cp_order, start_order });
+        }
+        parts.push(Part { id, amount, blocks });
+    }
+    Some(TrackInfo { env, sun_dir, min_x, min_y, min_z, data_bytes, parts })
 }
 
 /// Serialise track data into the compact binary format consumed by the WASM

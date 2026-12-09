@@ -6,9 +6,14 @@
 //! par là qu'un autre module peut lire les structures internes de Bullet.
 
 pub mod analyse;
+pub mod comparaison;
+pub mod geometrie;
 pub mod pistes;
 pub mod scenarios;
 pub mod sonde;
+
+// `crate::data_reader` : les modules de polysim inclus par `geometrie` y font référence.
+pub use polysim::data_reader;
 
 use std::path::Path;
 

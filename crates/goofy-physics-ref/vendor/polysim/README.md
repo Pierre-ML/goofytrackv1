@@ -139,4 +139,10 @@ Modifications minimales, repérées par « MODIFICATION GOOFYTRACK » :
 
 - `PolyTrackPhysics::memory_data()` : mémoire linéaire du wasm en lecture seule ;
 - `SimulationWorker::memory()` et `SimulationWorker::state_buffer_ptr()` ;
+- `data_reader.rs` : `ExtraParts`, `register_extra_parts()`, `extra_parts()`, `checkpoint_ids()`, `finish_ids()`, `start_ids()` : pièces
+  propres au mod ajoutées à la table après celles de `simulation_assets.bin` (à enregistrer avant le premier `assets()`) ;
+- `simulation/track.rs` : `decode_track_data_goofy()`, copie du décodeur de `polytrack-codes` qui lit aussi l'ordre des
+  points de passage et des départs des pièces du mod ;
+- `simulation/prepared.rs` : arrivées du mod prises en compte, pas de montagnes pour un circuit qui apporte son terrain ;
+- `simulation/types.rs` : `FINISH_LINE_IDS` n'est plus utilisée (remplacée par `finish_ids()`) ;
 - `Cargo.toml` : retrait du banc d'essai criterion et des profils (dossier `benches/` non copié).

@@ -7,6 +7,10 @@ use polytrack_codes::{
     v6::{self, Block, Direction, Environment, Part, TrackInfo},
 };
 
+// Pièces des circuits du mod (identifiants 226 à 255) : leur géométrie vient des mêmes fichiers que dans le jeu.
+#[path = "pistes_mod.rs"]
+mod pistes_mod;
+
 /// Identifiant de la pièce « dalle plate » 20 m x 20 m x 0,21 m (12 triangles, sans bords).
 const ID_DALLE: u8 = 25;
 /// Identifiant de la pièce de départ plate (20 m x 20 m, hauteur 0,21 m, voiture posée dessus).
@@ -83,6 +87,11 @@ pub fn depuis_fichier(racine: &Path, chemin: &str) -> Result<Piste> {
         .with_context(|| format!("piste introuvable : {chemin}"))?;
     let code = std::fs::read_to_string(trouve)?.trim().to_string();
     let nom = trouve.file_stem().and_then(|s| s.to_str()).unwrap_or("piste").to_string();
+    // un circuit du mod utilise des pièces que le moteur d'origine ne connaît que par la configuration
+    // que le jeu lui envoie : on la reconstruit (voir pistes_mod.rs)
+    if pistes_mod::est_circuit_mod(&nom) {
+        pistes_mod::enregistrer(racine).with_context(|| format!("pièces du circuit {nom}"))?;
+    }
     Ok(Piste { nom, code })
 }
 

@@ -24,9 +24,22 @@ Sorties dans `courses/<piste>/` (ignoré par git, régénérable) : un `<scénar
   de départ plate (92) près du bord +z (la voiture roule vers -z) et une arrivée (76) dans un coin (polysim l'exige).
   Pas de murs : pour la tenue de route.
 - Toute piste PolyTrack officielle ou `.track` lisible par polysim : `--piste summer1`, `--piste killer_loop`
-  (cherchée dans `assets/tracks/` puis `game/base/tracks/official/`). Les circuits GoofyTrack (`spa`, `monaco`,
-  `coaster`, `dijon`…) ne sont PAS rejouables : ils utilisent des pièces propres au mod (identifiants 237 et plus)
-  que `polytrack-codes` ne sait pas décoder et que le wasm d'origine ne connaît pas.
+  (cherchée dans `assets/tracks/` puis `game/base/tracks/official/`).
+- Les circuits GoofyTrack (`spa`, `monaco`, `forest`, `montbeliard`, `strasbourg`, `dijon`, `coaster`) : ils utilisent des
+  pièces propres au mod (identifiants 226 à 255) que le wasm ne connaît que par la configuration que le jeu lui envoie
+  (`addTrackPartConfiguration`). `src/pistes_mod.rs` la reconstruit comme le jeu : table des circuits de
+  `crates/goofy-build/src/tracks.rs` (incluse telle quelle), identifiants, largeur des portes et options de
+  `assets/tracks/<circuit>/<circuit>.json`, maillage de collision du `.glb` (primitives bout à bout, route + murs
+  invisibles de Forest), détecteurs (point de passage et arrivée : centre (0, 3,5, 0), taille (largeur, 7, 1)) et décalage
+  de départ (0, hauteur, 0). Les 30 pièces sont envoyées au moteur après celles d'origine, dans l'ordre du jeu (circuit par
+  circuit : route, route ouverte, départ, point de passage, arrivée). Chaque maillage est vérifié contre la somme SHA-256
+  de `checksums.json` (celle que le jeu contrôle) : une différence arrête le programme. Forest n'a pas de montagnes (il
+  apporte son terrain), comme dans le jeu. Piste décodée par la copie du décodeur de polysim vendu, qui connaît les
+  points de passage et départs du mod.
+  Limite : seules la géométrie et le moteur Bullet sont rejoués ; le mod ajoute aussi, dans le worker, des effets JS
+  (`apex-sand.js` gravier et herbe, `apex-endurance.js`, `apex-collide.js` voiture contre voiture) qui ne sont pas
+  rejoués ici : sur Forest, le gravier et l'herbe ne ralentissent donc pas la voiture. Les grilles de départ (`apexStart`)
+  ne sont pas rejouées non plus : la voiture part de la ligne de départ.
 
 ## Scénarios (1 pas = 1 ms)
 
@@ -64,3 +77,27 @@ Les adresses des structures Bullet sont des index dans `memoire()` (wasm 32 bits
 
 Note : `polytrack_codes::tools::compress_*` tronquent les grandes pistes (tampon fixe de 4096 octets) ;
 `src/pistes.rs` refait la compression pour la piste plate.
+
+## Comparaison avec le moteur Rust (`goofy-physics`)
+
+```
+cargo run -p goofy-physics-ref --release --bin comparer -- --scenario tous
+cargo run -p goofy-physics-ref --release --bin comparer -- --piste summer1 --scenario slalom --tolerance 0.1 --aide avant
+```
+
+Options : `--piste` (comme ci-dessus, `plate` par défaut, 100 dalles comme les courses de référence), `--scenario <nom|tous>`,
+`--tolerance <m>` (écart de position qui compte comme divergence, défaut 0,05), `--aide <roue0|avant|trois>`
+(`ConditionAide` du moteur Rust, défaut `roue0`), `--wasm`, `--sortie`, `--taille`.
+
+`comparer` rejoue chaque scénario dans le wasm d'origine ET dans `goofy-physics` (mêmes commandes pas à pas), avec une piste
+construite par `geometrie()` : triangles des pièces et de la montagne (frottement 1), plan `y = 0`, transform de départ.
+Il affiche un tableau (écarts de position max à 1 s, 5 s et fin ; écarts max de vitesse, d'orientation, de braquage ; premier
+pas où la position diverge ; vitesse max, 0 à 100 km/h et rayon de virage, original/Rust) et écrit, dans
+`courses/<piste>/comparaison/`, un `<scénario>.csv` (les deux séries côte à côte + écarts par pas) et `resume.txt`.
+
+- `src/geometrie.rs` : `geometrie(code_piste) -> GeometriePiste { triangles, montagne, sol_y, depart_position, depart_rotation }`.
+  La pose d'une pièce est faite dans le wasm ; on la reproduit : position = (tuile + minimum) × 5 m, rotation = table des 24
+  orientations de polysim, sommet monde = rotation × sommet local + position. Le décodage, la montagne et le départ
+  réutilisent le code de polysim (inclus par `#[path]`, `vendor/polysim` n'est pas modifié). Hauteur de repos de la piste
+  plate : voir l'en-tête du fichier (dessus à 0,21 m, voiture à 0,35 m au départ puis 0,344 m au repos).
+- `src/comparaison.rs` : métriques pures (indépendantes de `goofy-physics`) sur deux séries d'`Echantillon`.

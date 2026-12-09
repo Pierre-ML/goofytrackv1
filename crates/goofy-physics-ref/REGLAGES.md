@@ -212,3 +212,85 @@ compte que pour les contacts de la coque.
 - Frottement des autres pièces (seuls Start, Straight et le plan vérifiés) et de la montagne (pas vue
   dans le monde pendant les essais, chargée sans doute à proximité comme les pièces).
 - Comportement des contacts coque/décor (solveur) : réglages lus, mais aucun choc analysé.
+
+## 6. Compléments (aide, premier pas, frottements)
+
+Enquête par écriture en mémoire (drapeaux de contact, vitesses, poses forcées) et prédiction pas à pas sur
+288 000 pas (120 chutes de travers sur la piste plate, conduites pseudo-aléatoires sur summer1 et
+killer_loop). Ces règles **remplacent** celles du §3.1 (frein), du §3.2 (aide) et du §3.4 (premier pas), et
+lèvent les points du §5 sur l'aide, le premier pas et les frottements. Toutes les entrées sont lues
+**avant** l'appel (état laissé par le pas précédent) :
+`v` = m_currentVehicleSpeedKmHour (véhicule+112), `contact[i]` = m_raycastInfo.m_isInContact (roue+84),
+`vl` = vitesse linéaire du châssis dans le repère de la voiture (x gauche, z avant), calculée avec
+l'orientation publiée au pas précédent (le jeu garde une copie du quaternion ; identique au corps en
+dynamique normale).
+
+### 6.1 Commandes (erreur 0 sur frein et moteur des 4 roues, 288 000 pas)
+
+```
+en_l_air = !(contact[0] || contact[1] || contact[2] || contact[3])
+
+// minuteries du jeu (f32, initialisées à 0 à la création de la voiture)
+si en_l_air : t_air = min(t_air + 0.001, 0.2) ; si t_air >= 0.2 : t_coupure = 0.2
+sinon       : t_air = 0 ; t_coupure = max(0, t_coupure - 0.001)
+moteur_coupe = t_coupure > 0
+
+freine = bas && (v > 1 || en_l_air)
+si freine      : m_brake = 10 sur les 4 roues ; arrière = (haut && !moteur_coupe) ? 4000 : 0
+sinon si bas   : m_brake = 0 ; arrière = -2000 * min(1, 1 + v/100)     (jamais coupé)
+sinon si haut  : arrière = moteur_coupe ? 0 : 4000
+sinon          : 0
+roues avant : m_engineForce = 0 toujours
+```
+
+- Le « frein au premier pas » n'est que `en_l_air` : avant le premier lancer de rayons, les 4 drapeaux
+  valent 0. Même chose à chaque création de voiture (`reset_car`). Le seuil `v > 1` lit bien
+  véhicule+112 (écrit 1.01 → frein, 0.99 ou NaN → marche arrière) ; le compteur de pas n'y est pour rien.
+- Coupure moteur : 200 pas consécutifs sans aucune roue en contact coupent la poussée avant (dès le
+  200e) ; elle revient après 200 pas au sol cumulés (une roue suffit ; un passage en l'air de moins de
+  200 pas ne remet pas le décompte à zéro). Frein, marche arrière et braquage ne sont pas touchés.
+- « haut + bas » au-dessus de 1 km/h : frein 10 et 4000 N à l'arrière (moteur prioritaire sur le frein
+  des roues arrière dans Bullet).
+
+### 6.2 Aide au contre-braquage (erreur max 4.2e-7 rad, 288 000 pas, 0 pas faux)
+
+```
+active = (contact[0] || contact[1]) && v > 0          // au moins une roue AVANT en contact
+θ = atan2(vl.x, vl.z)
+si vl.z <= 0 et θ > 0 : θ = θ - 2π                    // angle ramené dans [-3π/2, π/2]
+aide = active ? clamp(θ * min(1, v/30), -0.41025807, +0.41025807) : 0
+angle = combinaison inchangée (§3.2) : même signe → la plus grande en valeur absolue, sinon somme
+```
+
+Hypothèses départagées (erreur max / pas faux, chutes puis conduites) : roue 0 seule 0.41 rad / 9 735 et
+2 646 ; **une roue avant 3e-7 / 0 et 4.2e-7 / 0** ; au moins 3 roues 0.41 / 20 387 et 2 477 ; deux roues
+avant 0.41 / 18 917 et 19 313. Situations discriminantes : 39 690 pas, dont ~7 500 avec la roue 1 seule
+au sol et ~7 000 avec la roue 0 seule. Confirmé en forçant les 16 combinaisons de m_isInContact : aide
+active ssi r0 ou r1 ; m_groundObject est ignoré. Conséquence de la correction 2π : voiture qui glisse en
+arrière ou de côté (vl.z ≤ 0) avec v > 0 → aide = −0.41026 (butée négative) quel que soit le côté.
+
+### 6.3 Frottements des objets statiques (summer1, killer_loop et piste plate parcourues bloc par bloc)
+
+| Objet | forme | marge | m_friction | m_restitution | m_rollingFriction | m_collisionFlags | seuil de contact |
+|---|---|---|---|---|---|---|---|
+| plan y = 0 | btStaticPlaneShape (28) | 0.01 | 1 | 0 | 0 | 0x1 (statique) | 1e18 |
+| montagne (origine = centre de la piste) | btBvhTriangleMeshShape (21) | 0.02 | 1 | 0 | 0 | 0x1 | 1e18 |
+| chaque pièce (un objet par bloc, origine = bloc × 5 m) | btBvhTriangleMeshShape (21) | 0.01 | 1 | 0 | 0 | 0x1 | 1e18 |
+| châssis (rappel) | btConvexHullShape (4) | 0.02 | 1 | 0 | 0 | 0 | 0 |
+
+Pièces relevées : 0, 2, 4, 5, 6, 8, 9, 10, 11, 12, 13, 14, 17, 18, 19, 20, 21, 25, 27, 29, 33, 35, 39, 42,
+52, 53, 65, 68, 74, 76, 91, 92, 94, 97 (et 71, 168, superposées à d'autres blocs) : toutes identiques. La
+pièce 26 de summer1 n'est jamais chargée dans le monde. Frottement anisotrope inactif partout.
+
+- **Roues** : le frottement de la surface n'est **pas** combiné. Bullet 2.82 remplace l'objet touché par
+  `getFixedBody()` et ne borne l'adhérence que par `m_wheelsSuspensionForce·dt·m_frictionSlip` ; mesuré :
+  frottement des statiques mis à 0, 0.1 ou 5 → trajectoire et impulsions des roues identiques au bit près.
+  `m_frictionSlip` reste 3.0 sur toutes les surfaces (le jeu ne le module pas).
+- **Coque** : combinaison standard de Bullet, `m_combinedFriction = clamp(f_châssis·f_surface, −10, 10)`
+  (mesuré : 1·1 = 1, 0.5·0.6 = 0.3, 4·5 → 10), restitution = produit (0), roulement = produit (0). Aucun
+  objet n'a CF_CUSTOM_MATERIAL_CALLBACK : pas de rappel « contact added », pas de frottement personnalisé.
+- Disposition utile : dispatcher = monde+24, `m_manifoldsPtr` (taille +12, données +20) ;
+  btPersistentManifold : points de 184 octets à +4, m_body0 +740, m_body1 +744, m_cachedPoints +748 ;
+  btManifoldPoint : distance +80, m_combinedFriction +84, roulement +88, restitution +92, m_lifeTime +148.
+
+Détails, scripts et sorties brutes : crate d'enquête du scratchpad (`enquete/RAPPORT.md`).

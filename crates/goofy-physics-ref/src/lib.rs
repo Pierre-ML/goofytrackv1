@@ -8,6 +8,7 @@
 pub mod analyse;
 pub mod comparaison;
 pub mod geometrie;
+pub mod pilote;
 pub mod pistes;
 pub mod scenarios;
 pub mod sonde;

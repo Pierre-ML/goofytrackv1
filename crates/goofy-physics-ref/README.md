@@ -78,6 +78,37 @@ Les adresses des structures Bullet sont des index dans `memoire()` (wasm 32 bits
 Note : `polytrack_codes::tools::compress_*` tronquent les grandes pistes (tampon fixe de 4096 octets) ;
 `src/pistes.rs` refait la compression pour la piste plate.
 
+## Pilote automatique (scénario `pilote`)
+
+Les scénarios fixes (« accélère 15 s ») finissent dans le premier mur sur un vrai circuit. Le scénario `pilote` rejoue
+un vrai tour : `src/pilote.rs` conduit le moteur d'origine avec les 5 commandes booléennes, décidées à chaque pas
+d'après le seul état de l'original, puis les commandes sont enregistrées et rejouées en boucle ouverte.
+
+```
+cargo run -p goofy-physics-ref --release --bin goofy-physics-ref -- --piste spa --scenario pilote
+cargo run -p goofy-physics-ref --release --bin comparer -- --piste spa --scenario pilote
+```
+
+Options (les deux binaires) : `--regenerer-pilote` (refait le fichier même s'il existe), `--duree-pilote <s>`
+(durée maximale du tour, défaut 400 s ; Spa dure environ 290 s). `GOOFY_PILOTE_TRACE=1` affiche une ligne de suivi par
+seconde pendant la conduite. `--scenario tous` ajoute `pilote` sur toute piste autre que `plate`.
+
+- `courses/<piste>/pilote.cmd` (généré à la volée s'il manque) : un en-tête `# duree=<pas>` puis une ligne par
+  changement de commande `pas,up,right,down,left,reset` (0/1). Les deux moteurs rejouent exactement ces commandes.
+- Ligne de course : les points de passage (centre du détecteur, par `cp_order`) puis l'arrivée sont reliés depuis le
+  départ par un A* sur une grille de 2 m posée sur les surfaces roulables de la géométrie de collision (parois =
+  cases fermées, centrage par distance au bord, sauts de tremplin puis ligne droite si rien d'autre), lissée et
+  rééchantillonnée tous les 2,5 m. Vitesse cible : `sqrt(a_lat / courbure)` (10 m/s2, 7 m/s2 sous 20 m de rayon),
+  puis freinage anticipé (11 m/s2). Conduite : visée d'un point devant (4 m + 0,28 v), braquage proportionnel rendu
+  par un modulateur sigma-delta gauche/droite, haut/rien/bas selon la vitesse cible, marche arrière si la voiture
+  reste à l'arrêt. Arrêt : arrivée franchie, durée maximale, ou voiture bloquée.
+- `comparer --scenario pilote` ajoute le tableau « Tour du pilote » : temps du tour de l'original (le moteur Rust
+  n'a ni points de passage ni arrivée : `n/a`), points de passage franchis par l'original, écart de position entre
+  les deux moteurs aux instants où l'original franchit un point (max et dernier ; détail dans `resume.txt`).
+- Résultats (moteur d'origine) : Monaco et Spa terminent le tour (4/4 points de passage, 169,6 s et 290,6 s) ; summer1
+  est bloqué après 1 point de passage sur 3 : la grille ne relie pas ses surfaces (chute depuis le plateau de
+  départ, murets bas, pièces empilées) et le pilote reste une aide simple.
+
 ## Comparaison avec le moteur Rust (`goofy-physics`)
 
 ```

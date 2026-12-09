@@ -1,0 +1,8 @@
+[package]
+name = "goofy-physics"
+version = "0.1.0"
+edition = "2024"
+description = "Moteur physique de la voiture (réécriture en Rust pur du btRaycastVehicle de Bullet 2.82 tel que réglé par PolyTrack 0.6.3)"
+publish = false
+
+[dependencies]

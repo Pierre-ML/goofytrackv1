@@ -31,11 +31,10 @@ pub mod vehicule;
 pub use piste::Piste;
 pub use reglages::{ConditionAide, Reglages, ReglagesRoue, VitesseAppui};
 
-use collision::{Manifold, boites_se_recoupent, contact_plan, contact_triangle, triangle_dans_boite};
+use collision::{Contacts, Manifold};
 use coque::Coque;
 use corps::Corps;
-use maths::{GRAND, Quaternion, Transform, V3, v3};
-use piste::{Forme, candidats};
+use maths::{GRAND, Quaternion, Transform, V3};
 use vehicule::Vehicule;
 
 /// Vecteur (x, y, z), repère monde du jeu (y vers le haut).
@@ -82,8 +81,9 @@ pub struct Simulation {
     coque: Coque,
     corps: Corps,
     vehicule: Vehicule,
-    /// Un jeu de points de contact par objet de la piste (existe tant que les boîtes se recoupent).
-    manifolds: Vec<Option<Manifold>>,
+    /// Un jeu de points de contact par objet de la piste (existe tant que les boîtes se recoupent),
+    /// rangés comme dans le répartiteur de Bullet.
+    manifolds: Contacts,
     depart: Transform,
     pas: u32,
     /// Consigne de braquage s ∈ [−1, 1].
@@ -116,7 +116,7 @@ impl Simulation {
             reglages.amortissement_angulaire,
         );
         let vehicule = Vehicule::nouveau(&reglages.roues, &depart);
-        let manifolds = vec![None; piste.objets.len()];
+        let manifolds = Contacts::nouveau(piste.objets.len());
         Simulation {
             reglages,
             piste,
@@ -148,9 +148,7 @@ impl Simulation {
         let r = &self.reglages;
         self.corps = Corps::nouveau(self.depart, r.masse, V3::de(r.inertie_inverse_locale), V3::de(r.gravite), r.amortissement_lineaire, r.amortissement_angulaire);
         self.vehicule = Vehicule::nouveau(&r.roues, &self.depart);
-        for m in &mut self.manifolds {
-            *m = None;
-        }
+        self.manifolds.vider();
         self.consigne = 0.0;
         self.braquage = 0.0;
         self.contacts_precedents = [false; 4];
@@ -203,7 +201,9 @@ impl Simulation {
         };
         let cible = (c.gauche as i32 - c.droite as i32) as f32;
         self.consigne += (cible - self.consigne).clamp(-r.vitesse_braquage, r.vitesse_braquage);
-        let angle_max = r.braquage_a * v.abs().max(r.braquage_vitesse_min).powf(r.braquage_exposant);
+        // Angle max : le jeu divise par la puissance (155 / v^1,55), avec le powf de musl ; la
+        // forme 155·v^−1,55 donne un ulp d'écart sur un tiers des pas.
+        let angle_max = r.braquage_a / maths::musl::powf(v.abs().max(r.braquage_vitesse_min), -r.braquage_exposant);
         let base = self.consigne * angle_max;
         let roues = self.contacts_precedents;
         let contact_ok = match r.condition_aide {
@@ -216,8 +216,10 @@ impl Simulation {
             // étant un double. En ligne droite il reste donc f32(π/2) − π/2 = 4,371139e−8 rad
             // (mesuré, constant), et l'angle vaut toujours ≈ −π quand le châssis recule
             // (vlong < 0), quel que soit le signe de vlat.
-            let locale = self.corps.transform.base.transposee().mul_v(self.corps.vitesse);
-            let derive = (f64::from(locale.z.atan2(-locale.x)) - core::f64::consts::FRAC_PI_2) as f32;
+            // Vitesse locale par la matrice reconstruite depuis le quaternion du châssis (le jeu
+            // passe par la rotation, pas par la base) : un ulp d'écart sinon sur ~1 pas sur 400.
+            let locale = maths::Mat3::depuis_quaternion(self.corps.transform.base.rotation()).transposee().mul_v(self.corps.vitesse);
+            let derive = (f64::from(maths::musl::atan2f(locale.z, -locale.x)) - core::f64::consts::FRAC_PI_2) as f32;
             (derive * (1.0f32).min(v / r.aide_vitesse_pleine)).clamp(-r.aide_max, r.aide_max)
         } else {
             0.0
@@ -235,15 +237,26 @@ impl Simulation {
             roue.force_moteur = if roue.r.motrice { moteur } else { 0.0 };
             roue.braquage = if roue.r.avant { angle } else { 0.0 };
         }
-        // appui aérodynamique : −appui·|v| selon le haut du châssis
-        let vitesse = match r.vitesse_appui {
-            VitesseAppui::DebutDePas => self.corps.vitesse.length(),
-            VitesseAppui::Amortie => (self.corps.vitesse * (1.0 - r.amortissement_lineaire).powf(r.pas_de_temps)).length(),
-            VitesseAppui::EtatPrecedent => v.abs() / 3.6,
-        };
+        // appui aérodynamique, selon le bas du châssis
         if r.appui != 0.0 {
             let haut = self.corps.transform.base.colonne(1);
-            self.corps.force_centrale(haut * -(r.appui * vitesse));
+            match r.vitesse_appui {
+                VitesseAppui::Amortie => {
+                    // Loi exacte (égalité au bit près avec l'original) : avant le pas de Bullet, le
+                    // jeu donne au châssis l'impulsion centrale (haut·|v_long|)·(−appui·dt), où
+                    // v_long est la vitesse le long de l'axe avant du châssis (la composante
+                    // verticale et latérale ne compte pas). L'impulsion passe ensuite par
+                    // l'amortissement avec le reste de la vitesse, d'où le rapport 49,995 mesuré.
+                    // L'axe avant vient, comme pour l'aide, de la matrice reconstruite depuis le
+                    // quaternion du châssis (la colonne de la base donne un ulp d'écart en virage).
+                    let avant = maths::Mat3::depuis_quaternion(self.corps.transform.base.rotation()).colonne(2);
+                    let v_long = avant.dot(self.corps.vitesse).abs();
+                    let impulsion = (haut * v_long) * (-r.appui * r.pas_de_temps);
+                    self.corps.vitesse += impulsion * self.corps.masse_inverse;
+                }
+                VitesseAppui::DebutDePas => self.corps.force_centrale(haut * -(r.appui * self.corps.vitesse.length())),
+                VitesseAppui::EtatPrecedent => self.corps.force_centrale(haut * -(r.appui * (v.abs() / 3.6))),
+            }
         }
     }
 
@@ -257,7 +270,7 @@ impl Simulation {
         self.corps.amortir(dt);
         // détection des contacts de la coque
         self.collisions();
-        let mut liste: Vec<&mut Manifold> = self.manifolds.iter_mut().flatten().collect();
+        let mut liste: Vec<&mut Manifold> = self.manifolds.ordre_solveur();
         solveur::resoudre(&mut self.corps, &mut liste, &self.reglages);
         self.corps.integrer(dt);
         self.vehicule.mettre_a_jour(&mut self.corps, &self.piste, dt);
@@ -265,36 +278,8 @@ impl Simulation {
     }
 
     fn collisions(&mut self) {
-        let ta = self.corps.transform;
-        let (bmin, bmax) = self.coque.boite(&ta);
         let seuil_traitement = self.reglages.seuil_traitement_contact.min(GRAND);
-        let mut vus = Vec::new();
-        for (i, objet) in self.piste.objets.iter().enumerate() {
-            let frottement = self.reglages.frottement_coque * objet.frottement;
-            match &objet.forme {
-                Forme::Sol { hauteur } => {
-                    let m = self.manifolds[i].get_or_insert_with(|| Manifold::nouveau(self.coque.seuil_rupture, seuil_traitement));
-                    contact_plan(&self.coque, &ta, *hauteur, frottement, m);
-                }
-                Forme::Triangles { triangles, grille, grands, min, max } => {
-                    if !boites_se_recoupent(bmin, bmax, *min, *max) {
-                        self.manifolds[i] = None;
-                        continue;
-                    }
-                    let m = self.manifolds[i].get_or_insert_with(|| Manifold::nouveau(self.coque.seuil_rupture, seuil_traitement));
-                    let e = v3(objet.marge, objet.marge, objet.marge);
-                    let (qmin, qmax) = (bmin - e, bmax + e);
-                    candidats(grille, grands, qmin, qmax, &mut vus);
-                    for &k in &vus {
-                        let t = &triangles[k as usize];
-                        if triangle_dans_boite(&t.s, qmin, qmax) {
-                            contact_triangle(&self.coque, &ta, &t.s, objet.marge, frottement, m);
-                        }
-                    }
-                    m.rafraichir(&ta, &Transform::IDENTITE);
-                }
-            }
-        }
+        collision::detecter(&self.coque, &self.corps.transform, &self.piste, &mut self.manifolds, self.reglages.frottement_coque, seuil_traitement);
     }
 
     /// État courant (celui renvoyé par le dernier [`Simulation::pas`]).
@@ -330,9 +315,10 @@ impl Simulation {
         &self.corps
     }
 
-    /// Accès en lecture aux contacts de la coque (un manifold par objet de la piste).
+    /// Accès en lecture aux contacts de la coque (un manifold par objet de la piste proche, dans
+    /// l'ordre du répartiteur de Bullet).
     pub fn manifolds(&self) -> impl Iterator<Item = &Manifold> {
-        self.manifolds.iter().flatten()
+        self.manifolds.iter()
     }
 }
 

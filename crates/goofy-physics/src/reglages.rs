@@ -16,13 +16,16 @@ pub enum ConditionAide {
     TroisRoues,
 }
 
-/// Vitesse utilisée pour l'appui aérodynamique (le moteur d'origine ne le dit pas exactement).
+/// Loi d'appui aérodynamique. `Amortie` est la loi exacte (égalité au bit près) ; les deux autres,
+/// des approximations sous forme de force, restent pour comparaison.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum VitesseAppui {
     /// Vitesse du corps au début du pas (après les impulsions du véhicule du pas précédent).
     #[default]
     DebutDePas,
-    /// Vitesse du début de pas multipliée par l'amortissement d'un pas (0,9^0,001).
+    /// Loi du jeu : avant le pas de Bullet, impulsion centrale `(haut·|v_long|)·(−appui·dt)`, où
+    /// `v_long` est la vitesse le long de l'axe avant (matrice reconstruite depuis le quaternion
+    /// du châssis) ; l'impulsion est ensuite amortie avec le reste de la vitesse (0,9^0,001).
     Amortie,
     /// `speedKmh` du pas précédent / 3,6.
     EtatPrecedent,
@@ -178,11 +181,13 @@ impl Default for Reglages {
             echelle_marche_arriere: 100.0,
             frein: 10.0,
             seuil_frein_kmh: 1.0,
-            vitesse_braquage: 0.01,
+            // 10 par seconde × dt, calculé en f32 par le jeu : 0,0100000007 et non 0,01.
+            vitesse_braquage: 10.0 * 0.001,
             braquage_a: 155.0,
             braquage_exposant: -1.55,
             braquage_vitesse_min: 46.0,
-            aide_max: 0.41025807,
+            // Un ulp sous 0,41025807 : déduit au bit près des pas où l'aide sature.
+            aide_max: 0.41025805,
             aide_vitesse_pleine: 30.0,
             appui: 50.0,
             vitesse_appui: VitesseAppui::Amortie,

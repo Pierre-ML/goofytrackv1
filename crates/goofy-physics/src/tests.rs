@@ -152,3 +152,39 @@ fn coupure_du_moteur_en_l_air() {
     assert!(au_sol.is_some(), "la voiture n'a pas atterri");
     assert!(poussee(&s) != 0.0, "poussée jamais revenue");
 }
+
+#[test]
+fn fonctions_musl_au_bit_pres() {
+    use maths::musl;
+    // Valeurs de référence : powf de musl compilé (C d'Emscripten), sinf, cosf et atan2f du
+    // portage de musl de la crate `libm` (même algorithme, comparés sur 20 millions de tirages).
+    assert_eq!(musl::powf(232.3249, 1.55), 4649.9507);
+    assert_eq!(musl::powf(46.0, 1.55), 377.81097);
+    assert_eq!(musl::powf(1.5, -2.25), 0.4016009);
+    assert_eq!(musl::sinf(0.25), 0.24740396);
+    assert_eq!(musl::cosf(0.25), 0.9689124);
+    assert_eq!(musl::sinf(123456.79), -0.99866086);
+    assert_eq!(musl::cosf(123456.79), 0.05173495);
+    // grands arguments : réduction de Payne et Hanek (`__rem_pio2_large`)
+    assert_eq!(musl::sinf(1.0e10), -0.48750603);
+    assert_eq!(musl::cosf(1.0e10), 0.87311965);
+    assert_eq!(musl::sinf(3.0e38), 0.8749049);
+    assert_eq!(musl::cosf(3.0e38), -0.48429477);
+    assert_eq!(musl::atan2f(14.297366, -0.6265001), 1.6145875);
+}
+
+#[test]
+fn premier_pas_de_braquage_au_bit_pres() {
+    // `courses/plate/braquage_arret.csv`, pas 0 : braquage 0,0041025807 = (10 × 0,001) · 155 / 46^1,55.
+    let mut sim = simulation();
+    let e = sim.pas(Commandes { gauche: true, ..Default::default() });
+    assert_eq!(e.braquage.to_bits(), 0.0041025807f32.to_bits());
+}
+
+#[test]
+fn plafond_de_l_aide_egal_a_l_angle_max_a_basse_vitesse() {
+    // Le plafond mesuré (au bit près) est l'angle maximal de braquage à la vitesse minimale.
+    let r = Reglages::default();
+    let angle_max = r.braquage_a / maths::musl::powf(r.braquage_vitesse_min, -r.braquage_exposant);
+    assert_eq!(r.aide_max.to_bits(), angle_max.to_bits());
+}

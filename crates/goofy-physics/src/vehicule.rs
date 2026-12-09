@@ -4,7 +4,7 @@
 //! du châssis après l'intégration.
 
 use crate::corps::Corps;
-use crate::maths::{Mat3, Quaternion, Transform, V3};
+use crate::maths::{Mat3, Quaternion, Transform, V3, musl};
 use crate::piste::Piste;
 use crate::reglages::ReglagesRoue;
 
@@ -80,8 +80,8 @@ impl Roue {
         let haut = -self.direction_monde;
         let droite = self.essieu_monde;
         let avant = haut.cross(droite).normalise();
-        let braquage = Mat3::depuis_quaternion(Quaternion::axe_angle(haut, self.braquage));
-        let rotation = Mat3::depuis_quaternion(Quaternion::axe_angle(droite, -self.rotation));
+        let braquage = Mat3::depuis_quaternion(axe_angle(haut, self.braquage));
+        let rotation = Mat3::depuis_quaternion(axe_angle(droite, -self.rotation));
         let base2 = Mat3::new(
             V3 { x: droite.x, y: avant.x, z: haut.x },
             V3 { x: droite.y, y: avant.y, z: haut.y },
@@ -89,6 +89,15 @@ impl Roue {
         );
         self.base_monde = braquage.mul_m(&rotation).mul_m(&base2);
     }
+}
+
+/// `btQuaternion(axis, angle)` avec le `sinf`/`cosf` de musl, comme le wasm d'origine : la
+/// rotation de la roue (`m_rotation`) grandit sans cesse, et la libm de la plateforme s'écarte
+/// alors d'un ulp de celle de musl (écart mesuré sur la direction des roues).
+fn axe_angle(axe: V3, angle: f32) -> Quaternion {
+    let d = axe.length();
+    let s = musl::sinf(angle * 0.5) / d;
+    Quaternion::new(axe.x * s, axe.y * s, axe.z * s, musl::cosf(angle * 0.5))
 }
 
 /// Le véhicule : 4 roues et les tableaux de travail du frottement.

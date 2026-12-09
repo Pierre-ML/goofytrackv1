@@ -6,3 +6,7 @@ description = "Moteur physique de la voiture (réécriture en Rust pur du btRayc
 publish = false
 
 [dependencies]
+
+[features]
+# Comparaison seulement : remplace l'EPA de Bullet par une résolution par axes séparateurs.
+penetration-sat = []

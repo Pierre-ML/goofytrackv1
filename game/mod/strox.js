@@ -2,8 +2,7 @@
 // développeur principal. Libre d'utilisation et de modification en citant le développeur principal : voir strox/LICENSE.
 // Strox : le moteur physique en Rust (strox/), à la place du module physique d'origine.
 //
-// Chargé seulement dans le worker physique, et seulement quand son adresse contient « moteur=strox » (la page
-// l'ajoute quand localStorage « goofytrack.moteurPhysique » vaut « strox » ; voir goofy-build, patch/worker.rs).
+// Chargé dans le worker physique (voir goofy-build, patch/worker.rs), à la place du module d'origine.
 // StroxPhysics() charge strox_physics.wasm (crate strox/wasm) et rend, comme PolyTrackPhysics(), une promesse de
 // l'objet que le worker attend du module Emscripten : ccall(nom, type, types, arguments), HEAPU8, HEAPF32,
 // _malloc, _free. Les fonctions exportées ont les noms et les types de celles du module d'origine.

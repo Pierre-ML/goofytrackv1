@@ -53,6 +53,11 @@ fn run() -> Result<()> {
         files::remove_file(&old);
     }
     files::copy_dir_all(&paths::game_files(), &app)?;
+    // Le moteur physique d'origine n'est plus chargé par le jeu (Strox est le seul) : son module et son wasm ne sont
+    // pas livrés. Ils restent dans game/base/ pour les comparaisons de strox/ref.
+    for old in [app.join("lib").join("goofytrack_physics.js"), app.join("goofytrack_physics.wasm")] {
+        files::remove_file(&old);
+    }
 
     // 2. Copies of the files the build transforms
     for (inner, name) in [
@@ -83,6 +88,7 @@ fn run() -> Result<()> {
     copy_tracks(&app)?;
 
     files::remove_file(&app.join("apex-montbeliard.js")); // scenery script of 2.8
+    files::remove_file(&app.join("apex-moteur.js")); // choix du moteur physique de 3.1 (Strox est le seul moteur)
     for old in ["monaco_decor.bin", "monaco_decor.jpg"] {
         files::remove_file(&app.join("tracks").join(old)); // scenery of 2.3 and 2.4
     }
@@ -117,7 +123,7 @@ fn build_logic(app: &Path) -> Result<()> {
 }
 
 /// Compile le moteur physique Strox (strox/wasm) en WebAssembly et le copie à côté du jeu, avec sa colle
-/// (`game/mod/strox.js`), que le worker charge quand le joueur a choisi Strox (voir patch/worker.rs).
+/// (`game/mod/strox.js`), que le worker physique charge (voir patch/worker.rs).
 fn build_strox(app: &Path) -> Result<()> {
     let status = Command::new(std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into()))
         .args(["build", "-p", "strox-wasm", "--release", "--target", "wasm32-unknown-unknown"])

@@ -44,7 +44,7 @@ Ces noms font partie du fonctionnement du jeu. Les changer casse les pistes, les
 | `polytrack_v3_*`, `polytrack_v4_prod_*`, `polytrack_v5_prod_*` | Clés des sauvegardes (`localStorage`) | `main.bundle.js`, `error_screen.bundle.js`, `game/mod/apex-account.js` et `apex-livery.js` (`GAME`) |
 | `polytrack_v6_settings`, profil `PolyTrack` | Reprise des sauvegardes de l'ancienne app Electron | `src-tauri/src/migration/mod.rs`, `migration/leveldb.rs` (tests) |
 | `window.polytrackModConfiguration` | Interface de mod prévue par le jeu | `main.bundle.js`, `error_screen.bundle.js` |
-| `PolyTrackPhysics` | Nom du module physique (le fichier est renommé `goofytrack_physics` au build) | `lib/goofytrack_physics.js`, `simulation_worker.bundle.js`, `crates/goofy-build/src/main.rs` (l. 52), `patch/worker.rs` |
+| `PolyTrackPhysics` | Nom du module physique d'origine (le fichier est renommé `goofytrack_physics` ; le jeu construit ne l'utilise plus, c'est Strox) | `game/base/goofytrack_physics.js` et `.wasm`, `simulation_worker.bundle.js`, `crates/goofy-build/src/main.rs`, `patch/worker.rs` |
 | `author:"Kodub"` | Auteur des pistes officielles, lu pour trouver leurs identifiants | `main.bundle.js`, `crates/goofy-build/src/main.rs` (l. 139) |
 
 ### 3.3 Serveurs et liens de Kodub
@@ -67,7 +67,7 @@ Ces noms font partie du fonctionnement du jeu. Les changer casse les pistes, les
 | --- | --- |
 | `crates/goofy-build/Cargo.toml`, `src/config.rs`, `src/paths.rs`, `src/tracks.rs`, `src/patch/mod.rs`, `patch/server.rs`, `patch/track_lists.rs` | Version de PolyTrack visée par les patchs, serveurs remplacés, identifiants libres |
 | `crates/goofy-models/src/car/mod.rs` | Champ `generator` du `car.glb` (« PolyTrack F1 mod ») |
-| `crates/goofy-server/src/records/mod.rs`, `signaling.rs`, `tournaments/mod.rs`, `weekly.rs` | Le serveur parle le même format que celui de PolyTrack et le remplace |
+| `serveur/src/records/mod.rs`, `signaling.rs`, `tournaments/mod.rs`, `weekly.rs` | Le serveur parle le même format que celui de PolyTrack et le remplace |
 | `src-tauri/src/shim/electron.js` | En-tête : code du jeu PolyTrack 0.6.3 |
 | `game/mod/apex-account.js`, `apex-livery.js`, `apex-records.js`, `apex-room.js`, `apex-rarity.js`, `apex-collide.js` | Identifiants webpack de PolyTrack 0.6.3, jeton PolyTrack, profils |
 | `game/mod/apex-theme.css` | En-tête : « design system for the PolyTrack mod » |

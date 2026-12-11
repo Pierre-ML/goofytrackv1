@@ -175,7 +175,6 @@ pub fn main_bundle(ctx: &Ctx) -> Result<Vec<Patch>> {
         car::gearbox(ctx)?,
         car::lettered_tyres(ctx)?,
         menus::credits(ctx)?,
-        worker::engine_choice(ctx)?,
     ] {
         patches.extend(part);
     }
@@ -226,7 +225,7 @@ mod tests {
         assert!(main.contains(&format!("https://goofytrack.test/multiplayer/join?mod={}", ctx.build_id)));
         assert!(main.contains("e[e.Riviera=3]=\"Riviera\""));
         let worker = patched("simulation_worker.bundle.js", &worker::worker(&ctx).unwrap());
-        assert!(worker.contains("importScripts(\"lib/goofytrack_physics.js\",\"apex-logic.js\",\"apex-collide.js\""));
+        assert!(worker.contains("importScripts(\"strox.js\",\"apex-logic.js\",\"apex-collide.js\""));
         let editor = patched(EDITOR_CHUNK, &editor::editor(&ctx).unwrap());
         assert!(editor.contains("width: calc(100% / 4);"));
         let garage = patched(GARAGE_CHUNK, &garage::garage(&ctx).unwrap());
@@ -236,9 +235,8 @@ mod tests {
     #[test]
     fn the_patch_counts_are_those_of_the_node_build() {
         let ctx = Ctx::from_sources();
-        // + 1 et + 2 depuis le build Node : le choix du moteur physique Strox (worker::engine_choice, worker::worker)
-        assert_eq!(main_bundle(&ctx).unwrap().len(), 186);
-        assert_eq!(worker::worker(&ctx).unwrap().len(), 11);
+        assert_eq!(main_bundle(&ctx).unwrap().len(), 185);
+        assert_eq!(worker::worker(&ctx).unwrap().len(), 10);
         assert_eq!(editor::editor(&ctx).unwrap().len(), 6);
         assert_eq!(garage::garage(&ctx).unwrap().len(), 31);
     }

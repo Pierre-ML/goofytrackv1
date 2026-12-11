@@ -80,3 +80,16 @@ Pas couvert : les montagnes, forêts et rochers d'`apex-scenery.js` (`scenery::b
 ## Test des circuits
 
 `tests/circuits.gd` (appelé en dernier par `verifier.sh`) charge chaque `godot/assets/pistes/*.piste` avec `charger_piste` (nombre de pièces affichées et de points de passage), puis, si `target/pilote-strox/<cle>.cmd` existe (commandes du pilote automatique de strox-ref : lignes `pas,haut,droite,bas,gauche,reset`, `# duree=`), les rejoue et affiche les points franchis et le pas d'arrivée. Sans pistes ou sans commandes, il le signale sans échouer ; il ne vérifie pas que le pilote arrive.
+
+## Terrain
+
+La classe `TerrainCircuit` (`src/terrain.rs` et `src/terrain/`, RefCounted) fabrique le terrain visuel autour d'une piste : sol, collines, anneau de montagnes, second massif plus loin, forêts, rochers, cactus. Géométrie à nous (la montagne de PolyTrack n'est pas reprise), style inspiré de celui du mod (couleurs par pente et altitude). **Visuel seulement** : pas de collision, la physique ne change pas.
+
+- `TerrainCircuit.environnements()` : `ete`, `hiver`, `desert`, `riviera`.
+- `construire(environnement, bornes_min, bornes_max, graine) -> Array` de `Dictionary` `{maillage: ArrayMesh, materiau: String, ombre: bool}`, comme `DecorCircuit` : `"sol"` (indexé, normales lissées ; sans ombre) et `"decor"` (arbres, rochers, cactus ; avec ombre). Couleurs de sommets linéaires : `StandardMaterial3D` avec `vertex_color_use_as_albedo`. Vide, avec une erreur en console, si l'environnement est inconnu.
+- `statistiques()` : `sommets`, `arbres`, `rochers`, `cactus`.
+- Les bornes sont l'emprise de la piste (seuls x et z comptent ; le sol plat reste à y = 0). Le terrain ne dessine rien à moins de 30 m des bornes, son relief est exactement nul jusqu'à 40 m : jamais sous ni au-dessus de la piste. Le sol plat de la scène reste dans ce « trou » (`circuit.gd` le réduit à l'emprise + 30 m).
+- Déterministe : bruit de valeur et hasard écrits dans `src/terrain/bruit.rs` (hachage d'entiers), tirage par cellule ; mêmes arguments, même terrain. Mesuré : environ 0,35 à 0,5 million de sommets (jusqu'à 0,6 pour une piste de 2 km), 0,4 à 0,9 s en debug.
+- Branchement : `godot/scripts/circuit.gd` construit le terrain pour les pistes sans décor `DecorCircuit` (Goofy Coaster, Killer Loop, pistes officielles à venir) avec les bornes des pièces affichées. Le fichier `.piste` ne porte pas encore l'environnement : `ete` par défaut (propriété `environnement` ou variable `GOOFY_ENVIRONNEMENT`).
+- Scène d'essai : `godot/scenes/essai_terrain.tscn` (variable `GOOFY_TERRAIN`), emprise fictive de 300 × 300 m.
+- Il reste à faire : la mer de la Riviera, les villages ; porter l'environnement dans le `.piste`.

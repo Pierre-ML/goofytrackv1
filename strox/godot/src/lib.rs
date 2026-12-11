@@ -4,8 +4,10 @@
 //!   à Godot (utilisés tels quels par le binaire de référence et par l'extension) ;
 //! - `extension` : la classe Godot `SimulationStrox` ;
 //! - `decor` : la classe Godot `DecorCircuit` (les décors générés par `goofy-logic`).
+//! - `terrain` : la classe Godot `TerrainCircuit` (le relief, les forêts et les rochers autour d'une piste, générés ici).
 
 pub mod decor;
 pub mod extension;
 pub mod rendu;
 pub mod sol_plat;
+pub mod terrain;

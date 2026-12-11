@@ -11,7 +11,13 @@ extends "res://scripts/principale.gd"
 const RUGOSITE_DECOR := {"sol": 1.0, "decor": 0.9}
 const DOSSIER_ASSETS := "res://assets/"
 
+# Environnement du terrain des pistes sans décor (ete, hiver, desert, riviera). Le fichier .piste ne porte pas encore
+# l'environnement : « ete » par défaut. Variable d'environnement GOOFY_ENVIRONNEMENT : le remplace.
+@export var environnement := "ete"
+const GRAINE_TERRAIN := 2024
+
 var _arrivee_traitee := false
+var _boite_pieces := AABB()  # emprise des pièces affichées (monde)
 
 
 func _preparer() -> void:
@@ -38,6 +44,8 @@ func _afficher_pieces() -> void:
 	var scenes := {}  # chemin du glb -> scène instanciée (gardée pour que les maillages restent valides)
 	var maillages := {}  # affichage -> Mesh
 	var posees := 0
+	_boite_pieces = AABB()
+	var premiere := true
 	for piece in simulation.pieces_affichage():
 		var affichage: String = piece["affichage"]
 		if not maillages.has(affichage):
@@ -49,6 +57,9 @@ func _afficher_pieces() -> void:
 		instance.mesh = maillage
 		instance.transform = Transform3D(Basis(piece["rotation"]), piece["position"])
 		conteneur.add_child(instance)
+		var boite := instance.transform * maillage.get_aabb()
+		_boite_pieces = boite if premiere else _boite_pieces.merge(boite)
+		premiere = false
 		posees += 1
 	print("circuit %s : %d pièces affichées (%d maillages)" % [cle, posees, maillages.size()])
 
@@ -77,6 +88,7 @@ func _afficher_decor() -> void:
 	var decors := DecorCircuit.new()
 	var octets := FileAccess.get_file_as_bytes("res://assets/decors/%s/%s.json" % [cle, cle]) if cle in decors.circuits() else PackedByteArray()
 	if octets.is_empty():
+		_afficher_terrain()
 		return
 	var conteneur := Node3D.new()
 	conteneur.name = "Decor"
@@ -92,6 +104,41 @@ func _afficher_decor() -> void:
 		instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if partie["ombre"] else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		conteneur.add_child(instance)
 	sol.visible = false
+
+
+# Le terrain (collines, montagnes, forêts : TerrainCircuit, visuel seulement) autour de l'emprise des pièces. Le sol
+# plat reste à y = 0 sous la piste : il est réduit à l'emprise + 30 m, là où le terrain commence.
+func _afficher_terrain() -> void:
+	var env := OS.get_environment("GOOFY_ENVIRONNEMENT")
+	if env == "":
+		env = environnement
+	var boite := _boite_pieces
+	if boite.size == Vector3.ZERO:
+		boite = AABB(Vector3(-20, 0, -20), Vector3(40, 5, 40))
+	var constructeur := TerrainCircuit.new()
+	var debut := Time.get_ticks_msec()
+	var parties: Array = constructeur.construire(env, boite.position, boite.end, GRAINE_TERRAIN)
+	if parties.is_empty():
+		return
+	print("circuit %s : terrain %s construit en %d ms, %s" % [cle, env, Time.get_ticks_msec() - debut, constructeur.statistiques()])
+	var conteneur := Node3D.new()
+	conteneur.name = "Terrain"
+	add_child(conteneur)
+	for partie in parties:
+		var instance := MeshInstance3D.new()
+		instance.name = String(partie["materiau"]).capitalize()
+		instance.mesh = partie["maillage"]
+		var matiere := StandardMaterial3D.new()
+		matiere.vertex_color_use_as_albedo = true
+		matiere.roughness = RUGOSITE_DECOR[partie["materiau"]]
+		instance.material_override = matiere
+		instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if partie["ombre"] else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		conteneur.add_child(instance)
+	if sol != null and sol is MeshInstance3D and sol.mesh is PlaneMesh:
+		var plan := (sol.mesh as PlaneMesh).duplicate() as PlaneMesh
+		plan.size = Vector2(boite.size.x + 60.0, boite.size.z + 60.0)
+		sol.mesh = plan
+		sol.position = Vector3(boite.position.x + boite.size.x * 0.5, 0.0, boite.position.z + boite.size.z * 0.5)
 
 
 func _afficher(delta: float) -> void:

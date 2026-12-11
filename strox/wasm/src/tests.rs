@@ -1,7 +1,6 @@
-//! Tests du module de jeu (les comparaisons avec le moteur d'origine sont dans `strox-ref`).
+//! Tests de l'interface du module (la logique de course est testée dans `strox-course` ; les comparaisons avec le moteur d'origine sont dans `strox-ref`).
 
 use super::*;
-use crate::passage::{Boite, boite_voiture};
 
 /// Une dalle plate de 20 m (dessus à y = 0,21), comme la pièce 25 du jeu.
 fn dalle() -> Vec<f32> {
@@ -51,24 +50,6 @@ fn pieces_lues_comme_le_worker() {
 }
 
 #[test]
-fn boites_orientees() {
-    let a = Boite { centre: [0.0; 3], axes: [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]], demi: [1.0; 3] };
-    let mut b = a;
-    b.centre = [1.9, 0.0, 0.0];
-    assert!(a.recoupe(&b));
-    b.centre = [2.1, 0.0, 0.0];
-    assert!(!a.recoupe(&b));
-    // tournée de 45° autour de y : son coin dépasse
-    let s = std::f32::consts::FRAC_1_SQRT_2;
-    b.axes = [[s, 0.0, -s], [0.0, 1.0, 0.0], [s, 0.0, s]];
-    b.centre = [2.3, 0.0, 0.0];
-    assert!(a.recoupe(&b));
-    // boîte de la voiture : décalée vers l'avant du châssis (−z local), au-dessus du centre de masse
-    let v = boite_voiture([0.0; 3], [0.0, 0.0, 0.0, 1.0]);
-    assert_eq!(v.centre, [0.0, 0.48, -0.15]);
-}
-
-#[test]
 fn course_points_de_passage_puis_arrivee() {
     let mut m = moteur_ligne();
     let mut tampon = [0u8; etat::TAILLE_ETAT];
@@ -95,41 +76,6 @@ fn course_points_de_passage_puis_arrivee() {
     }
     let (p, f) = (passage.expect("point de passage franchi"), arrivee.expect("arrivée franchie"));
     assert!(p > 0 && f > p + 1, "passage au pas {p}, arrivée au pas {f}");
-}
-
-#[test]
-fn reapparition_au_point_de_passage_sur_le_front_montant() {
-    let mut m = moteur_ligne();
-    let mut tampon = [0u8; etat::TAILLE_ETAT];
-    let haut = Commandes { haut: true, ..Default::default() };
-    // sans point de passage franchi, reset ne replace pas la voiture
-    for _ in 0..200 {
-        m.mettre_a_jour(7, haut, &mut tampon);
-    }
-    let avant = m.voiture(7).unwrap().simulation().etat().vitesse_kmh;
-    m.mettre_a_jour(7, Commandes { haut: true, reset: true, ..Default::default() }, &mut tampon);
-    assert!(m.voiture(7).unwrap().simulation().etat().vitesse_kmh > avant);
-    m.mettre_a_jour(7, haut, &mut tampon);
-    while m.voiture(7).unwrap().course().prochain == 0 {
-        m.mettre_a_jour(7, haut, &mut tampon);
-    }
-    for _ in 0..500 {
-        m.mettre_a_jour(7, haut, &mut tampon);
-    }
-    let reset = Commandes { reset: true, ..Default::default() };
-    m.mettre_a_jour(7, reset, &mut tampon);
-    let v = m.voiture(7).unwrap();
-    let (p, q) = v.course().reapparition.unwrap();
-    // pièce en (0, 0, −40) : réapparition 1,35 m en arrière dans son repère, 0,35 m au-dessus
-    assert_eq!(p, [0.0, 0.35, -41.35]);
-    assert_eq!(q, [0.0, 0.0, 0.0, 1.0]);
-    let e = v.simulation().etat();
-    assert!((e.position[2] - p[2]).abs() < 1e-4 && e.vitesse_kmh.abs() < 0.1, "{:?}", e.position);
-    // reset tenu : pas de nouvelle réapparition, la voiture continue (ici, elle tombe et se pose)
-    let avant = e.position;
-    m.mettre_a_jour(7, reset, &mut tampon);
-    let apres = m.voiture(7).unwrap().simulation().etat().position;
-    assert_ne!(avant, apres);
 }
 
 #[test]

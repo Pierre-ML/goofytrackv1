@@ -1,0 +1,11 @@
+[package]
+name = "strox-course"
+version = "0.1.0"
+edition = "2024"
+description = "La logique de course au-dessus de Strox : pose des pièces, points de passage, arrivée, réapparition, simulation d'une voiture sur une piste"
+license-file = "../LICENSE"
+authors = ["Pierre Mouilleseaux Lhuillier (Shyn)"]
+publish = false
+
+[dependencies]
+strox = { path = "../moteur" }

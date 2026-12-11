@@ -4,14 +4,12 @@ Strox dans le jeu : le moteur `strox` avec la **même interface** que le module 
 (`game/base/goofytrack_physics.wasm`), compilé en `strox_physics.wasm` (cible `wasm32-unknown-unknown`, sans import).
 Le worker du jeu l'utilise sans changement, par la colle `game/mod/strox.js`.
 
-## Choisir le moteur dans le jeu
+## Dans le jeu
 
-- Clé `localStorage` `goofytrack.moteurPhysique` : `"strox"`, ou `"origine"` (défaut, clé absente = origine).
-  Le bouton de `apex-moteur.js` l'écrit puis recharge la page.
-- `goofy-build` (`patch/worker.rs`) :
-  - `main.bundle.js` crée le worker avec `simulation_worker.bundle.js?moteur=strox` quand la clé vaut `"strox"` ;
-  - le worker charge alors `strox.js` et appelle `StroxPhysics()` au lieu de `PolyTrackPhysics()` ; sans le
-    paramètre, rien ne change.
+Strox est le seul moteur physique du jeu : plus de choix, plus de clé `localStorage`.
+- `goofy-build` (`patch/worker.rs`) : le worker charge `strox.js` à la place de `lib/polytrack_physics.js` et appelle
+  `StroxPhysics()` au lieu de `PolyTrackPhysics()`. Le module et le wasm d'origine ne sont plus livrés dans `public/game/`
+  (`game/base/goofytrack_physics.wasm` reste dans le dépôt pour `strox-ref`).
 - `strox.js` rend l'objet que le worker attend du module Emscripten : `ccall(nom, type, types, arguments)`,
   `HEAPU8`, `HEAPF32` (vues refaites si la mémoire grandit), `_malloc`, `_free`, plus `strox.corps(id)`.
 - `npm run game:build` compile ce crate et copie `strox_physics.wasm` et `strox.js` dans `public/game/`.
@@ -29,7 +27,19 @@ En natif, les mêmes fonctions sont des méthodes de `Moteur` (`initialiser_coqu
 `creer_voiture`, `mettre_a_jour`, `supprimer_voiture`, `tester_determinisme`) ; les exports C n'existent que pour
 `wasm32` (un `malloc` exporté remplacerait celui du système).
 
+## Répartition avec `strox-course`
+
+La logique de jeu (pose des pièces, montagne et sol, détecteurs, points de passage, arrivée, réapparition, compteur de
+pas, simulation d'une voiture sur une piste) est dans [`strox/course`](../course), utilisable sans wasm (la GDExtension de
+Godot s'en sert). `strox-wasm` garde ce qui est propre au module d'origine : `abi.rs` (exports `wasm32`), `etat.rs`
+(état de 227 octets), `lire_pieces` (tampon de 19 octets par pièce), le miroir du châssis pour le mod, et `Moteur`, une
+couche fine au-dessus de `strox-course`. Les noms déplacés (`passage`, `Course`, `Detecteur`, `PiecePosee`, `TAILLE_TUILE`,
+`ORIENTATIONS`, `orientation`…) sont ré-exportés : `strox-ref` et `strox-demo` n'ont pas changé.
+
 ## Ce que le module refait autour de la physique (mesuré sur l'original)
+
+Ce code est dans `strox-course` (sauf l'état de 227 octets, ici).
+
 
 - Un monde par voiture : une pièce = un objet de collision (`Piste::ajouter_maillage`, maillage du type de pièce
   partagé), position = tuile × 5 m, rotation = l'une des 24 orientations ; puis la montagne (repère local,
@@ -56,6 +66,6 @@ En natif, les mêmes fonctions sont des méthodes de `Moteur` (`initialiser_coqu
 
 ## Vérification
 
-- `cargo test -p strox-wasm` : tests du module (pièces, boîtes, course, réapparition, miroir, déterminisme).
+- `cargo test -p strox-wasm` : tests du module (tampon de pièces, état de 227 octets, miroir, déterminisme) ; `cargo test -p strox-course` : pièces, boîtes, course, réapparition.
 - `cargo test -p strox-ref octets` : contre le moteur d'origine, 227 octets identiques à chaque pas sur la piste plate.
 - `cargo run -p strox-ref --release --bin octets -- --piste spa --scenario pilote` (voir le README de `strox-ref`).

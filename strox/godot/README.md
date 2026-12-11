@@ -4,7 +4,7 @@ La GDExtension de Strox : une couche fine qui expose le moteur physique à Godot
 
 - `src/sol_plat.rs` : le sol plat, la sérialisation exacte de l'état et le scénario de test, sans dépendance à Godot.
 - `src/rendu.rs` : le transform des roues et le son du moteur, sans dépendance à Godot (testés en natif).
-- `src/extension.rs` : la classe Godot `SimulationStrox` (voir « API » plus bas).
+- `src/extension.rs` : la classe Godot `SimulationStrox` (voir « API » plus bas ; sol plat ou piste `.piste` via `strox-course`).
 - `src/bin/reference.rs` : référence native. Joue le scénario avec Strox directement et écrit un fichier (par pas : l'octet des commandes, puis les 85 octets de l'état).
 
 Vérification (Godot 4.7, chemin dans la variable `GODOT`) :
@@ -48,6 +48,17 @@ Son du moteur (la boîte de vitesses du mod, `crates/goofy-logic/src/gearbox.rs`
 
 `moteur_son()` fait avancer la boîte : à appeler une fois par image (comme le jeu), pas à chaque pas. Le temps de la boîte est `numero_pas() × 0,001 s`, jamais l'horloge ; rappelée au même pas, elle rend le même son. Entrées : vitesse en km/h ; gaz = la force du moteur n'est pas nulle (« haut », ou « bas » en marche arrière) ; frein = « bas » avec le feu stop ; marche arrière = « bas » sans feu stop avec des gaz ; au sol = au moins une roue en contact ; en marche (voir ci-dessus).
 
+
+## Mode piste (étape 3)
+
+`strox-godot` dépend de `strox-course`. `SimulationStrox` a deux modes exclusifs : le sol plat (`creer_sol_plat`) et une piste (`charger_piste`) ; toutes les méthodes ci-dessus (pas, position, roues, `moteur_son`, `recommencer`...) marchent dans les deux, sur la simulation de course en mode piste.
+
+- `charger_piste(octets: PackedByteArray) -> bool` : lit un fichier `.piste` (`strox_course::fichier::lire`) et construit la course (`SimulationCourse::depuis_fichier`), voiture sur le départ. Fichier invalide : `false`, erreur en console, rien de changé.
+- `nom_piste()`, `cle_piste()` : `String` (vides sur le sol plat).
+- `prochain_point()` : nombre de points de passage franchis ; `nombre_points()` : total ; `pas_arrivee()` : pas de franchissement de la ligne, -1 si la course n'est pas finie.
+- `pieces_affichage() -> Array` : un `Dictionary` `{affichage: String, position: Vector3, rotation: Quaternion}` par pièce posée dont le type a un maillage d'affichage (`"circuits/<cle>/<cle>.glb#<Maillage>"`) ; position = tuile × 5 m, rotation = l'une des 24 orientations, comme la pose physique.
+- `pas(..., reset)` : `reset` (front montant) replace la voiture au dernier point de passage franchi, sans effet avant le premier. `recommencer()` refait la course de zéro (la simulation est reconstruite à partir du fichier).
+
 ## Vitesse
 
 Le dev du dépôt compile `strox`, `strox-course` et `goofy-logic` en `opt-level = 3` (`[profile.dev.package.*]` du `Cargo.toml` racine) pour que l'extension chargée en debug par l'éditeur tienne 1 000 pas/s en temps réel ; cela ne change pas les résultats. Le test `cargo test -p strox-godot vitesse -- --nocapture` chronomètre 10 000 pas (avec le son et les roues une fois par image).
@@ -65,3 +76,7 @@ goofy-logic ne connaît pas de matières par nom : il rend deux maillages par ci
 Scène d'essai : `godot/scenes/essai_decor.tscn` (variable exportée `cle`, ou variable d'environnement `GOOFY_DECOR`).
 
 Pas couvert : les montagnes, forêts et rochers d'`apex-scenery.js` (`scenery::build`) calculent à partir des sommets de la couronne de montagnes de PolyTrack (`Original::read` exige cette grille polaire, 7 anneaux) : sans ce maillage, impossible de les produire ; idem pour les environnements Été, Hiver, Désert et Riviera. À refaire avec un terrain propre à Godot. Monaco et les villes ont leur propre relief et n'en dépendent pas.
+
+## Test des circuits
+
+`tests/circuits.gd` (appelé en dernier par `verifier.sh`) charge chaque `godot/assets/pistes/*.piste` avec `charger_piste` (nombre de pièces affichées et de points de passage), puis, si `target/pilote-strox/<cle>.cmd` existe (commandes du pilote automatique de strox-ref : lignes `pas,haut,droite,bas,gauche,reset`, `# duree=`), les rejoue et affiche les points franchis et le pas d'arrivée. Sans pistes ou sans commandes, il le signale sans échouer ; il ne vérifie pas que le pilote arrive.

@@ -1,5 +1,5 @@
 extends Node3D
-# Scène de conduite sur le sol plat : Strox avance par pas fixes de 1 ms, découplés de l'image.
+# Scène de conduite (sol plat ; circuit.gd en dérive pour les circuits) : Strox avance par pas fixes de 1 ms, découplés de l'image.
 # Ce script lit les commandes, fait avancer la simulation et affiche (voiture, caméra, son, infos).
 
 const PAS := 0.001  # un pas de Strox = 1 ms
@@ -12,7 +12,8 @@ Gauche, droite / A, D / stick, croix : braquer
 R / A (manette) : dernier point de passage
 T / Y (manette) : recommencer
 C / B (manette) : changer de caméra
-P, Échap / Start : pause"""
+P / Start : pause
+Échap / Retour (manette) : menu"""
 
 var simulation := SimulationStrox.new()
 var reste := 0.0  # temps réel non encore joué, en secondes
@@ -22,7 +23,7 @@ var images := 0
 
 @onready var voiture: Node3D = $Voiture
 @onready var camera: Camera3D = $Camera
-@onready var sol: Node3D = $Sol
+@onready var sol: Node3D = get_node_or_null("Sol")
 @onready var moteur: AudioStreamPlayer = $Moteur
 @onready var infos: Label = $Interface/Infos
 @onready var legende: Label = $Interface/Legende
@@ -32,7 +33,7 @@ func _ready() -> void:
 	var carrosserie := OS.get_environment("GOOFY_CARROSSERIE")
 	if carrosserie == "":
 		carrosserie = CARROSSERIE_PAR_DEFAUT
-	simulation.creer_sol_plat()
+	_preparer()
 	if simulation.has_method("definir_carrosserie"):
 		simulation.definir_carrosserie(carrosserie)
 	moteur.choisir(carrosserie)
@@ -40,7 +41,20 @@ func _ready() -> void:
 	_afficher(0.0)
 
 
+# Prépare la simulation (à surcharger : circuit.gd charge une piste).
+func _preparer() -> void:
+	simulation.creer_sol_plat()
+
+
+# Texte de course ajouté en tête du HUD (vide sur le sol plat).
+func _texte_course() -> String:
+	return ""
+
+
 func _process(delta: float) -> void:
+	if Input.is_action_just_pressed("menu"):
+		get_tree().change_scene_to_file("res://scenes/menu.tscn")
+		return
 	if Input.is_action_just_pressed("pause"):
 		en_pause = not en_pause
 		moteur.mettre_en_pause(en_pause)
@@ -93,14 +107,15 @@ func _afficher(delta: float) -> void:
 	var position := simulation.position()
 	var rotation := simulation.rotation()
 	voiture.afficher(simulation)
-	sol.position = Vector3(position.x, 0.0, position.z)
+	if sol != null and sol.visible:
+		sol.position = Vector3(position.x, 0.0, position.z)
 	camera.suivre(position, rotation, delta)
 
 	var son := {}
 	if simulation.has_method("moteur_son"):
 		son = simulation.moteur_son()
 		moteur.mettre_a_jour(son)
-	var texte := "%d km/h" % roundi(simulation.vitesse_kmh())
+	var texte := _texte_course() + "%d km/h" % roundi(simulation.vitesse_kmh())
 	texte += "   rapport %s" % _rapport(son.get("rapport", 0))
 	texte += "\nCaméra : %s" % camera.nom_vue()
 	if simulation.has_method("braquage"):

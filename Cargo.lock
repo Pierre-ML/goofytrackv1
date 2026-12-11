@@ -5063,6 +5063,7 @@ dependencies = [
  "goofy-logic",
  "serde_json",
  "strox",
+ "strox-course",
 ]
 
 [[package]]

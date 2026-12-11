@@ -1,0 +1,75 @@
+[gd_scene load_steps=11 format=3]
+
+[ext_resource type="Script" path="res://scripts/circuit.gd" id="1"]
+[ext_resource type="PackedScene" path="res://scenes/voiture.tscn" id="2"]
+[ext_resource type="Script" path="res://scripts/cameras.gd" id="3"]
+[ext_resource type="Script" path="res://scripts/son_moteur.gd" id="4"]
+[ext_resource type="Shader" path="res://scripts/sol.gdshader" id="5"]
+
+[sub_resource type="ShaderMaterial" id="sol_matiere"]
+shader = ExtResource("5")
+
+[sub_resource type="PlaneMesh" id="sol_maillage"]
+material = SubResource("sol_matiere")
+size = Vector2(6000, 6000)
+
+[sub_resource type="ProceduralSkyMaterial" id="ciel_matiere"]
+
+[sub_resource type="Sky" id="ciel"]
+sky_material = SubResource("ciel_matiere")
+
+[sub_resource type="Environment" id="environnement"]
+background_mode = 2
+sky = SubResource("ciel")
+ambient_light_source = 3
+tonemap_mode = 2
+fog_enabled = true
+fog_light_color = Color(0.64, 0.74, 0.88, 1)
+fog_density = 0.0004
+
+[node name="Circuit" type="Node3D"]
+script = ExtResource("1")
+
+[node name="Sol" type="MeshInstance3D" parent="."]
+mesh = SubResource("sol_maillage")
+cast_shadow = 0
+
+[node name="Voiture" parent="." instance=ExtResource("2")]
+
+[node name="Camera" type="Camera3D" parent="."]
+script = ExtResource("3")
+
+[node name="Moteur" type="AudioStreamPlayer" parent="."]
+script = ExtResource("4")
+
+[node name="Soleil" type="DirectionalLight3D" parent="."]
+rotation_degrees = Vector3(-50, 30, 0)
+shadow_enabled = true
+directional_shadow_max_distance = 150.0
+
+[node name="Environnement" type="WorldEnvironment" parent="."]
+environment = SubResource("environnement")
+
+[node name="Interface" type="CanvasLayer" parent="."]
+
+[node name="Infos" type="Label" parent="Interface"]
+offset_left = 16.0
+offset_top = 12.0
+offset_right = 640.0
+offset_bottom = 140.0
+theme_override_font_sizes/font_size = 22
+theme_override_constants/outline_size = 6
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+
+[node name="Legende" type="Label" parent="Interface"]
+anchors_preset = 2
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = 16.0
+offset_top = -150.0
+offset_right = 800.0
+offset_bottom = -12.0
+grow_vertical = 0
+theme_override_font_sizes/font_size = 16
+theme_override_constants/outline_size = 5
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)

@@ -34,3 +34,6 @@ REFERENCE="$(cd target && pwd)/reference_sol_plat.bin"
 echo "== Test dans Godot : scénarios de strox-ref"
 DOSSIER="$(cd target/godot-scenarios/references && pwd)"
 "$GODOT" --headless --path godot -s res://tests/scenarios.gd -- "$DOSSIER"
+
+echo "== Test dans Godot : circuits (pistes .piste et, si présentes, commandes du pilote)"
+"$GODOT" --headless --path godot -s res://tests/circuits.gd -- "$RACINE/target/pilote-strox"

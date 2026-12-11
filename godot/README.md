@@ -27,7 +27,7 @@ Godot 4.7. Strox est chargé par la GDExtension `strox/godot` (`strox.gdextensio
 | Dernier point de passage | R | A (bas) |
 | Recommencer | T | Y (haut) |
 | Changer de caméra | C | B (droite) |
-| Pause | P / Échap | Start |
+| Pause | P | Start |
 
 ### Caméras (touche C : Poursuite, Large, Embarquée, TV)
 
@@ -45,3 +45,12 @@ GOOFY_CAPTURE=1 godot --path godot --write-movie <dossier>/capture.png --fixed-f
 ```
 
 Produit `capture00000000.png`, etc. (images 50, 110, 170 et 230 : une par caméra).
+
+## Circuits (étape 3)
+
+- `scenes/menu.tscn` (scène principale) : « Sol plat » et un bouton par `res://assets/pistes/*.piste` (nom lu dans l'en-tête). Navigation clavier et manette (focus). Échap (ou Retour de la manette) dans une course revient au menu ; la pause n'est plus que sur P / Start. Provisoire, avant l'interface V3.0.
+- `scenes/circuit.tscn` + `scripts/circuit.gd` (dérive de `principale.gd`, donc même boucle, conduite, caméras et son) : charge `assets/pistes/<cle>.piste` avec `charger_piste`, pose un `MeshInstance3D` par pièce (`pieces_affichage()`, chaque glb de `assets/circuits/<cle>/<cle>.glb` chargé une fois, maillage retrouvé par son nom), construit le décor avec `DecorCircuit` (le sol quadrillé reste pour Goofy Coaster, qui n'a pas de décor), puis le HUD : nom, chrono `m:ss.mmm` (`numero_pas() × 0,001 s`), points de passage franchis / total, « ARRIVÉE » avec le temps. Le moteur s'arrête à l'arrivée.
+- Paramètre `cle` (variable exportée) ; variable d'environnement `GOOFY_CIRCUIT` pour lancer un circuit directement : `GOOFY_CIRCUIT=spa godot --path godot res://scenes/circuit.tscn`.
+- Les pistes et glb sont générés (ignorés par git) : `cargo run -p strox-ref --release --bin pistes-godot -- tous`, puis `godot --headless --path godot --import`.
+- Le décor est construit de façon synchrone (0,4 à 1,2 s) ; à passer sur un thread plus tard.
+- Captures : `GOOFY_CIRCUIT=spa GOOFY_CAPTURE=1 godot --path godot res://scenes/circuit.tscn --write-movie <dossier>/c.png --fixed-fps 60 --quit-after 112` (images 50 : poursuite, 100 : large).

@@ -9,9 +9,9 @@ Consigne de départ pour la session qui fera passer le jeu sur Godot. À coller 
 GoofyTrack (dépôt `Pierre-ML/goofytrackv1`, branche `main`, Windows) est un jeu de course. Aujourd'hui :
 
 - **Le jeu tourne sur PolyTrack 0.6.3** (JS compilé, `game/base/`, distribué avec l'accord de Kodub), modifié par un mod (`game/mod/apex-*.js`) et emballé dans une app Tauri 2 avec un launcher Astro.
-- **La physique de la voiture a déjà été réécrite** : c'est **Strox** (`strox/`), en Rust, qui reproduit le moteur d'origine (Bullet btRaycastVehicle). Le jeu peut déjà l'utiliser à la place du wasm d'origine (bouton de choix en développement, clé `localStorage` `goofytrack.moteurPhysique`).
+- **La physique de la voiture a déjà été réécrite** : c'est **Strox** (`strox/`), en Rust, qui reproduit le moteur d'origine (Bullet btRaycastVehicle). Il est le seul moteur physique du jeu actuel ; le wasm d'origine ne sert plus qu'à `strox-ref` pour les comparaisons.
 - **Les calculs du mod sont déjà en Rust** dans `crates/goofy-logic` : collisions entre voitures, sable, endurance, boîte de vitesses, géométrie des décors.
-- **Le reste du code Rust** : serveur axum (`crates/goofy-server`), voiture et livrées (`crates/goofy-models`), outils de circuits (`crates/goofy-circuits`) et d'assets (`crates/goofy-assets`).
+- **Le reste du code Rust** : serveur axum (`serveur/`), voiture et livrées (`crates/goofy-models`), outils de circuits (`crates/goofy-circuits`) et d'assets (`crates/goofy-assets`).
 
 Lis d'abord `CLAUDE.md`, `docs/ARCHITECTURE.md`, `docs/PATCHNOTES.md` (la liste des fonctionnalités vues par les joueurs), `strox/moteur/README.md`, `strox/ref/REGLAGES.md` et `strox/ref/APPELS.md`.
 
@@ -40,7 +40,7 @@ Ce n'est **pas** une copie de PolyTrack : on reprend ce qui est à nous. **L'int
 - **`strox/godot`** : la GDExtension, une couche fine qui expose à Godot une simulation (créer une voiture sur une piste, faire un pas avec des commandes, lire l'état) et fait avancer Strox par pas de 1 ms, découplés de l'image affichée.
 - **`goofy-logic`** : appelé directement en Rust depuis la GDExtension, sans passer par le wasm.
 - **`goofy-models` et `goofy-circuits`** : produisent des fichiers que Godot importe (glTF, données de circuit).
-- **`goofy-server`** : on garde le serveur. Le client Godot parle le même protocole HTTP et WebSocket que les `apex-*.js` d'aujourd'hui (lis `crates/goofy-server` et `game/mod/apex-account.js`, `apex-room.js`, `apex-records.js`, `apex-rankings.js`, `apex-economy.js`, `apex-tournament.js`).
+- **`serveur/`** (crate `goofy-server`) : on garde le serveur, qui porte tout le multijoueur et les classements. Le client Godot lui parle en HTTP et WebSocket, et toute la course multijoueur passe par lui (plus de WebRTC entre joueurs) : le protocole entre joueurs est à définir dans `serveur/`. Pour le reste, lis `serveur/` et `game/mod/apex-account.js`, `apex-room.js`, `apex-records.js`, `apex-rankings.js`, `apex-economy.js`, `apex-tournament.js`.
 - **`godot/`** : le projet Godot (scènes, GDScript, ressources importées).
 
 ## Étapes
@@ -54,17 +54,22 @@ Chaque étape se termine par une vérification mesurable et un commit. Après ch
 4. **Course.** Départ, points de passage, arrivée, réapparition, chrono avec secteurs, replays (commandes enregistrées pas par pas), fantôme. Vérification : un replay rejoué donne le même temps au millième.
 5. **Systèmes du mod.** Sable, endurance, boîte de vitesses, collisions entre voitures, par `goofy-logic`. Vérification : mêmes résultats que les tests et les fichiers `parity/` de `goofy-logic`.
 6. **Interface.** Reproduire l'interface V3.0 actuelle (accueil, chrono télé avec secteurs, spectateur et replays, page de piste, classements, garage et livrées, boutique, carte du pilote, paramètres, patch notes, remerciements, mode manette) d'après la maquette Figma et `apex-theme.css`. Lance le jeu actuel (`npm run desktop:dev`) pour comparer. Vérification : chaque écran de l'inventaire existe, ressemble à celui du jeu actuel et se parcourt au clavier et à la manette.
-7. **En ligne.** Comptes, classements, records, multijoueur (codes d'invitation, rooms), spectateur, économie et boutique, tournois, en gardant `goofy-server`. Vérification : avec `cargo run -p goofy-server` en local, une course Godot enregistre un temps et deux clients Godot courent ensemble.
+7. **En ligne.** Comptes, classements, records, multijoueur (codes d'invitation, rooms), spectateur, économie et boutique, tournois, entièrement par `serveur/` (HTTP et WebSocket, y compris la course entre joueurs, à définir dans `serveur/`). Vérification : avec `cargo run -p goofy-server` en local, une course Godot enregistre un temps et deux clients Godot courent ensemble.
 8. **Éditeur de pistes** avec les pièces du jeu Godot. Vérification : une piste créée dans l'éditeur se teste, s'enregistre et se recharge.
-9. **Livraison.** Exports Windows, macOS et Linux, CI, mises à jour, reprise des sauvegardes des joueurs (profil, pièces, voitures, réglages, aujourd'hui dans le `localStorage` du jeu Tauri). Vérification : un joueur de la version Tauri retrouve son profil dans la version Godot. Ensuite seulement, et avec l'accord du propriétaire, retrait de Tauri, du launcher Astro, de `game/` et des patchs de `goofy-build`.
+9. **Livraison.** Pas de launcher : le jeu Godot démarre directement. Exports Windows, macOS et Linux, CI, mises à jour, reprise des sauvegardes des joueurs (profil, pièces, voitures, réglages, aujourd'hui dans le `localStorage` du jeu Tauri). Vérification : un joueur de la version Tauri retrouve son profil dans la version Godot. Ensuite seulement, et avec l'accord du propriétaire, retrait de Tauri, du launcher Astro, de `game/` et des patchs de `goofy-build`.
+
+## Décisions du propriétaire (étape 0)
+
+1. Godot 4.7.2 (stable), godot-rust (crate `godot`) 0.5.6.
+2. Classements : tous les temps (Tauri, Strox, Godot) vont dans les mêmes classements ; le tri se fera plus tard.
+3. Pas de convertisseur pour les pistes PolyTrack des joueurs ; l'éditeur Godot sert à les refaire.
+4. Pas de launcher : le jeu Godot démarre directement.
+5. Pas de maquette Figma : on reproduit l'interface actuelle du jeu (V3.0, `apex-theme.css` et écrans des `apex-*.js`), en comparant avec le jeu lancé.
+6. Première sortie Godot avec conduite, circuits du mod, chrono et classements ; le reste ensuite.
+7. Multijoueur et classements entièrement par le serveur Rust (plus de WebRTC entre joueurs) ; tout le code du serveur est dans `serveur/`.
+8. Deux langues (français et anglais) avec la traduction de Godot, français par défaut.
+9. L'ancien moteur physique (wasm Bullet de PolyTrack) n'est plus utilisé par le jeu : Strox est le seul moteur. `strox-ref` garde le wasm d'origine comme outil de comparaison, hors du jeu.
 
 ## Décisions à demander au propriétaire (étape 0)
 
-Pose-les en un seul message, avec des choix et ta recommandation :
-
-1. **Version de Godot** : dernière version stable de Godot 4 (vérifie laquelle avec Context7).
-2. **Classements** : les temps faits sur Godot vont-ils dans les mêmes classements que ceux de la version Tauri ? Strox n'est pas identique au bit près au moteur d'origine (quelques centimètres à un mètre d'écart sur un tour) et les pièces de piste changent : des classements séparés semblent plus justes.
-3. **Pistes PolyTrack** : on n'importe ni les pistes officielles ni les pièces de PolyTrack. Faut-il un convertisseur pour les pistes créées par les joueurs, sachant que leurs pièces n'existeront pas sous la même forme ?
-4. **Launcher** : le garder (et sous quelle forme) ou démarrer directement le jeu Godot.
-5. **Maquette Figma** : le lien et les écrans à suivre en priorité.
-6. **Périmètre de la première version Godot** : tout d'un coup, ou une première sortie avec conduite, circuits du mod, chrono et classements, le reste ensuite.
+Elles sont prises : voir « Décisions du propriétaire (étape 0) » ci-dessus.

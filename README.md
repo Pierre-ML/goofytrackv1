@@ -19,7 +19,7 @@ Le détail de chaque version est dans les [patch notes](docs/PATCHNOTES.md).
 
 **Interface « Apex »**
 - Interfaces améliorées ; depuis la 2.30, le style « Pit Wall TV » de la maquette Figma sur tous les écrans (polices Barlow, angles nets), un accueil en liste avec une colonne tournoi / amis / musique (`apex-home.js`) et un HUD de course façon télé
-- **Marché** (2.30) : les joueurs se vendent leurs pièces de coffre en Goofy Coins, 5 % de frais ; onglet Marché de la Boutique (`apex-economy.js`, `crates/goofy-server/src/market/`)
+- **Marché** (2.30) : les joueurs se vendent leurs pièces de coffre en Goofy Coins, 5 % de frais ; onglet Marché de la Boutique (`apex-economy.js`, `serveur/src/market/`)
 - Les couleurs, rayons et ombres sont des variables en tête de `apex-theme.css`.
 
 **Graphismes**
@@ -88,7 +88,7 @@ Les courses en plusieurs tours demandent un **circuit** : une piste dont la lign
 
 L'onglet **Tournois** de la sélection des pistes (à la place de l'ancien onglet Communauté) et le format des rooms Course proposent trois formes de tournoi. Gagner un tournoi compte +1 dans « Tournois gagnés » sur la carte de joueur.
 
-- **Tournoi chrono** (onglet Tournois) : un joueur choisit une piste (officielle ou du mod) et une durée de 10 minutes à 3 jours, il devient l'hôte et peut le terminer plus tôt. Chaque tour bouclé sur la piste pendant ce temps est envoyé au serveur GoofyTrack, en solo comme en room (pas les tours d'une course, partis de la grille). Le meilleur temps à la fin gagne. Le jeu du vainqueur compte la victoire dès qu'il voit le résultat ([`apex-tournament.js`](game/mod/apex-tournament.js), [`tournaments/`](crates/goofy-server/src/tournaments/)).
+- **Tournoi chrono** (onglet Tournois) : un joueur choisit une piste (officielle ou du mod) et une durée de 10 minutes à 3 jours, il devient l'hôte et peut le terminer plus tôt. Chaque tour bouclé sur la piste pendant ce temps est envoyé au serveur GoofyTrack, en solo comme en room (pas les tours d'une course, partis de la grille). Le meilleur temps à la fin gagne. Le jeu du vainqueur compte la victoire dès qu'il voit le résultat ([`apex-tournament.js`](game/mod/apex-tournament.js), [`tournaments/`](serveur/src/tournaments/)).
 - **Tournoi course** (Héberger > Course > format « Tournoi course ») : nombre de tours, tour de formation (l'hôte peut lancer la course avant que tout le monde l'ait bouclé), qualifications en **2 tentatives chronométrées** par pilote, sinon grille tirée au sort. Le premier arrivé gagne le tournoi.
 - **Tournoi endurance** (format « Endurance ») : une course de 15 à 20 minutes. Avant le départ, chacun choisit sa stratégie : **grand réservoir** (110 L, moteur bridé), **petit réservoir** (55 L, moteur à fond) ou **freins et pneus** (80 L, freins qui ne faiblissent pas, pneus qui s'usent beaucoup moins). L'accélérateur consomme l'essence, la distance, les freinages et les virages usent les pneus (la voiture tourne et freine moins bien). La voie des stands est ouverte : s'y arrêter remplit le réservoir, y rester 4 secondes change les pneus, limiteur à 80 km/h. Réservoir vide : la voiture se traîne jusqu'aux stands. Quand le temps est écoulé, chaque voiture termine en repassant la ligne ; le plus de tours gagne ([`apex-endurance.js`](game/mod/apex-endurance.js)).
 - Les tournois course et endurance demandent un circuit avec une vraie grille de départ et des stands : pour l'instant seul **Forest Speedway** (`TOURNAMENT_CIRCUITS` dans [`apex-room.js`](game/mod/apex-room.js)). Pour en ajouter un : une grille peinte (`PAINTED_GRIDS`), la position de sa voie des stands, et une seconde pièce de route sans le mur des stands (`open_road` dans [`goofy-circuits`](crates/goofy-circuits/), sa somme de contrôle dans `assets/tracks/<circuit>/checksums.json`).
@@ -156,7 +156,7 @@ Les deux clés se génèrent avec `npx tauri signer generate` (depuis la racine 
 
 ## Serveur multijoueur
 
-La partie elle-même se joue en pair-à-pair (WebRTC entre l'hôte et chaque joueur). Un serveur ne sert qu'à distribuer les codes d'invitation et à mettre en relation l'hôte et les joueurs qui le rejoignent. Le mod utilise le sien, dans [`crates/goofy-server`](crates/goofy-server/) : un petit serveur Rust (axum) qui parle le même protocole que celui de PolyTrack.
+La partie elle-même se joue en pair-à-pair (WebRTC entre l'hôte et chaque joueur). Un serveur ne sert qu'à distribuer les codes d'invitation et à mettre en relation l'hôte et les joueurs qui le rejoignent. Le mod utilise le sien, dans [`serveur`](serveur/) : un petit serveur Rust (axum) qui parle le même protocole que celui de PolyTrack.
 
 - **Codes** : six caractères (sans 0/O ni 1/I), valables tant que l'hôte reste connecté. Minuscules, espaces et tirets sont acceptés à la saisie.
 - **Liste des rooms** ([`apex-lobby.js`](game/mod/apex-lobby.js)) : le jeu qui héberge envoie toutes les 3 s, sur sa connexion au serveur, ce que la liste montre de la room (`roomInfo` : hôte, piste, mode, joueurs, phase de course, visible ou non). `GET /rooms?mod=<build>` rend les rooms visibles de ce build ; l'écran Multijoueur l'interroge toutes les 4 s et rejoint une room en remplissant son code à la place du joueur.
@@ -166,14 +166,14 @@ La partie elle-même se joue en pair-à-pair (WebRTC entre l'hôte et chaque jou
 ### Mettre le serveur en ligne (Render, gratuit)
 
 1. Poussez ce dépôt sur GitHub.
-2. Sur [render.com](https://render.com), créez un compte, puis **New > Blueprint** et choisissez le dépôt : le fichier [`render.yaml`](render.yaml) décrit le service (crate `crates/goofy-server`, offre gratuite).
+2. Sur [render.com](https://render.com), créez un compte, puis **New > Blueprint** et choisissez le dépôt : le fichier [`render.yaml`](render.yaml) décrit le service (crate `serveur`, offre gratuite).
 3. Une fois le service déployé, copiez son adresse (`https://<nom>.onrender.com/`, avec la barre oblique finale) dans `DEFAULT_SERVER_URL` de `crates/goofy-build/src/config.rs`, puis publiez une nouvelle version (voir [Publier une version](#publier-une-version)).
 
 Sur l'offre gratuite, le serveur s'endort après 15 minutes sans connexion et met jusqu'à une minute à se réveiller. Le jeu l'appelle dès son lancement pour qu'il soit prêt quand vous ouvrez le multijoueur. Une room déjà ouverte n'est pas concernée : la connexion de l'hôte le garde éveillé.
 
 ### Classements des circuits du mod
 
-Le serveur tient aussi les classements, ceux des pistes du mod comme ceux des pistes officielles ([`records/`](crates/goofy-server/src/records/)) : un record par joueur et par piste, son meilleur temps, avec le replay. Le jeu les interroge avec les mêmes requêtes que le classement de PolyTrack ; un record ne compte que s'il vient du même joueur que les précédents (signature tirée de son jeton PolyTrack).
+Le serveur tient aussi les classements, ceux des pistes du mod comme ceux des pistes officielles ([`records/`](serveur/src/records/)) : un record par joueur et par piste, son meilleur temps, avec le replay. Le jeu les interroge avec les mêmes requêtes que le classement de PolyTrack ; un record ne compte que s'il vient du même joueur que les précédents (signature tirée de son jeton PolyTrack).
 
 Sur l'offre gratuite de Render, le disque est effacé à chaque redémarrage. Pour garder les records, le serveur les écrit dans un **Gist secret** de votre compte GitHub :
 
@@ -184,7 +184,7 @@ Au démarrage, le serveur retrouve son Gist (« GoofyTrack records », fichier `
 
 ### Comptes
 
-Le serveur garde aussi la sauvegarde de chaque compte ([`accounts/`](crates/goofy-server/src/accounts/), côté jeu [`apex-account.js`](game/mod/apex-account.js)), avec le même `GITHUB_TOKEN`, dans un second Gist secret (« GoofyTrack accounts », un fichier par compte). Sans `GITHUB_TOKEN`, ils vont dans `accounts.json`. **Sur Render, sans `GITHUB_TOKEN`, les comptes sont effacés à chaque mise en veille** (la page `/health` dit où ils sont gardés).
+Le serveur garde aussi la sauvegarde de chaque compte ([`accounts/`](serveur/src/accounts/), côté jeu [`apex-account.js`](game/mod/apex-account.js)), avec le même `GITHUB_TOKEN`, dans un second Gist secret (« GoofyTrack accounts », un fichier par compte). Sans `GITHUB_TOKEN`, ils vont dans `accounts.json`. **Sur Render, sans `GITHUB_TOKEN`, les comptes sont effacés à chaque mise en veille** (la page `/health` dit où ils sont gardés).
 
 - **Mot de passe** : il ne quitte jamais le PC. Le jeu en tire deux clés (PBKDF2, 310 000 tours) : l'une chiffre la sauvegarde (AES-GCM, après compression), l'autre sert à se connecter et le serveur n'en garde qu'une empreinte (scrypt). Le serveur ne stocke donc qu'un bloc illisible, et ne peut pas réinitialiser un mot de passe.
 - **Sauvegarde** : une liste d'entrées (profil, record, piste perso, réglage), chacune avec l'heure de sa dernière modification. Une suppression reste dans la liste, pour être reportée sur les autres PC. Deux sauvegardes se fusionnent entrée par entrée : le meilleur temps pour un record, la plus récente pour le reste.
@@ -267,7 +267,7 @@ L'application de bureau (Tauri 2 et Astro) est à la racine du dépôt, le jeu e
 | `assets/images/goofytrack-logo.svg` | Logo du menu principal |
 | `assets/audio/` | Musiques du jeu, de Teknah (menus : « Vroum Vroum » et « GALACTIV » à tour de rôle ; « WAITING » au choix des pistes, « SPACING OUT » au garage, « EMPTY » à la Boutique, « RÉSULTATS » aux résultats) ; le lecteur « En cours » du menu : `apex-music.js` |
 | `assets/tracks/` | Pistes du mod (catégorie Circuits) : liste, codes, miniatures |
-| `crates/goofy-server/`, `render.yaml` | Serveur multijoueur (codes d'invitation, mise en relation, classements des pistes du mod, comptes, tournois chrono) et son déploiement sur Render |
+| `serveur/`, `render.yaml` | Serveur multijoueur (codes d'invitation, mise en relation, classements des pistes du mod, comptes, tournois chrono) et son déploiement sur Render |
 
 ## Licence
 

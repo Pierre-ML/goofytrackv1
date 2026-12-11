@@ -24,7 +24,7 @@ Ce n'est **pas** une copie de PolyTrack : on reprend ce qui est à nous. **L'int
 ## Règles
 
 - **Ne jamais décompiler ni désassembler** `game/base/` (bundles JS, `goofytrack_physics.wasm`). Les scripts du mod (`game/mod/`) et tout le Rust du dépôt sont à nous : on peut les lire et les reprendre.
-- **Ne rien importer de `game/base/` dans Godot** : ni modèles, ni textures, ni sons, ni polices, ni pistes officielles, ni maillages des pièces. Tout vient du mod, des crates ou est fait pour Godot.
+- **Ne rien importer de `game/base/` dans Godot** : ni modèles, ni textures, ni sons, ni polices, ni pistes officielles, ni maillages des pièces. Tout vient du mod, des crates ou est fait pour Godot. Exception (décision 10) : le placement des pièces des 17 pistes officielles est lu dans leurs `.track` ; seul le tracé est repris, jamais un maillage, une texture ni un son.
 - **Strox ne change pas de comportement.** Ne modifie pas la physique de `strox/moteur` pour Godot. Si quelque chose manque (API, accès), ajoute-le sans changer le résultat d'un pas. `cargo test -p strox -p strox-ref -p strox-wasm` et `cargo run -p strox-ref --release --bin comparer -- --piste plate` doivent rester identiques.
 - **Le jeu actuel continue de marcher pendant tout le passage.** Le projet Godot vit à part (dossier `godot/` et crates nouveaux) ; on ne casse ni `npm run desktop:dev`, ni la CI, ni les releases Tauri. On ne retire Tauri et `game/` qu'à la fin, quand le jeu Godot fait tout, et seulement après accord du propriétaire.
 - **Logique en Rust, présentation en Godot.** Les règles de course, les calculs et les formats de données vont dans des crates Rust testés ; les scripts Godot (GDScript) affichent, lisent les commandes et appellent le Rust.
@@ -69,6 +69,7 @@ Chaque étape se termine par une vérification mesurable et un commit. Après ch
 7. Multijoueur et classements entièrement par le serveur Rust (plus de WebRTC entre joueurs) ; tout le code du serveur est dans `serveur/`.
 8. Deux langues (français et anglais) avec la traduction de Godot, français par défaut.
 9. L'ancien moteur physique (wasm Bullet de PolyTrack) n'est plus utilisé par le jeu : Strox est le seul moteur. `strox-ref` garde le wasm d'origine comme outil de comparaison, hors du jeu.
+10. Les 17 pistes officielles de PolyTrack (`game/base/tracks/official/*.track` : summer1 à 7, winter1 à 5, desert1 à 5) sont reprises dans Godot avec leur tracé inchangé (placement des pièces lu dans les `.track`). Leurs pièces sont refaites par notre code aux mêmes dimensions (aucun maillage, texture ni son de `game/base`), et le décor autour (terrain, montagnes) est refait pour Godot. Les 70 pistes de la communauté ne sont pas reprises. Inventaire des pièces : `docs/GODOT-PISTES.md`, section « Pistes officielles de PolyTrack ».
 
 ## Décisions à demander au propriétaire (étape 0)
 

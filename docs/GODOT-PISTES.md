@@ -1,4 +1,4 @@
-# Pistes pour Godot : inventaire des pièces des 8 circuits du mod
+# Pistes pour Godot : inventaire des pièces des 8 circuits du mod et des 17 pistes officielles
 
 Inventaire de l'étape 3 de `docs/PASSAGE-GODOT.md`. Les chiffres viennent du décodage réel des fichiers `assets/tracks/*.track`, sans lire `game/base/`.
 
@@ -150,3 +150,228 @@ Construction du monde d'une voiture, dans l'ordre : une pièce = un objet de col
   Je n'ai pas de chiffre de fréquentation par circuit : la priorité donnée ici est celle de l'ordre de dépendance dans Killer Loop.
 - **Montagne** : oui pour 7 circuits sur 8 (tous sauf Forest) ; elle est générée par code (`build_mountain_mesh`, table fixe) à partir de la boîte des tuiles, à refaire dans le crate de logique de course et à fournir à Strox pour que les trajectoires restent identiques.
 - Vérification par le pilote automatique : les circuits Spa et Monaco GP ont déjà des tours enregistrés dans `strox/ref/courses/` (arrivée en 290,585 s et 169,626 s, 4 points de passage). Les autres circuits n'ont pas été rejoués dans cette session.
+
+## Pistes officielles de PolyTrack
+
+Décision 10 du propriétaire (`docs/PASSAGE-GODOT.md`) : les 17 pistes officielles (`game/base/tracks/official/*.track` : `summer1` à `summer7`, `winter1` à `winter5`, `desert1` à `desert5`) sont reprises dans Godot avec leur tracé inchangé, c'est-à-dire le placement des pièces lu dans les `.track`. Leurs pièces sont refaites par notre code aux mêmes dimensions (aucun maillage, texture ni son de `game/base/`). Le décor autour (terrain, montagnes) est refait pour Godot. Les 70 pistes de la communauté ne sont pas reprises.
+
+Cette section est l'inventaire des pièces à refaire. Seuls les fichiers `.track` (placement) et les mesures de la physique sont utilisés : aucune lecture des bundles JS ni du wasm de `game/base/`.
+
+### Méthode
+
+Même méthode qu'en tête de ce document : un petit programme Rust temporaire hors du dépôt (aucun code ajouté), qui dépend de `polysim` (`strox/ref/vendor/polysim`) par chemin et qui inclut `simulation/track.rs` comme le fait `strox/ref/src/pistes_mod.rs`. Pour chacune des 17 pistes : `decode_track` (environnement, `sun_dir`, tuiles, rotations, ordres de points de passage) et `build_mountain_mesh` (montagne). Pour chaque identifiant de pièce : `data_reader::assets()` donne les triangles de collision d'origine, le détecteur et le décalage de départ ; les boîtes sont les boîtes englobantes de ces triangles, et les « formes » sont déduites des mesures (profil de hauteur du dessus relevé par cellules de 2,5 m, nombre de triangles, boîte). Commande : `CARGO_TARGET_DIR=<repo>/target cargo run --release -j 2` dans le projet temporaire. Le même décodage se refait avec `cargo run -p strox-ref --release --bin octets -- --piste summer1 --scenario pilote` (le nom sans extension est cherché dans `game/base/tracks/official/`).
+
+Repère et conventions (identiques aux pièces de Killer Loop, voir la section 2) : la grille fait 5 m par tuile ; une pièce standard fait 20 x 20 m (4 x 4 tuiles) au sol, son origine est au centre de sa boîte au sol ; les pièces hautes montent par pas de 5 m (une tuile). Les routes ont une surface plate à 0,2 m (0,21) et des murs de 0,9 m ; les dimensions « en tuiles » sont `(max - min) / 5`. Les pièces sont posées avec 1 des 24 orientations (axe + rotation, voir `PieceFichier`) ; les boîtes ci-dessous sont dans le repère de la pièce, avant rotation.
+
+Total : 35 540 pièces posées pour 129 types différents (4 déjà refaits : 10, 11, 12, 65 ; les 6 de `goofy-pieces` sont 10, 11, 12, 65, 74, 91, mais 74 et 91 ne sont posés que dans Killer Loop). **Il reste 125 types à refaire.** Quatre pièces font à elles seules 25 484 des 35 540 poses (29 : 19 330 exemplaires, 20 : 2 739, 25 : 1 828, 71 : 1 587) : la moitié des types sont des formes très simples. Aucune des 17 pistes n'utilise de boucle : les « boucles et murs » demandés se limitent aux quarts-de-pipe et aux murs latéraux hauts de la famille F5.
+
+### Par piste
+
+| Piste | Environnement | Pièces posées | Types | Blocs de point de passage (ordres distincts) | Identifiants utilisés |
+|---|---|---|---|---|---|
+| `summer1.track` | Summer (sun_dir 28) | 679 | 32 | 3 (3) | 0, 2, 4, 5, 6, 8, 9, 10, 12, 13, 14, 17, 18, 19, 20, 21, 25, 26, 27, 29, 33, 35, 39, 42, 52, 53, 65, 68, 71, 94, 97, 168 |
+| `summer2.track` | Summer (sun_dir 28) | 1087 | 41 | 2 (2) | 0, 2, 5, 6, 7, 9, 10, 12, 19, 20, 21, 23, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 45, 58, 59, 68, 71, 77, 85, 86, 87, 88, 94, 104, 107, 113, 115, 180, 181, 182, 183 |
+| `summer3.track` | Summer (sun_dir 28) | 1422 | 41 | 5 (3) | 0, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 45, 48, 52, 68, 71, 85, 86, 114, 168 |
+| `summer4.track` | Summer (sun_dir 28) | 3392 | 51 | 4 (4) | 0, 5, 6, 7, 8, 10, 11, 12, 13, 14, 17, 18, 19, 20, 21, 23, 25, 26, 28, 29, 33, 35, 37, 38, 39, 42, 45, 52, 53, 58, 59, 61, 68, 71, 72, 73, 77, 85, 86, 96, 97, 101, 102, 130, 145, 146, 147, 150, 151, 152, 168 |
+| `summer5.track` | Summer (sun_dir 28) | 2947 | 55 | 8 (8) | 0, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 25, 26, 29, 31, 32, 33, 34, 35, 36, 37, 38, 39, 41, 52, 53, 55, 58, 59, 62, 63, 64, 68, 71, 73, 77, 85, 86, 94, 101, 115, 116, 130, 168, 171 |
+| `summer6.track` | Summer (sun_dir 28) | 1123 | 55 | 10 (9) | 0, 4, 5, 7, 9, 10, 11, 19, 20, 21, 23, 25, 26, 27, 28, 29, 30, 31, 32, 34, 37, 38, 39, 41, 44, 45, 52, 53, 55, 58, 59, 61, 62, 64, 66, 68, 69, 70, 71, 72, 75, 76, 85, 86, 101, 113, 115, 116, 145, 146, 151, 164, 168, 183, 184 |
+| `summer7.track` | Summer (sun_dir 28) | 2080 | 36 | 5 (4) | 0, 5, 6, 7, 10, 12, 25, 29, 30, 31, 32, 33, 34, 35, 36, 41, 42, 50, 51, 52, 53, 58, 59, 61, 62, 63, 66, 67, 68, 71, 75, 77, 85, 87, 88, 115 |
+| `winter1.track` | Winter (sun_dir 28) | 676 | 30 | 2 (2) | 0, 5, 8, 10, 11, 12, 13, 14, 17, 22, 24, 25, 26, 27, 28, 29, 33, 35, 52, 53, 55, 59, 62, 68, 71, 77, 78, 85, 97, 165 |
+| `winter2.track` | Winter (sun_dir 28) | 3331 | 27 | 2 (2) | 0, 7, 19, 20, 21, 22, 23, 25, 26, 28, 29, 33, 34, 35, 42, 52, 53, 55, 59, 62, 68, 71, 77, 78, 85, 86, 92 |
+| `winter3.track` | Winter (sun_dir 28) | 2587 | 40 | 5 (5) | 0, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 17, 18, 19, 20, 21, 23, 25, 29, 30, 31, 32, 33, 35, 37, 41, 42, 44, 45, 50, 52, 53, 55, 71, 85, 86, 88, 101, 114, 115 |
+| `winter4.track` | Winter (sun_dir 28) | 1366 | 40 | 4 (4) | 0, 6, 7, 8, 10, 14, 18, 19, 20, 21, 25, 26, 28, 29, 31, 32, 33, 35, 45, 50, 52, 53, 54, 55, 62, 68, 71, 75, 77, 83, 85, 86, 88, 92, 98, 101, 113, 142, 144, 151 |
+| `winter5.track` | Winter (sun_dir 76) | 2622 | 48 | 2 (2) | 0, 5, 8, 10, 19, 20, 21, 25, 26, 28, 29, 31, 32, 35, 41, 45, 50, 52, 53, 58, 59, 68, 71, 72, 76, 77, 88, 101, 107, 108, 113, 114, 115, 142, 143, 144, 159, 163, 166, 167, 168, 170, 171, 173, 174, 175, 176, 188 |
+| `desert1.track` | Desert (sun_dir 28) | 2051 | 42 | 3 (3) | 0, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12, 19, 20, 21, 22, 23, 25, 26, 29, 30, 31, 32, 36, 37, 38, 39, 45, 48, 50, 51, 52, 58, 59, 68, 71, 77, 101, 108, 113, 115, 130, 168 |
+| `desert2.track` | Desert (sun_dir 28) | 2230 | 45 | 4 (4) | 0, 2, 3, 4, 5, 6, 7, 9, 10, 12, 19, 20, 21, 22, 25, 26, 28, 29, 31, 32, 33, 35, 45, 46, 50, 52, 53, 55, 58, 59, 62, 68, 71, 73, 77, 83, 85, 86, 101, 102, 106, 114, 115, 119, 168 |
+| `desert3.track` | Desert (sun_dir 127) | 2831 | 38 | 2 (1) | 0, 7, 19, 20, 21, 22, 23, 25, 29, 30, 31, 32, 33, 35, 38, 45, 50, 53, 54, 55, 56, 58, 59, 61, 62, 71, 73, 76, 77, 85, 88, 92, 101, 108, 114, 151, 152, 155 |
+| `desert4.track` | Desert (sun_dir 28) | 2162 | 43 | 3 (3) | 9, 10, 11, 12, 14, 18, 19, 20, 21, 22, 23, 25, 26, 29, 30, 32, 33, 34, 35, 41, 52, 53, 55, 58, 61, 62, 68, 71, 75, 78, 85, 86, 87, 88, 93, 94, 96, 97, 101, 107, 108, 111, 145 |
+| `desert5.track` | Desert (sun_dir 23) | 2954 | 61 | 5 (4) | 0, 5, 6, 7, 8, 9, 10, 12, 19, 20, 21, 25, 26, 27, 28, 29, 30, 31, 32, 33, 35, 38, 45, 50, 52, 53, 55, 58, 59, 62, 66, 68, 71, 73, 75, 77, 85, 87, 88, 101, 108, 111, 142, 144, 145, 146, 147, 148, 149, 150, 151, 152, 156, 164, 165, 166, 167, 168, 169, 176, 177 |
+
+Notes : chaque piste a une seule pièce de départ (ids 5, 92 ou 93). Les ids de point de passage reconnus par le décodeur sont 52, 65, 75, 77 et ceux d'arrivée 6, 74, 76, 78. Un « bloc de point de passage » est une pièce portant un ordre ; plusieurs blocs peuvent partager le même ordre (rangée de portiques côte à côte).
+
+### Par identifiant de pièce
+
+Union des 17 pistes, plus les 2 ids déjà refaits mais absents des officielles (74 et 91). « Utilisations » = nombre de pièces posées sur les 17 pistes (et nombre de pistes). Pistes : S = summer, W = winter, D = desert (S1 = `summer1`). Boîte « en tuiles » : largeur x hauteur x profondeur. Les x, y, z sont en mètres, dans le repère de la pièce. Détecteur : genre 0 = point de passage, 1 = arrivée ; centre et taille en mètres (taille = côtés entiers). Décalage de départ : position de la voiture par rapport à l'origine de la pièce. Famille : voir plus bas.
+
+| Id | État | Famille | Utilisations | Pistes | Triangles | Boîte (tuiles) | Boîte (m) | Détecteur | Décalage de départ | Forme déduite |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 0 | à refaire | F2 | 238 (16 p.) | S1 S2 S3 S4 S5 S6 S7 W1 W2 W3 W4 W5 D1 D2 D3 D5 | 132 | 2,63 x 0,19 x 4 | x -6,57..6,57, y 0..0,94, z -10..10 | - | - | Route droite de 20 m, largeur 13,1 m, surface plate à 0,2 m, murs de 0,9 m des deux côtés |
+| 2 | à refaire | F3a | 7 (5 p.) | S1 S2 S3 D1 D2 | 584 | 2,63 x 1,19 x 4 | x -6,57..6,57, y 0..5,94, z -10..10 | - | - | Pente de 20 m à murs des deux côtés, profil en courbe, de 0,2 à 4,6 m (hauteur max 5,9 m avec les murs) |
+| 3 | à refaire | F3a | 6 (3 p.) | S3 D1 D2 | 584 | 2,63 x 1,19 x 4 | x -6,57..6,57, y 0..5,94, z -10..10 | - | - | Pente de 20 m à murs des deux côtés, profil inverse, de 0,8 à 5,2 m |
+| 4 | à refaire | F3a | 13 (6 p.) | S1 S3 S5 S6 D1 D2 | 132 | 2,63 x 2,19 x 4 | x -6,57..6,57, y 0..10,94, z -10..10 | - | - | Pente raide de 20 m à murs des deux côtés, de 0,8 à 9,6 m (hauteur max 10,9 m) |
+| 5 | à refaire | F1 | 13 (13 p.) | S1 S2 S3 S4 S5 S6 S7 W1 W3 W5 D1 D2 D5 | 156 | 2,63 x 0,19 x 4 | x -6,57..6,57, y 0..0,94, z -10..10 | - | (0; 0,35; 1,35) | Départ : même forme que 0 (156 triangles), voiture posée en (0 ; 0,35 ; 1,35) |
+| 6 | à refaire | F1 | 12 (11 p.) | S1 S2 S3 S4 S5 S7 W3 W4 D1 D2 D5 | 334 | 2,63 x 0,98 x 4 | x -6,57..6,57, y 0..4,91, z -10..10 | genre 1, centre (0; 2,2; 0), taille (10,5; 3,8; 2) | - | Arrivée sur route étroite (forme de 0 plus un portique à 4,9 m), détecteur arrivée |
+| 7 | à refaire | F2 | 39 (13 p.) | S2 S3 S4 S5 S6 S7 W2 W3 W4 D1 D2 D3 D5 | 132 | 4 x 0,19 x 4 | x -10..10, y 0..0,94, z -10..10 | - | - | Tuile de 20 x 20 m, surface plate à 0,2 m, les deux coins du bord +z arrondis (murs de 0,9 m), sans mur sur les côtés |
+| 8 | à refaire | F2 | 18 (10 p.) | S1 S3 S4 S5 W1 W3 W4 W5 D1 D5 | 132 | 3,31 x 0,19 x 4 | x -6,57..10, y 0..0,94, z -10..10 | - | - | Tuile de 20 m, mur de 0,9 m côté -x, coin arrondi côté +x/+z, plate à 0,2 m |
+| 9 | à refaire | F2 | 17 (9 p.) | S1 S2 S3 S5 S6 W3 D2 D4 D5 | 132 | 3,31 x 0,19 x 4 | x -10..6,57, y 0..0,94, z -10..10 | - | - | Symétrique de 8 : mur côté +x, coin arrondi côté -x/+z |
+| 10 | fait | F2 | 441 (15 p.) | S1 S2 S3 S4 S5 S6 S7 W1 W3 W4 W5 D1 D2 D4 D5 | 72 | 3,31 x 0,19 x 4 | x -10..6,57, y 0..0,94, z -10..10 | - | - | Route droite de 20 m à surface plate 0,2 m, mur de 0,9 m sur un seul côté (+x), côté -x ouvert (fait) |
+| 11 | fait | F2 | 27 (8 p.) | S3 S4 S5 S6 W1 W3 D1 D4 | 76 | 4 x 0,19 x 4 | x -10..10, y 0..0,94, z -10..10 | - | - | Tuile pleine de 20 x 20 m, plate à 0,2 m, un coin arrondi (+x/+z) (fait) |
+| 12 | fait | F2 | 51 (12 p.) | S1 S2 S3 S4 S5 S7 W1 W3 D1 D2 D4 D5 | 112 | 3,31 x 0,19 x 3,31 | x -6,57..10, y 0..0,94, z -6,57..10 | - | - | Angle droit : route de 13,1 m en L, murs de 0,9 m sur -x et -z, coin intérieur plein (fait) |
+| 13 | à refaire | F3a | 10 (6 p.) | S1 S3 S4 S5 W1 W3 | 370 | 3,31 x 1,19 x 4 | x -6,57..10, y 0..5,94, z -10..10 | - | - | Pente de 20 m, route 13,1 m avec murs 0,9 m, profil en courbe : monte de 0,2 à 4,6 m en -z (mur +x seulement) |
+| 14 | à refaire | F3a | 13 (8 p.) | S1 S3 S4 S5 W1 W3 W4 D4 | 370 | 3,31 x 1,19 x 4 | x -10..6,57, y 0..5,94, z -10..10 | - | - | Symétrique de 13 (mur -x seulement) |
+| 15 | à refaire | F3a | 4 (2 p.) | S3 S5 | 374 | 3,31 x 1,19 x 4 | x -6,57..10, y 0..5,94, z -10..10 | - | - | Pente de 20 m en courbe inverse de 13 : de 0,8 à 5,2 m (mur +x), 374 triangles |
+| 16 | à refaire | F3a | 4 (2 p.) | S3 S5 | 374 | 3,31 x 1,19 x 4 | x -10..6,57, y 0..5,94, z -10..10 | - | - | Symétrique de 15 (mur -x) |
+| 17 | à refaire | F3a | 16 (6 p.) | S1 S3 S4 S5 W1 W3 | 58 | 3,31 x 2,19 x 4 | x -6,57..10, y 0..10,94, z -10..10 | - | - | Pente raide de 20 m, de 0,8 à 9,6 m, un côté, 58 triangles (version simple de 4) |
+| 18 | à refaire | F3a | 18 (7 p.) | S1 S3 S4 S5 W3 W4 D4 | 58 | 3,31 x 2,19 x 4 | x -10..6,57, y 0..10,94, z -10..10 | - | - | Symétrique de 17 |
+| 19 | à refaire | F4 | 429 (15 p.) | S1 S2 S3 S4 S5 S6 W2 W3 W4 W5 D1 D2 D3 D4 D5 | 28 | 0,6 x 1 x 0,6 | x -1,5..1,5, y 0..5, z -1,5..1,5 | - | - | Poteau 3 x 3 m, 5 m de haut, 28 triangles, dessus à 5 m |
+| 20 | à refaire | F4 | 2739 (15 p.) | S1 S2 S3 S4 S5 S6 W2 W3 W4 W5 D1 D2 D3 D4 D5 | 12 | 0,4 x 1 x 0,4 | x -1..1, y 0..5, z -1..1 | - | - | Poteau 2 x 2 m, 5 m de haut, 12 triangles (boîte), 2739 exemplaires : le plus simple |
+| 21 | à refaire | F4 | 624 (15 p.) | S1 S2 S3 S4 S5 S6 W2 W3 W4 W5 D1 D2 D3 D4 D5 | 28 | 0,6 x 1 x 0,6 | x -1,5..1,5, y 0..5, z -1,5..1,5 | - | - | Poteau 3 x 3 m, 5 m de haut, dessus à 0,5 m, 28 triangles (pied de poteau) |
+| 22 | à refaire | F4 | 142 (7 p.) | S5 W1 W2 D1 D2 D3 D4 | 44 | 0,6 x 1 x 0,6 | x -1,5..1,5, y 0..5, z -1,5..1,5 | - | - | Poteau 3 x 3 m, 5 m de haut avec 44 triangles (dessus à 5 m, chanfreins) |
+| 23 | à refaire | F2 | 39 (9 p.) | S2 S4 S5 S6 W2 W3 D1 D3 D4 | 38 | 4 x 1 x 4 | x -10..10, y 0..5, z -10..10 | - | - | Dalle de 20 x 20 m à 0,2 m avec un petit relief central à 0,7 m, hauteur max 5 m (38 triangles) |
+| 24 | à refaire | F2 | 4 (1 p.) | W1 | 54 | 4 x 1 x 4 | x -10..10, y 0..5, z -10..10 | - | - | Dalle 20 x 20 m à 0,2 m avec un bloc central de 5 x 5 m jusqu'à 5 m (54 triangles) |
+| 25 | à refaire | F2 | 1828 (17 p.) | S1 S2 S3 S4 S5 S6 S7 W1 W2 W3 W4 W5 D1 D2 D3 D4 D5 | 12 | 4 x 0,04 x 4 | x -10..10, y 0..0,21, z -10..10 | - | - | Dalle plate 20 x 20 m, surface à 0,2 m, 12 triangles |
+| 26 | à refaire | F4 | 481 (14 p.) | S1 S2 S3 S4 S5 S6 W1 W2 W4 W5 D1 D2 D4 D5 | 44 | 4 x 1 x 0,2 | x -10..10, y 0..5, z 9..10 | - | - | Mur de 20 x 5 m, 1 m d'épaisseur, au bord +z (44 triangles) |
+| 27 | à refaire | F4 | 22 (6 p.) | S1 S2 S3 S6 W1 D5 | 76 | 4 x 1 x 4 | x -10..10, y 0..5, z -10..10 | - | - | Enceinte 20 x 20 m, 5 m de haut, parois sans dessus (76 triangles, déduit) |
+| 28 | à refaire | F4 | 85 (10 p.) | S2 S3 S4 S6 W1 W2 W4 W5 D2 D5 | 28 | 0,2 x 1 x 0,2 | x 9..10, y 0..5, z 9..10 | - | - | Poteau d'angle 1 x 1 m, 5 m de haut, coin +x/+z (28 triangles) |
+| 29 | à refaire | F4 | 19330 (17 p.) | S1 S2 S3 S4 S5 S6 S7 W1 W2 W3 W4 W5 D1 D2 D3 D4 D5 | 12 | 4 x 1 x 4 | x -10..10, y 0..5, z -10..10 | - | - | Bloc plein de 20 x 5 x 20 m (12 triangles), 19 330 exemplaires : la pièce la plus utilisée |
+| 30 | à refaire | F5 | 160 (9 p.) | S2 S3 S6 S7 W3 D1 D3 D4 D5 | 392 | 4 x 4 x 4 | x -10..10, y 0..20, z -10..10 | - | - | Quart-de-pipe de 20 m, mur courbe de 0,7 à 20 m de haut en -z, 392 triangles |
+| 31 | à refaire | F4 | 2214 (12 p.) | S2 S3 S5 S6 S7 W3 W4 W5 D1 D2 D3 D5 | 20 | 4 x 1 x 0,04 | x -10..10, y 0..5, z -10..-9,79 | - | - | Panneau vertical de 20 x 5 m, 0,2 m d'épaisseur, au bord -z (20 triangles) |
+| 32 | à refaire | F5 | 273 (13 p.) | S2 S3 S5 S6 S7 W3 W4 W5 D1 D2 D3 D4 D5 | 392 | 4 x 4 x 4 | x -10..10, y 0..20, z -10..10 | - | - | Quart-de-pipe de 20 m, courbe inverse de 30 (de 13,7 à 0,3 m), 392 triangles |
+| 33 | à refaire | F3b | 238 (14 p.) | S1 S2 S3 S4 S5 S7 W1 W2 W3 W4 D2 D3 D4 D5 | 164 | 4 x 1,04 x 4 | x -10..10, y 0..5,21, z -10..10 | - | - | Pente pleine largeur 20 m, de 0,2 à 4,6 m, 164 triangles |
+| 34 | à refaire | F3b | 55 (7 p.) | S2 S3 S5 S6 S7 W2 D4 | 164 | 4 x 1,04 x 4 | x -10..10, y 0..5,21, z -10..10 | - | - | Pente pleine largeur 20 m, de 0,8 à 5,2 m (courbe inverse), 164 triangles |
+| 35 | à refaire | F3b | 694 (14 p.) | S1 S3 S4 S5 S7 W1 W2 W3 W4 W5 D2 D3 D4 D5 | 12 | 4 x 2,04 x 4 | x -10..10, y 0..10,21, z -10..10 | - | - | Pente pleine largeur 20 m, de 0,8 à 9,6 m, 12 triangles |
+| 36 | à refaire | F2 | 5 (3 p.) | S5 S7 D1 | 1368 | 7,31 x 0,19 x 7,31 | x -6,57..30, y 0..0,94, z -26,57..10 | - | - | Virage à angle droit large, rayon de 30 m (boîte 36,6 x 36,6 m), route 13,1 m murs 0,9 m |
+| 37 | à refaire | F2 | 9 (5 p.) | S4 S5 S6 W3 D1 | 2264 | 11,31 x 0,19 x 11,31 | x -6,57..50, y 0..0,94, z -46,57..10 | - | - | Virage à angle droit large, rayon de 50 m (boîte 56,6 x 56,6 m), 2264 triangles |
+| 38 | à refaire | F3a | 7 (6 p.) | S4 S5 S6 D1 D3 D5 | 1144 | 2,63 x 2,19 x 8 | x -6,57..6,57, y 0..10,94, z -30..10 | - | - | Longue pente de 40 m, route 13,1 m murs des deux côtés, de 0,2 à 10 m en -z (courbe) |
+| 39 | à refaire | F3a | 5 (5 p.) | S1 S4 S5 S6 D1 | 1144 | 2,63 x 2,19 x 8 | x -6,57..6,57, y 0..10,94, z -10..30 | - | - | Longue pente de 40 m, route 13,1 m murs des deux côtés, de 0,8 à 10,9 m en +z (courbe) |
+| 41 | à refaire | F2 | 7 (6 p.) | S5 S6 S7 W3 W5 D4 | 1928 | 6,63 x 0,19 x 12 | x -26,57..6,57, y 0..0,94, z -50..10 | - | - | Chicane en S de 60 m de long et 20 m de décalage latéral vers -x, 1928 triangles |
+| 42 | à refaire | F2 | 5 (5 p.) | S1 S4 S7 W2 W3 | 1928 | 6,63 x 0,19 x 12 | x -6,57..26,57, y 0..0,94, z -50..10 | - | - | Symétrique de 41 (décalage vers +x) |
+| 44 | à refaire | F2 | 2 (2 p.) | S6 W3 | 252 | 4 x 0,19 x 4 | x -10..10, y 0..0,94, z -10..10 | - | - | Tuile arrondie de 20 x 20 m, quatre coins arrondis, plate à 0,2 m (252 triangles) |
+| 45 | à refaire | F4 | 484 (11 p.) | S2 S3 S4 S6 W3 W4 W5 D1 D2 D3 D5 | 36 | 0,4 x 1 x 2,2 | x -1..1, y 0..5, z -10..1 | - | - | Poteau en L 2 x 2 m sur 11 m, 5 m de haut (36 triangles) |
+| 46 | à refaire | F4 | 1 (1 p.) | D2 | 44 | 2,2 x 1 x 2,2 | x -1..10, y 0..5, z -10..1 | - | - | Poteau en L, 11 x 11 m (x -1..10, z -10..1), 5 m de haut, 44 triangles |
+| 48 | à refaire | F4 | 2 (2 p.) | S3 D1 | 60 | 4 x 1 x 4 | x -10..10, y 0..5, z -10..10 | - | - | Bloc 20 x 5 x 20 m de 60 triangles, parois seulement (déduit) |
+| 50 | à refaire | F4 | 142 (8 p.) | S7 W3 W4 W5 D1 D2 D3 D5 | 132 | 4 x 1 x 4 | x -10..10, y 0..5, z -10..10 | - | - | Bloc 20 x 5 x 20 m de 132 triangles, parois seulement (déduit) |
+| 51 | à refaire | F5 | 4 (2 p.) | S7 D1 | 2176 | 4 x 4 x 4 | x -10..10, y 0..20, z -10..10 | - | - | Quart de dôme de 20 x 20 m, de 0 à 20 m de haut, 2176 triangles |
+| 52 | à refaire | F1 | 39 (15 p.) | S1 S3 S4 S5 S6 S7 W1 W2 W3 W4 W5 D1 D2 D4 D5 | 180 | 2,63 x 0,98 x 4 | x -6,57..6,57, y 0..4,91, z -10..10 | genre 0, centre (0; 2,2; 0), taille (10,5; 3,8; 1) | - | Point de passage sur route étroite 13,1 m (route 0 plus portique à 4,9 m), détecteur genre 0 |
+| 53 | à refaire | F3c | 1097 (14 p.) | S1 S4 S5 S6 S7 W1 W2 W3 W4 W5 D2 D3 D4 D5 | 8 | 4 x 1 x 4 | x -10..10, y 0..5, z -10..10 | - | - | Triangle plein 20 x 20 m de 5 m de haut (diagonale, moitié de 29), 8 triangles |
+| 54 | à refaire | F3c | 51 (2 p.) | W4 D3 | 8 | 2 x 1 x 4 | x -10..0, y 0..5, z -10..10 | - | - | Demi-triangle (x -10..0) de 5 m de haut, 8 triangles |
+| 55 | à refaire | F3c | 91 (10 p.) | S5 S6 W1 W2 W3 W4 D2 D3 D4 D5 | 8 | 4 x 0,04 x 4 | x -10..10, y 0..0,21, z -10..10 | - | - | Triangle plat à 0,2 m, moitié de 25, 8 triangles |
+| 56 | à refaire | F3c | 3 (1 p.) | D3 | 8 | 2 x 0,04 x 4 | x -10..0, y 0..0,21, z -10..10 | - | - | Demi-triangle plat à 0,2 m (x -10..0), 8 triangles |
+| 58 | à refaire | F4 | 76 (11 p.) | S2 S4 S5 S6 S7 W5 D1 D2 D3 D4 D5 | 128 | 4 x 1 x 0,04 | x -10..10, y 0..5, z -10..-9,79 | - | - | Panneau vertical de 20 x 5 m, 0,2 m d'épaisseur, bord -z, 128 triangles (ouvertures) |
+| 59 | à refaire | F4 | 99 (12 p.) | S2 S4 S5 S6 S7 W1 W2 W5 D1 D2 D3 D5 | 128 | 4 x 1 x 0,04 | x -10..10, y 0..5, z -10..-9,79 | - | - | Symétrique de 58 (128 triangles) |
+| 61 | à refaire | F4 | 15 (5 p.) | S4 S6 S7 D3 D4 | 92 | 4 x 1 x 0,04 | x -10..10, y 0..5, z -10..-9,79 | - | - | Panneau vertical de 20 x 5 m, 92 triangles |
+| 62 | à refaire | F4 | 40 (10 p.) | S5 S6 S7 W1 W2 W4 D2 D3 D4 D5 | 92 | 4 x 1 x 0,04 | x -10..10, y 0..5, z -10..-9,79 | - | - | Panneau vertical de 20 x 5 m, 92 triangles (symétrique de 61) |
+| 63 | à refaire | F4 | 11 (2 p.) | S5 S7 | 104 | 4 x 1 x 0,04 | x -10..10, y 0..5, z -10..-9,79 | - | - | Panneau vertical de 20 x 5 m, 104 triangles |
+| 64 | à refaire | F4 | 8 (2 p.) | S5 S6 | 92 | 4 x 1 x 0,04 | x -10..10, y 0..5, z -10..-9,79 | - | - | Panneau vertical de 20 x 5 m, 92 triangles (symétrique de 63) |
+| 65 | fait | F1 | 1 (1 p.) | S1 | 180 | 6,63 x 0,98 x 4 | x -6,57..26,57, y 0..4,91, z -10..10 | genre 0, centre (10; 2,2; 0), taille (30,6; 3,8; 1) | - | Point de passage large (portique), x -6,57..26,57 (fait) |
+| 66 | à refaire | F3c | 17 (3 p.) | S6 S7 D5 | 20 | 4 x 0,04 x 4 | x -10..10, y 4,79..5, z -10..10 | - | - | Plaque plate à 5 m, 20 x 20 m (dessus 4,79..5 m), 20 triangles |
+| 67 | à refaire | F3c | 12 (1 p.) | S7 | 20 | 4 x 0,04 x 4 | x -10..10, y 0..0,21, z -10..10 | - | - | Plaque plate à 0,2 m, 20 x 20 m, 20 triangles |
+| 68 | à refaire | F4 | 276 (15 p.) | S1 S2 S3 S4 S5 S6 S7 W1 W2 W4 W5 D1 D2 D4 D5 | 8 | 4 x 2 x 4 | x -10..10, y 0..10, z -10..10 | - | - | Bloc plein 20 x 10 x 20 m, 8 triangles |
+| 69 | à refaire | F4 | 1 (1 p.) | S6 | 10 | 4 x 2 x 4 | x -10..10, y 0..10, z -10..10 | - | - | Bloc plein 20 x 10 x 20 m, 10 triangles |
+| 70 | à refaire | F4 | 1 (1 p.) | S6 | 6 | 4 x 2 x 4 | x -10..10, y 0..10, z -10..10 | - | - | Bloc plein 20 x 10 x 20 m, 6 triangles (sans une face) |
+| 71 | à refaire | F3c | 1587 (17 p.) | S1 S2 S3 S4 S5 S6 S7 W1 W2 W3 W4 W5 D1 D2 D3 D4 D5 | 8 | 4 x 2 x 4 | x -10..10, y 0..10, z -10..10 | - | - | Rampe droite 20 x 20 m, de 0,6 à 9,4 m (pente linéaire de 10 m), 8 triangles |
+| 72 | à refaire | F3c | 4 (3 p.) | S4 S6 W5 | 10 | 4 x 2 x 4 | x -10..10, y 0..10, z -10..10 | - | - | Coin de rampe triangulaire 20 x 10 m (moitié diagonale de 71 + mur), 10 triangles |
+| 73 | à refaire | F3c | 17 (5 p.) | S4 S5 D2 D3 D5 | 6 | 4 x 2 x 4 | x -10..10, y 0..10, z -10..10 | - | - | Coin de rampe triangulaire opposé de 72, 6 triangles |
+| 74 | fait | F1 | aucune | - | 596 | 6,63 x 0,98 x 4 | x -6,57..26,57, y 0..4,91, z -10..10 | genre 1, centre (10; 2,2; 0), taille (30,6; 3,8; 2) | - | Arrivée large (portique), boîte x -6,57..26,57 (fait, Killer Loop seulement) |
+| 75 | à refaire | F1 | 11 (5 p.) | S6 S7 W4 D4 D5 | 68 | 4 x 0,98 x 4 | x -10..10, y 0..4,91, z -10..10 | genre 0, centre (0; 2,2; 0), taille (18,25; 3,8; 1) | - | Point de passage de 20 m : dalle plate 0,2 m avec portique à 4,9 m, détecteur 18,25 m |
+| 76 | à refaire | F1 | 3 (3 p.) | S6 W5 D3 | 322 | 4 x 0,98 x 4 | x -10..10, y 0..4,91, z -10..10 | genre 1, centre (0; 2,2; 0), taille (18,25; 3,8; 2) | - | Arrivée de 20 m : dalle plate 0,2 m avec portique à 4,9 m, détecteur 18,25 m genre 1 |
+| 77 | à refaire | F1 | 18 (12 p.) | S2 S4 S5 S7 W1 W2 W4 W5 D1 D2 D3 D5 | 68 | 8 x 0,98 x 4 | x -10..30, y 0..4,91, z -10..10 | genre 0, centre (10; 2,2; 0), taille (38,25; 3,8; 1) | - | Point de passage de 40 m : dalle plate avec portique, détecteur 38,25 m |
+| 78 | à refaire | F1 | 3 (3 p.) | W1 W2 D4 | 574 | 8 x 0,98 x 4 | x -10..30, y 0..4,91, z -10..10 | genre 1, centre (10; 2,2; 0), taille (38,25; 3,8; 2) | - | Arrivée de 40 m : dalle plate avec portique, détecteur 38,25 m genre 1 |
+| 83 | à refaire | F2 | 3 (2 p.) | W4 D2 | 4056 | 19,31 x 0,19 x 19,31 | x -6,57..90, y 0..0,94, z -86,57..10 | - | - | Virage à angle droit très large, rayon de 90 m (boîte 96,6 x 96,6 m), 4056 triangles |
+| 85 | à refaire | F3b | 81 (14 p.) | S2 S3 S4 S5 S6 S7 W1 W2 W3 W4 D2 D3 D4 D5 | 84 | 4 x 1 x 4 | x -10..10, y 0..5, z -10..10 | - | - | Pente pleine largeur 20 m de 0 à 4,4 m, courbe concave, 84 triangles |
+| 86 | à refaire | F3b | 67 (10 p.) | S2 S3 S4 S5 S6 W2 W3 W4 D2 D4 | 84 | 4 x 1 x 4 | x -10..10, y 0..5, z -10..10 | - | - | Pente pleine largeur 20 m de 0,6 à 5 m, courbe inverse de 85, 84 triangles |
+| 87 | à refaire | F5 | 23 (4 p.) | S2 S7 D4 D5 | 128 | 4 x 4 x 4 | x -10..10, y 0..20, z -10..10 | - | - | Mur plein 20 x 20 m, 20 m de haut, côté -x absent, 128 triangles |
+| 88 | à refaire | F3b | 42 (8 p.) | S2 S7 W3 W4 W5 D3 D4 D5 | 128 | 4 x 4 x 4 | x -10..10, y 0..20, z -10..10 | - | - | Pente courbe de 20 m, de 0 à 13 m, 128 triangles |
+| 91 | fait | F1 | aucune | - | 156 | 6,63 x 0,19 x 4 | x -6,57..26,57, y 0..0,94, z -10..10 | - | (-10; 0,35; 1,35) | Départ large (StartWide), x -6,57..26,57, décalage (-10 ; 0,35 ; 1,35) (fait, Killer Loop seulement) |
+| 92 | à refaire | F1 | 3 (3 p.) | W2 W4 D3 | 40 | 4 x 0,04 x 4 | x -10..10, y 0..0,21, z -10..10 | - | (0; 0,35; 1,35) | Départ plat de 20 m (dalle à 0,21 m), décalage (0 ; 0,35 ; 1,35) |
+| 93 | à refaire | F1 | 1 (1 p.) | D4 | 40 | 8 x 0,04 x 4 | x -10..30, y 0..0,21, z -10..10 | - | (-10; 0,35; 1,35) | Départ plat de 40 m (x -10..30), décalage (-10 ; 0,35 ; 1,35) |
+| 94 | à refaire | F2 | 6 (4 p.) | S1 S2 S5 D4 | 702 | 11,31 x 0,19 x 11,31 | x -6,57..50, y 0..0,94, z -46,57..10 | - | - | Virage à angle droit de rayon 50 m, version à 702 triangles (même boîte que 37) |
+| 96 | à refaire | F2 | 3 (2 p.) | S4 D4 | 1038 | 15,31 x 0,19 x 15,31 | x -6,57..70, y 0..0,94, z -66,57..10 | - | - | Virage à angle droit de rayon 70 m (boîte 76,6 x 76,6 m), 1038 triangles |
+| 97 | à refaire | F2 | 5 (4 p.) | S1 S4 W1 D4 | 1038 | 12 x 0,19 x 12 | x -10..50, y 0..0,94, z -50..10 | - | - | Virage à angle droit de rayon 50 m, pleine largeur 20 m (x -10..50), 1038 triangles |
+| 98 | à refaire | F3a | 1 (1 p.) | W4 | 920 | 2,63 x 4 x 4 | x -6,57..6,57, y 0..20, z -10..10 | - | - | Pente raide en courbe de 20 m, route 13,1 m murs, de 0,3 à 16 m (hauteur max 20 m), 920 triangles |
+| 101 | à refaire | F4 | 137 (11 p.) | S4 S5 S6 W3 W4 W5 D1 D2 D3 D4 D5 | 24 | 0,4 x 0,7 x 2,2 | x -1..1, y 0..3,5, z -10..1 | - | - | Poutre 2 x 3,5 m sur 11 m de long (z -10..1), 24 triangles |
+| 102 | à refaire | F4 | 4 (2 p.) | S4 D2 | 24 | 0,4 x 0,7 x 2,2 | x -1..1, y 1,5..5, z -10..1 | - | - | Poutre 2 m de large, y 1,5..5 m, 11 m de long, 24 triangles |
+| 104 | à refaire | F4 | 2 (1 p.) | S2 | 36 | 2,2 x 0,7 x 2,2 | x -1..10, y 0..3,5, z -10..1 | - | - | Poutre en L 2 x 3,5 m, x -1..10, z -10..1, 36 triangles |
+| 106 | à refaire | F4 | 1 (1 p.) | D2 | 36 | 2,2 x 0,7 x 2,2 | x -1..10, y 1,5..5, z -10..1 | - | - | Poutre en L, y 1,5..5 m, 36 triangles |
+| 107 | à refaire | F4 | 7 (3 p.) | S2 W5 D4 | 44 | 4 x 0,7 x 2,2 | x -10..10, y 0..3,5, z -10..1 | - | - | Poutre en L de 11 x 11 m, y 0..3,5 m, 44 triangles |
+| 108 | à refaire | F4 | 27 (5 p.) | W5 D1 D3 D4 D5 | 36 | 4 x 0,4 x 2,2 | x -10..10, y 1,5..3,5, z -10..1 | - | - | Poutre horizontale 20 x 11 m, y 1,5..3,5 m, 36 triangles |
+| 111 | à refaire | F4 | 63 (2 p.) | D4 D5 | 44 | 4 x 0,4 x 4 | x -10..10, y 1,5..3,5, z -10..10 | - | - | Plafond de tunnel 20 x 20 m, y 1,5..3,5 m, 44 triangles |
+| 113 | à refaire | F4 | 39 (5 p.) | S2 S6 W4 W5 D1 | 44 | 4 x 1 x 0,4 | x -10..10, y 0..5, z -1..1 | - | - | Poutre transversale 20 x 2 m, y 0..5 m, 44 triangles |
+| 114 | à refaire | F4 | 18 (5 p.) | S3 W3 W5 D2 D3 | 28 | 4 x 0,7 x 0,4 | x -10..10, y 0..3,5, z -1..1 | - | - | Poutre transversale 20 x 2 m, y 0..3,5 m, 28 triangles |
+| 115 | à refaire | F4 | 114 (8 p.) | S2 S5 S6 S7 W3 W5 D1 D2 | 12 | 4 x 0,4 x 0,4 | x -10..10, y 1,5..3,5, z -1..1 | - | - | Poutre transversale 20 x 2 m, y 1,5..3,5 m (barre), 12 triangles |
+| 116 | à refaire | F4 | 5 (2 p.) | S5 S6 | 28 | 4 x 0,7 x 0,4 | x -10..10, y 1,5..5, z -1..1 | - | - | Poutre transversale 20 x 2 m, y 1,5..5 m, 28 triangles |
+| 119 | à refaire | F2 | 2 (1 p.) | D2 | 158 | 2,63 x 1 x 4 | x -6,57..6,57, y 0..5, z -10..10 | - | - | Route droite comme 0 avec un relief central de 5 x 5 m à 0,7 m (bosse), 158 triangles |
+| 130 | à refaire | F4 | 39 (3 p.) | S4 S5 D1 | 12 | 0,39 x 1 x 4 | x -0,98..0,98, y 0..5, z -10..10 | - | - | Poutre étroite 2 m de large, 5 m de haut, 20 m de long, 12 triangles |
+| 142 | à refaire | F3b | 43 (3 p.) | W4 W5 D5 | 244 | 4 x 4 x 4 | x -10..10, y 0..20, z -10..10 | - | - | Pente courbe de 20 m, de 0 à 15 m (hauteur 20 m), 244 triangles |
+| 143 | à refaire | F3b | 12 (1 p.) | W5 | 164 | 4 x 4 x 4 | x -10..10, y 0..20, z -10..10 | - | - | Pente courbe de 20 m, de 0 à 15 m, 164 triangles (version de 142) |
+| 144 | à refaire | F3b | 16 (3 p.) | W4 W5 D5 | 160 | 4 x 4 x 4 | x -10..10, y 0..20, z -10..10 | - | - | Pente courbe de 20 m, de 0 à 14,6 m, 160 triangles |
+| 145 | à refaire | F3b | 31 (4 p.) | S4 S6 D4 D5 | 324 | 4 x 2,04 x 8 | x -10..10, y 0..10,21, z -30..10 | - | - | Longue pente de 40 m, pleine largeur 16 m, de 0,2 à 10 m, 324 triangles |
+| 146 | à refaire | F3b | 9 (3 p.) | S4 S6 D5 | 324 | 4 x 2,04 x 8 | x -10..10, y 0..10,21, z -10..30 | - | - | Longue pente de 40 m, de 0,8 à 10,2 m (sens inverse de 145), 324 triangles |
+| 147 | à refaire | F3a | 2 (2 p.) | S4 D5 | 730 | 3,31 x 2,19 x 8 | x -10..6,57, y 0..10,94, z -30..10 | - | - | Longue pente de 40 m avec mur, de 0,2 à 10,9 m, 730 triangles |
+| 148 | à refaire | F3a | 1 (1 p.) | D5 | 730 | 3,31 x 2,19 x 8 | x -6,57..10, y 0..10,94, z -30..10 | - | - | Symétrique de 147 |
+| 149 | à refaire | F3a | 1 (1 p.) | D5 | 730 | 3,31 x 2,19 x 8 | x -10..6,57, y 0..10,94, z -10..30 | - | - | Longue pente de 40 m avec mur, sens inverse de 147, 730 triangles |
+| 150 | à refaire | F3a | 2 (2 p.) | S4 D5 | 730 | 3,31 x 2,19 x 8 | x -6,57..10, y 0..10,94, z -10..30 | - | - | Symétrique de 149 |
+| 151 | à refaire | F3b | 28 (5 p.) | S4 S6 W4 D3 D5 | 164 | 4 x 2 x 8 | x -10..10, y 0..10, z -30..10 | - | - | Longue pente de 40 m, de 0,2 à 9,4 m, 164 triangles |
+| 152 | à refaire | F3b | 6 (3 p.) | S4 D3 D5 | 164 | 4 x 2 x 8 | x -10..10, y 0..10, z -10..30 | - | - | Longue pente de 40 m, sens inverse de 151, 164 triangles |
+| 155 | à refaire | F3c | 16 (1 p.) | D3 | 68 | 4 x 1 x 4 | x -10..10, y 0..5, z -10..10 | - | - | Coin triangulaire à 5 m (diagonale), 68 triangles |
+| 156 | à refaire | F3a | 1 (1 p.) | D5 | 600 | 2,63 x 4 x 4 | x -6,57..6,57, y 0..20, z -10..10 | - | - | Pente raide en courbe de 20 m, route 13,1 m, de 0,8 à 17,3 m (hauteur 20 m), 600 triangles |
+| 159 | à refaire | F6 | 7 (1 p.) | W5 | 132 | 2,4 x 1,3 x 4 | x -5,87..6,11, y 2,06..8,56, z -10..10 | - | - | Route relevée de 20 m (inclinée en travers : de 7,1 à 3,3 m sur 12 m), y 2,1..8,6 m |
+| 163 | à refaire | F6 | 1 (1 p.) | W5 | 4056 | 19,17 x 1,3 x 19,17 | x -5,87..90, y 2,06..8,56, z -85,87..10 | - | - | Grand virage relevé de 90 m (boîte 96 x 96 m), y 2,1..8,6 m, 4056 triangles |
+| 164 | à refaire | F2 | 4 (2 p.) | S6 D5 | 2376 | 6,63 x 0,19 x 16 | x -26,57..6,57, y 0..0,94, z -70..10 | - | - | Chicane en S de 80 m (décalage latéral de 20 m vers -x), 2376 triangles |
+| 165 | à refaire | F2 | 2 (2 p.) | W1 D5 | 2376 | 6,63 x 0,19 x 16 | x -6,57..26,57, y 0..0,94, z -70..10 | - | - | Symétrique de 164 (décalage vers +x) |
+| 166 | à refaire | F6 | 2 (2 p.) | W5 D5 | 3864 | 2,63 x 1,3 x 12 | x -6,57..6,57, y 2,06..8,56, z -50..10 | - | - | Route relevée de 60 m, route 13,1 m, y 2,1..8,6 m, 3864 triangles |
+| 167 | à refaire | F6 | 2 (2 p.) | W5 D5 | 3864 | 2,63 x 1,3 x 12 | x -6,57..6,57, y 2,06..8,56, z -50..10 | - | - | Symétrique de 166 |
+| 168 | à refaire | F4 | 156 (9 p.) | S1 S3 S4 S5 S6 W5 D1 D2 D5 | 28 | 0,6 x 1,15 x 0,6 | x -1,5..1,5, y 0..5,75, z -1,5..1,5 | - | - | Poteau 3 x 3 m, 5,75 m de haut, dessus incliné (5,6 à 4,4 m), 28 triangles |
+| 169 | à refaire | F4 | 1 (1 p.) | D5 | 46 | 0,6 x 1,15 x 0,6 | x -1,5..1,5, y 0..5,75, z -1,5..1,5 | - | - | Poteau 3 x 3 m, 5,75 m de haut, 46 triangles |
+| 170 | à refaire | F3c | 5 (1 p.) | W5 | 8 | 4 x 2,04 x 4 | x -10..10, y 0..10,21, z -10..10 | - | - | Coin de rampe triangulaire (diagonale) 20 x 20 m, de 0,8 à 9,6 m, 8 triangles |
+| 171 | à refaire | F3c | 3 (2 p.) | S5 W5 | 8 | 4 x 2,04 x 4 | x -10..10, y 0..10,21, z -10..10 | - | - | Symétrique de 170 |
+| 173 | à refaire | F3c | 4 (1 p.) | W5 | 8 | 4 x 2,04 x 4 | x -10..10, y 0..10,21, z -10..10 | - | - | Coin de rampe triangulaire opposé (diagonale inverse), 8 triangles |
+| 174 | à refaire | F3c | 3 (1 p.) | W5 | 4 | 4 x 2 x 4 | x -10..10, y 0..10, z -10..10 | - | - | Coin de rampe triangulaire diagonal, de 0,6 à 9,4 m, 4 triangles |
+| 175 | à refaire | F3c | 6 (1 p.) | W5 | 4 | 4 x 2 x 4 | x -10..10, y 0..10, z -10..10 | - | - | Symétrique de 174, 4 triangles |
+| 176 | à refaire | F3c | 5 (2 p.) | W5 D5 | 6 | 4 x 2 x 4 | x -10..10, y 0..10, z -10..10 | - | - | Rampe triangulaire diagonale de 0,6 à 9,4 m, 6 triangles |
+| 177 | à refaire | F3c | 1 (1 p.) | D5 | 6 | 4 x 2 x 4 | x -10..10, y 0..10, z -10..10 | - | - | Symétrique de 176, 6 triangles |
+| 180 | à refaire | F5 | 2 (1 p.) | S2 | 332 | 0,2 x 2 x 4 | x 9..10, y 0..10, z -10..10 | - | - | Mur courbe latéral de 1 m d'épaisseur, 10 m de haut, 20 m de long, côté +x, 332 triangles |
+| 181 | à refaire | F5 | 2 (1 p.) | S2 | 332 | 0,2 x 2 x 4 | x -10..-9, y 0..10, z -10..10 | - | - | Symétrique de 180 (côté -x) |
+| 182 | à refaire | F5 | 1 (1 p.) | S2 | 332 | 0,2 x 2 x 4 | x 9..10, y 0..10, z -10..10 | - | - | Mur latéral de 1 m d'épaisseur, 10 m de haut, côté +x, 332 triangles (même boîte que 180) |
+| 183 | à refaire | F5 | 3 (2 p.) | S2 S6 | 332 | 0,2 x 2 x 4 | x -10..-9, y 0..10, z -10..10 | - | - | Mur latéral de 1 m d'épaisseur, 10 m de haut, côté -x, 332 triangles |
+| 184 | à refaire | F5 | 1 (1 p.) | S6 | 652 | 0,2 x 3 x 8 | x 9..10, y 0..15, z -30..10 | - | - | Mur latéral de 1 m d'épaisseur, 15 m de haut, 40 m de long, côté +x, 652 triangles |
+| 188 | à refaire | F3c | 10 (1 p.) | W5 | 68 | 4 x 1 x 4 | x -10..10, y 0..5, z -10..10 | - | - | Coin triangulaire à 5 m (diagonale) de 20 x 20 m, 68 triangles |
+
+Les formes sont déduites de la boîte, du nombre de triangles et du profil de hauteur du dessus : les mentions « (déduit) » sont des interprétations moins sûres (pièces creuses ou sans face vers le haut). Avant de refaire une pièce, relever son profil exact avec le même programme (une mesure par cellule), puis la comparer à la nouvelle pièce avec le même relevé.
+
+### Familles pour répartir le travail
+
+| Famille | Contenu | Types | À refaire | Poses | Triangles (min..max) | Difficulté |
+|---|---|---|---|---|---|---|
+| F1 portiques | départs, points de passage, arrivées : 5, 6, 52, 65 (fait), 74 (fait), 75, 76, 77, 78, 91 (fait), 92, 93 | 12 | 9 | 104 | 40..596 | moyenne : les détecteurs et le décalage de départ doivent être exacts (sans eux, pas de tour) |
+| F2 routes et virages plats | routes et tuiles à surface plate : 0, 7, 8, 9, 10 (fait), 11 (fait), 12 (fait), 23, 24, 25, 44, 119 ; virages larges de 30 à 90 m de rayon : 36, 37, 41, 42, 83, 94, 96, 97, 164, 165 | 22 | 19 | 2 755 | 12..4 056 | faible pour 0, 7 à 9, 23 à 25, 44, 119 ; moyenne à élevée pour les 10 virages et chicanes (arcs, 700 à 4 000 triangles) |
+| F3a pentes avec murs | routes montantes de 13,1 m avec murs : 2, 3, 4, 13 à 18, 38, 39, 98, 147 à 150, 156 | 17 | 17 | 111 | 58..1 144 | moyenne : profils en courbe (rampes douces et raides) à reproduire à la dizaine de centimètres |
+| F3b pentes pleine largeur | pentes sans murs sur 20 m : 33, 34, 35, 85, 86, 88, 142 à 146, 151, 152 | 13 | 13 | 1 322 | 12..324 | faible à moyenne : un profil par pièce, sans murs |
+| F3c rampes linéaires, coins et triangles | 53 à 56, 66, 67, 71 à 73, 155, 170 à 177, 188 | 18 | 18 | 2 932 | 4..68 | faible : plans inclinés et triangles (4 à 68 triangles) ; 71 est la 4e pièce la plus posée |
+| F4 blocs, piliers, panneaux et poutres | 19 à 22, 26 à 29, 31, 45, 46, 48, 50, 58 à 64, 68 à 70, 101 à 116, 130, 168, 169 | 36 | 36 | 27 835 | 6..132 | faible : boîtes et prismes (29 et 20 font à elles deux 22 069 poses) ; les panneaux 58 à 64 et les enceintes 27, 48, 50 demandent un relevé précis des ouvertures |
+| F5 quarts-de-pipe, dôme et murs hauts | 30, 32 (quart-de-pipe), 51 (quart de dôme), 87 (mur de 20 m), 180 à 184 (murs latéraux de 1 m d'épaisseur) | 9 | 9 | 469 | 128..2 176 | élevée pour 51 (surface courbe en 2 axes, 2 176 triangles) et 30/32 (392 triangles, profil raide) ; moyenne pour les murs |
+| F6 virages relevés | 159, 163, 166, 167 : routes inclinées en travers (y 2,1 à 8,6 m) | 4 | 4 | 12 | 132..4 056 | très élevée : surfaces gauches, 3 864 à 4 056 triangles, peu posées (12 en tout), dans `winter5` (159, 163, 166, 167) et `desert5` (166, 167) |
+
+Légende : * « fait » = déjà dans `crates/goofy-pieces` (10, 11, 12, 65, 74, 91). Total : 131 types listés, dont 125 à refaire.
+
+Ordre conseillé : F4 et F3c d'abord (la plupart des poses, formes triviales), puis F1 (indispensable pour qu'un tour se valide), F2 et F3a/F3b, et enfin F6 (seulement `winter5` et `desert5`) ; dans F5, 30 et 32 (quarts-de-pipe) sont posés sur 13 pistes, les autres sur 2 à 3. Pistes les plus « simples » pour valider les premières familles : `winter1` (676 pièces, 30 types) et `summer1` (679 pièces, 32 types), qui n'utilisent aucune pièce de F5 ni de F6.
+
+Pièces les plus difficiles : 163 et 83 (4 056 triangles chacune, grand virage relevé et virage de 90 m), 166 et 167 (3 864 triangles, route relevée), 164 et 165 (2 376 triangles, chicane de 80 m), 37 (2 264), 51 (2 176, quart de dôme), 41 et 42 (1 928, chicane de 60 m), 36 (1 368), 38 et 39 (1 144, longues pentes avec murs), 96 et 97 (1 038).
+
+### Ce que le moteur reçoit en plus pour ces pistes (pour mémoire)
+
+Même construction que pour les circuits du mod (section 3) : une pièce = un objet de collision (maillage du type, position tuile x 5 m, une des 24 orientations, échelle 1, frottement 1, marge 0,01), puis la montagne, puis le plan `y = 0` (frottement 1, marge 0,01). Aucune des pièces des officielles n'est une pièce « à terrain propre » : toutes les 17 pistes ont la montagne de l'environnement en collision (marge 0,02, frottement 1). Elle est calculée par `build_mountain_mesh` (anneaux de 8 secteurs, pas de 100 m, table fixe `RNG_TABLE`) à partir de la boîte des tuiles ; `mountainOffset` est le centre de la boîte (y = 0). Décalage de départ : 0,35 m pour les 3 pièces de départ (5, 92, 93). L'environnement (Summer, Winter, Desert) et `sun_dir` ne servent pas à la physique, seulement au décor (ciel, lumière) que Godot doit refaire.
+
+Mesures de la montagne de chaque piste officielle (rayon externe = distance maximale d'un sommet au centre dans son repère local, hauteur max = y maximal) :
+
+| Piste | Triangles de la montagne | `mountainOffset` (m) | Rayon externe (m) | Hauteur max (m) |
+|---|---|---|---|---|
+| summer1 | 854 | (0,0; 0,0; 70,0) | 1312,5 | 99,7 |
+| summer2 | 560 | (130,0; 0,0; -150,0) | 1100,4 | 99,7 |
+| summer3 | 1428 | (-570,0; 0,0; -190,0) | 1722,7 | 99,7 |
+| summer4 | 1246 | (160,0; 0,0; -350,0) | 1595,4 | 99,7 |
+| summer5 | 1372 | (-140,0; 0,0; 190,0) | 1680,2 | 99,7 |
+| summer6 | 1106 | (-250,0; 0,0; -160,0) | 1496,4 | 99,7 |
+| summer7 | 616 | (40,0; 0,0; -140,0) | 1142,8 | 99,7 |
+| winter1 | 756 | (180,0; 0,0; -250,0) | 1241,8 | 99,7 |
+| winter2 | 1834 | (-150,0; 0,0; -540,0) | 2019,7 | 99,7 |
+| winter3 | 1050 | (-90,0; 0,0; -260,0) | 1454,0 | 99,7 |
+| winter4 | 826 | (90,0; 0,0; -50,0) | 1298,4 | 99,7 |
+| winter5 | 924 | (-120,0; 0,0; -200,0) | 1369,1 | 99,7 |
+| desert1 | 756 | (-190,0; 0,0; 50,0) | 1241,8 | 99,7 |
+| desert2 | 868 | (270,0; 0,0; -110,0) | 1326,7 | 99,7 |
+| desert3 | 1442 | (-120,0; 0,0; -360,0) | 1736,8 | 99,7 |
+| desert4 | 1596 | (-360,0; 0,0; 210,0) | 1849,9 | 99,7 |
+| desert5 | 1288 | (-160,0; 0,0; -40,0) | 1623,7 | 99,7 |
+
+Ce sont des chiffres de `build_mountain_mesh` sur le décodage des `.track` (commande ci-dessus) : la montagne culmine à 99,7 m pour toutes les pistes, comme pour les circuits du mod. À refaire en code Rust pour Godot (décor visible et collision), à fournir à Strox pour que les trajectoires restent identiques ; le terrain autour des pistes officielles est refait par l'autre chantier (décor).

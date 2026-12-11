@@ -51,7 +51,7 @@ fn roulant(n: &[f32]) -> Option<f32> {
 fn pieces_standard_contre_origine() {
     let origine = strox_ref::data_reader::assets();
     let mut echecs = Vec::new();
-    for id in goofy_pieces::IDENTIFIANTS {
+    for id in goofy_pieces::identifiants() {
         let o = origine.track_parts.iter().find(|t| t.id == id).expect("pièce d'origine");
         let tris_o: Vec<Tri> = o.vertices.chunks_exact(9).map(|t| [[t[0], t[1], t[2]], [t[3], t[4], t[5]], [t[6], t[7], t[8]]]).collect();
         let n = goofy_pieces::piece(id).expect("pièce refaite");

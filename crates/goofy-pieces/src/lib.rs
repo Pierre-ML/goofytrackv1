@@ -7,6 +7,7 @@
 //! Repère d'une pièce : origine au centre de la dalle de 20 m (x et z de -10 à 10), dessus roulant à
 //! y = 0,21 m, dessous à y = -0,00067 m ; les pièces larges (65, 74, 91) s'étendent jusqu'à x = 26,57 m.
 
+pub mod familles;
 pub mod geometrie;
 pub mod glb;
 
@@ -25,11 +26,27 @@ pub struct Piece {
     pub affichage: String,
 }
 
-/// Identifiants des pièces refaites.
-pub const IDENTIFIANTS: [u32; 6] = [10, 11, 12, 65, 74, 91];
+/// Pièces de Killer Loop (geometrie.rs).
+pub const IDENTIFIANTS_KILLER_LOOP: [u32; 6] = [10, 11, 12, 65, 74, 91];
+
+/// Identifiants de toutes les pièces refaites : Killer Loop puis les familles des pistes officielles.
+pub fn identifiants() -> Vec<u32> {
+    let mut v = IDENTIFIANTS_KILLER_LOOP.to_vec();
+    for f in &familles::FAMILLES {
+        for &id in f.ids {
+            if !v.contains(&id) {
+                v.push(id);
+            }
+        }
+    }
+    v
+}
 
 /// Nom du maillage d'affichage d'une pièce.
 pub fn nom(id: u32) -> Option<&'static str> {
+    if !IDENTIFIANTS_KILLER_LOOP.contains(&id) {
+        return familles::famille(id).and_then(|f| (f.nom)(id));
+    }
     Some(match id {
         10 => "Route",
         11 => "TuilePleine",
@@ -43,6 +60,12 @@ pub fn nom(id: u32) -> Option<&'static str> {
 
 /// La pièce standard `id` (10, 11, 12, 65, 74 ou 91) ; `None` pour un autre identifiant.
 pub fn piece(id: u32) -> Option<Piece> {
+    if !IDENTIFIANTS_KILLER_LOOP.contains(&id) {
+        let f = familles::famille(id)?;
+        let nom = (f.nom)(id)?;
+        let solide = (f.solide)(id)?;
+        return Some(Piece { triangles: solide.iter().map(|(_, t)| *t).collect(), detecteur: (f.detecteur)(id), depart: (f.depart)(id), affichage: format!("pieces/pieces.glb#{nom}") });
+    }
     let nom = nom(id)?;
     let solide = geometrie::solide(id)?;
     let detecteur = match id {
@@ -56,8 +79,16 @@ pub fn piece(id: u32) -> Option<Piece> {
 
 /// Maillage d'affichage : la collision et des décors (ligne de départ, d'arrivée), groupés par matériau.
 pub fn affichage(id: u32) -> Option<Vec<(Materiau, Vec<Triangle>)>> {
-    let mut tout = geometrie::solide(id)?;
-    tout.extend(geometrie::decor(id));
+    let tout = if IDENTIFIANTS_KILLER_LOOP.contains(&id) {
+        let mut t = geometrie::solide(id)?;
+        t.extend(geometrie::decor(id));
+        t
+    } else {
+        let f = familles::famille(id)?;
+        let mut t = (f.solide)(id)?;
+        t.extend((f.decor)(id));
+        t
+    };
     let mut groupes: Vec<(Materiau, Vec<Triangle>)> = Vec::new();
     for (m, t) in tout {
         match groupes.iter_mut().find(|g| g.0 == m) {
@@ -74,7 +105,7 @@ mod tests {
 
     #[test]
     fn six_pieces() {
-        for id in IDENTIFIANTS {
+        for id in identifiants() {
             let p = piece(id).unwrap();
             assert!(!p.triangles.is_empty());
             assert!(p.affichage.starts_with("pieces/pieces.glb#"));

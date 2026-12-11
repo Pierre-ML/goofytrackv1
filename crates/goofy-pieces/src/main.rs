@@ -14,7 +14,7 @@ fn main() -> Result<()> {
         None => PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../godot/assets/pieces/pieces.glb"),
     };
     let mut maillages = Vec::new();
-    for id in goofy_pieces::IDENTIFIANTS {
+    for id in goofy_pieces::identifiants() {
         let nom = goofy_pieces::nom(id).unwrap().to_string();
         maillages.push((nom, goofy_pieces::affichage(id).unwrap()));
     }

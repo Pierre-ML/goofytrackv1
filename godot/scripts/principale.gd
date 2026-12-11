@@ -1,42 +1,126 @@
 extends Node3D
-# Scène minimale : un sol, un cube qui suit la simulation Strox.
-# Strox avance par pas fixes de 1 ms, découplés de l'image : on accumule le temps écoulé.
+# Scène de conduite sur le sol plat : Strox avance par pas fixes de 1 ms, découplés de l'image.
+# Ce script lit les commandes, fait avancer la simulation et affiche (voiture, caméra, son, infos).
 
-const PAS := 0.001
-const PAS_MAX_PAR_IMAGE := 100  # évite l'emballement si l'image traîne
+const PAS := 0.001  # un pas de Strox = 1 ms
+const PAS_MAX_PAR_IMAGE := 100  # rattrapage plafonné : si l'image traîne, on laisse le temps filer
+const CARROSSERIE_PAR_DEFAUT := "r26"
+
+const LEGENDE := """Haut / W / gâchette droite : accélérer
+Bas / S / gâchette gauche : freiner, reculer
+Gauche, droite / A, D / stick, croix : braquer
+R / A (manette) : dernier point de passage
+T / Y (manette) : recommencer
+C / B (manette) : changer de caméra
+P, Échap / Start : pause"""
 
 var simulation := SimulationStrox.new()
-var reste := 0.0
+var reste := 0.0  # temps réel non encore joué, en secondes
+var en_pause := false
+var reapparition_demandee := false
+var images := 0
 
 @onready var voiture: Node3D = $Voiture
 @onready var camera: Camera3D = $Camera
 @onready var sol: Node3D = $Sol
+@onready var moteur: AudioStreamPlayer = $Moteur
+@onready var infos: Label = $Interface/Infos
+@onready var legende: Label = $Interface/Legende
 
 
 func _ready() -> void:
+	var carrosserie := OS.get_environment("GOOFY_CARROSSERIE")
+	if carrosserie == "":
+		carrosserie = CARROSSERIE_PAR_DEFAUT
 	simulation.creer_sol_plat()
-	_afficher()
+	if simulation.has_method("definir_carrosserie"):
+		simulation.definir_carrosserie(carrosserie)
+	moteur.choisir(carrosserie)
+	legende.text = LEGENDE
+	_afficher(0.0)
 
 
 func _process(delta: float) -> void:
-	reste += delta
-	var pas_a_jouer := mini(int(reste / PAS), PAS_MAX_PAR_IMAGE)
-	reste = fmod(reste, PAS) if pas_a_jouer < PAS_MAX_PAR_IMAGE else 0.0
-	var haut := Input.is_action_pressed("ui_up")
-	var bas := Input.is_action_pressed("ui_down")
-	var gauche := Input.is_action_pressed("ui_left")
-	var droite := Input.is_action_pressed("ui_right")
-	var reset := Input.is_key_pressed(KEY_R)
-	for i in pas_a_jouer:
-		simulation.pas(haut, droite, bas, gauche, reset and i == 0)
-	_afficher()
+	if Input.is_action_just_pressed("pause"):
+		en_pause = not en_pause
+		moteur.mettre_en_pause(en_pause)
+	if Input.is_action_just_pressed("camera"):
+		camera.vue_suivante()
+	if Input.is_action_just_pressed("recommencer"):
+		_recommencer()
+	if Input.is_action_just_pressed("reapparaitre"):
+		reapparition_demandee = true
+
+	# les commandes sont lues une fois par image et appliquées à chaque pas
+	var haut := Input.is_action_pressed("haut")
+	var bas := Input.is_action_pressed("bas")
+	var gauche := Input.is_action_pressed("gauche")
+	var droite := Input.is_action_pressed("droite")
+	if Capture.actif():
+		var c := Capture.commandes(images)
+		haut = c.haut
+		bas = c.bas
+		gauche = c.gauche
+		droite = c.droite
+		if images % Capture.IMAGES_PAR_VUE == 0:
+			camera.definir_vue(Capture.vue(images))
+
+	if not en_pause:
+		reste += delta
+		var pas_a_jouer := int(reste / PAS)
+		if pas_a_jouer > PAS_MAX_PAR_IMAGE:
+			pas_a_jouer = PAS_MAX_PAR_IMAGE
+			reste = 0.0
+		else:
+			reste -= pas_a_jouer * PAS
+		for i in pas_a_jouer:
+			# la commande de réapparition ne vaut que pour le premier pas
+			simulation.pas(haut, droite, bas, gauche, reapparition_demandee)
+			reapparition_demandee = false
+	images += 1
+	_afficher(delta)
 
 
-func _afficher() -> void:
+func _recommencer() -> void:
+	if simulation.has_method("recommencer"):
+		simulation.recommencer()
+	reste = 0.0
+	reapparition_demandee = false
+	camera.definir_vue(camera.vue)
+
+
+func _afficher(delta: float) -> void:
 	var position := simulation.position()
-	voiture.position = position
-	voiture.quaternion = simulation.rotation()
-	sol.position = Vector3(position.x, 0.21, position.z)
-	# caméra qui suit, derrière la voiture (la voiture part vers -z)
-	camera.position = position + Vector3(0, 4, 10)
-	camera.look_at(position, Vector3.UP)
+	var rotation := simulation.rotation()
+	voiture.afficher(simulation)
+	sol.position = Vector3(position.x, 0.0, position.z)
+	camera.suivre(position, rotation, delta)
+
+	var son := {}
+	if simulation.has_method("moteur_son"):
+		son = simulation.moteur_son()
+		moteur.mettre_a_jour(son)
+	var texte := "%d km/h" % roundi(simulation.vitesse_kmh())
+	texte += "   rapport %s" % _rapport(son.get("rapport", 0))
+	texte += "\nCaméra : %s" % camera.nom_vue()
+	if simulation.has_method("braquage"):
+		texte += "   braquage %+.2f" % simulation.braquage()
+	if simulation.has_method("roue_contact"):
+		var au_sol := 0
+		for i in 4:
+			if simulation.roue_contact(i):
+				au_sol += 1
+		texte += "   roues au sol %d/4" % au_sol
+	if simulation.has_method("feu_stop") and simulation.feu_stop():
+		texte += "   STOP"
+	if en_pause:
+		texte += "\nPAUSE"
+	infos.text = texte
+
+
+func _rapport(rapport: int) -> String:
+	if rapport < 0:
+		return "R"
+	if rapport == 0:
+		return "N"
+	return str(rapport)

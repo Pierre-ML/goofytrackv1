@@ -1,6 +1,6 @@
 //! Le châssis, corps rigide (`btRigidBody` de Bullet 2.82, facteurs linéaire et angulaire à 1).
 
-use crate::maths::{Mat3, Transform, V3, integre_transform};
+use crate::maths::{Mat3, Transform, V3, integre_transform, musl};
 
 /// Corps rigide du châssis.
 #[derive(Clone, Debug)]
@@ -76,10 +76,10 @@ impl Corps {
         self.force += f;
     }
 
-    /// `applyDamping` (nouvelle méthode de Bullet : v·(1 − amortissement)^dt).
+    /// `applyDamping` (nouvelle méthode de Bullet : v·(1 − amortissement)^dt, `btPow` = `powf` de musl).
     pub fn amortir(&mut self, dt: f32) {
-        self.vitesse *= (1.0 - self.amortissement_lineaire).powf(dt);
-        self.vitesse_angulaire *= (1.0 - self.amortissement_angulaire).powf(dt);
+        self.vitesse *= musl::powf(1.0 - self.amortissement_lineaire, dt);
+        self.vitesse_angulaire *= musl::powf(1.0 - self.amortissement_angulaire, dt);
     }
 
     /// `computeImpulseDenominator`.

@@ -225,11 +225,12 @@ impl Quaternion {
         Quaternion { x, y, z, w }
     }
 
-    /// `btQuaternion(axis, angle)` (`setRotation`).
+    /// `btQuaternion(axis, angle)` (`setRotation`), avec le `sinf`/`cosf` de musl comme le wasm
+    /// d'origine (`btSin`/`btCos` = `sinf`/`cosf` en simple précision).
     pub fn axe_angle(axe: V3, angle: f32) -> Quaternion {
         let d = axe.length();
-        let s = (angle * 0.5).sin() / d;
-        Quaternion::new(axe.x * s, axe.y * s, axe.z * s, (angle * 0.5).cos())
+        let s = musl::sinf(angle * 0.5) / d;
+        Quaternion::new(axe.x * s, axe.y * s, axe.z * s, musl::cosf(angle * 0.5))
     }
 
     #[inline]
@@ -442,7 +443,7 @@ impl Transform {
 }
 
 /// `btTransformUtil::integrateTransform` (carte exponentielle, limitée à
-/// `ANGULAR_MOTION_THRESHOLD` par pas).
+/// `ANGULAR_MOTION_THRESHOLD` par pas), `btSin`/`btCos` = `sinf`/`cosf` de musl.
 pub fn integre_transform(courant: &Transform, vlin: V3, vang: V3, dt: f32) -> Transform {
     let origine = courant.origine + vlin * dt;
     let mut angle = vang.length();
@@ -452,9 +453,9 @@ pub fn integre_transform(courant: &Transform, vlin: V3, vang: V3, dt: f32) -> Tr
     let axe = if angle < 0.001 {
         vang * (0.5 * dt - (dt * dt * dt) * 0.020833333333 * angle * angle)
     } else {
-        vang * ((0.5 * angle * dt).sin() / angle)
+        vang * (musl::sinf(0.5 * angle * dt) / angle)
     };
-    let dorn = Quaternion::new(axe.x, axe.y, axe.z, (angle * dt * 0.5).cos());
+    let dorn = Quaternion::new(axe.x, axe.y, axe.z, musl::cosf(angle * dt * 0.5));
     let orn0 = courant.rotation();
     let predite = (dorn * orn0).normalise();
     Transform { base: Mat3::depuis_quaternion(predite), origine }

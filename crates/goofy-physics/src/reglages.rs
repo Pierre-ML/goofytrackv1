@@ -89,6 +89,11 @@ pub struct Reglages {
     pub inertie_inverse_locale: Vec3,
     pub amortissement_lineaire: f32,
     pub amortissement_angulaire: f32,
+    /// Amortissement angulaire quand « bas » est appuyé alors qu'aucune roue ne touchait au pas
+    /// précédent (freinage en l'air). Mesuré : w est alors multiplié par 0,4^0,001 au lieu de
+    /// 0,9^0,001 (summer1, marche arrière, dès le deuxième pas en l'air, pas 1836) ; « haut »,
+    /// « gauche » ou aucune commande en l'air gardent 0,1 (scénarios d'essai, 1 150 pas chacun).
+    pub amortissement_angulaire_frein_en_l_air: f32,
     pub gravite: Vec3,
     /// Frottement et restitution de la coque (combinés par produit avec ceux de la piste).
     pub frottement_coque: f32,
@@ -154,6 +159,7 @@ impl Default for Reglages {
             inertie_inverse_locale: [0.0019647402, 0.0017376974, 0.008428765],
             amortissement_lineaire: 0.1,
             amortissement_angulaire: 0.1,
+            amortissement_angulaire_frein_en_l_air: 0.6,
             gravite: [0.0, -9.82, 0.0],
             frottement_coque: 1.0,
             restitution_coque: 0.0,

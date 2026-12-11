@@ -121,12 +121,16 @@ Options : `--piste` (comme ci-dessus, `plate` par défaut, 100 dalles comme les 
 (`ConditionAide` du moteur Rust, défaut `roue0`), `--wasm`, `--sortie`, `--taille`.
 
 `comparer` rejoue chaque scénario dans le wasm d'origine ET dans `goofy-physics` (mêmes commandes pas à pas), avec une piste
-construite par `geometrie()` : triangles des pièces et de la montagne (frottement 1), plan `y = 0`, transform de départ.
+construite par `construire_piste()` comme dans l'original : une pièce par objet (triangles en repère local + pose, via
+`Piste::ajouter_piece`) dans l'ordre de décodage, puis la montagne (repère local + décalage, marge propre), puis le plan
+`y = 0` ; transform de départ de `geometrie()`.
 Il affiche un tableau (écarts de position max à 1 s, 5 s et fin ; écarts max de vitesse, d'orientation, de braquage ; premier
 pas où la position diverge ; vitesse max, 0 à 100 km/h et rayon de virage, original/Rust) et écrit, dans
 `courses/<piste>/comparaison/`, un `<scénario>.csv` (les deux séries côte à côte + écarts par pas) et `resume.txt`.
 
-- `src/geometrie.rs` : `geometrie(code_piste) -> GeometriePiste { triangles, montagne, sol_y, depart_position, depart_rotation }`.
+- `src/geometrie.rs` : `geometrie(code_piste) -> GeometriePiste { triangles, montagne, pieces, montagne_locale,
+  montagne_decalage, sol_y, depart_position, depart_rotation }`. `pieces` : une `PiecePosee` par objet (triangles locaux
+  partagés, position, rotation), dans l'ordre où le jeu les ajoute ; `triangles`/`montagne` : les mêmes en repère monde.
   La pose d'une pièce est faite dans le wasm ; on la reproduit : position = (tuile + minimum) × 5 m, rotation = table des 24
   orientations de polysim, sommet monde = rotation × sommet local + position. Le décodage, la montagne et le départ
   réutilisent le code de polysim (inclus par `#[path]`, `vendor/polysim` n'est pas modifié). Hauteur de repos de la piste

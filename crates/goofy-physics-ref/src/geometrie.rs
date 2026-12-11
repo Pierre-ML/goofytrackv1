@@ -41,13 +41,35 @@ use polysim::data_reader::{TrackPart, assets};
 
 pub type Triangle = [[f32; 3]; 3];
 
+/// Une pièce posée, comme le wasm la reçoit : maillage du type de pièce (repère local) et pose.
+#[derive(Debug, Clone)]
+pub struct PiecePosee {
+    /// Identifiant du type de pièce.
+    pub id: u8,
+    /// Tuile (x, y, z), minimum de la piste compris.
+    pub tuile: [i32; 3],
+    /// Origine de l'objet de collision = tuile × 5 m.
+    pub position: [f32; 3],
+    /// Rotation (x, y, z, w) = `face_rotation[axe][rotation]`, arrondie en f32.
+    pub rotation: [f32; 4],
+    /// Triangles du type de pièce, dans son repère local (partagés entre les pièces du même type).
+    pub locaux: std::sync::Arc<Vec<Triangle>>,
+}
+
 /// Tout ce que le wasm reçoit comme géométrie, en repère monde.
 #[derive(Debug, Clone)]
 pub struct GeometriePiste {
     /// Triangles de toutes les pièces posées.
     pub triangles: Vec<Triangle>,
+    /// Les mêmes pièces, une par objet de collision (repère local + pose), dans l'ordre de la piste
+    /// décodée (par identifiant de type, puis ordre des blocs).
+    pub pieces: Vec<PiecePosee>,
     /// Triangles de la montagne (déjà décalés de leur `mountainOffset`). Vide si la piste est trop grande.
     pub montagne: Vec<Triangle>,
+    /// Triangles de la montagne dans son repère local (objet d'origine `montagne_decalage`).
+    pub montagne_locale: Vec<Triangle>,
+    /// `mountainOffset` : origine de l'objet montagne (rotation identité).
+    pub montagne_decalage: [f32; 3],
     /// Plan statique du monde d'origine (toujours `Some(0.0)`).
     pub sol_y: Option<f32>,
     /// Position de départ passée à `createCarModel`.
@@ -64,15 +86,23 @@ pub fn geometrie(code_piste: &str) -> Result<GeometriePiste> {
 
     let par_id: HashMap<u8, &TrackPart> = assets().track_parts.iter().map(|p| (p.id as u8, p)).collect();
     let mut triangles = Vec::new();
+    let mut pieces = Vec::new();
     for partie in &info.parts {
         let Some(modele) = par_id.get(&partie.id) else { continue };
+        let locaux: std::sync::Arc<Vec<Triangle>> = std::sync::Arc::new(
+            modele.vertices.chunks_exact(9).map(|t| [[t[0], t[1], t[2]], [t[3], t[4], t[5]], [t[6], t[7], t[8]]]).collect(),
+        );
         for bloc in &partie.blocks {
             let q = types::face_rotation(bloc.dir, bloc.rotation);
-            let pos = [
-                (bloc.x as i32 + info.min_x) as f64 * types::PART_SIZE as f64,
-                (bloc.y as i32 + info.min_y) as f64 * types::PART_SIZE as f64,
-                (bloc.z as i32 + info.min_z) as f64 * types::PART_SIZE as f64,
-            ];
+            let tuile = [bloc.x as i32 + info.min_x, bloc.y as i32 + info.min_y, bloc.z as i32 + info.min_z];
+            let pos = tuile.map(|t| t as f64 * types::PART_SIZE as f64);
+            pieces.push(PiecePosee {
+                id: partie.id,
+                tuile,
+                position: pos.map(|v| v as f32),
+                rotation: [q[0] as f32, q[1] as f32, q[2] as f32, q[3] as f32],
+                locaux: locaux.clone(),
+            });
             for tri in modele.vertices.chunks_exact(9) {
                 let mut t = [[0f32; 3]; 3];
                 for (k, s) in tri.chunks_exact(3).enumerate() {
@@ -85,22 +115,16 @@ pub fn geometrie(code_piste: &str) -> Result<GeometriePiste> {
     }
 
     let off = preparee.mountain.offset;
-    let montagne = preparee
-        .mountain
-        .vertices
-        .chunks_exact(9)
-        .map(|tri| {
-            let mut t = [[0f32; 3]; 3];
-            for (k, s) in tri.chunks_exact(3).enumerate() {
-                t[k] = [s[0] + off[0], s[1] + off[1], s[2] + off[2]];
-            }
-            t
-        })
-        .collect();
+    let montagne_locale: Vec<Triangle> =
+        preparee.mountain.vertices.chunks_exact(9).map(|t| [[t[0], t[1], t[2]], [t[3], t[4], t[5]], [t[6], t[7], t[8]]]).collect();
+    let montagne = montagne_locale.iter().map(|t| t.map(|s| [s[0] + off[0], s[1] + off[1], s[2] + off[2]])).collect();
 
     Ok(GeometriePiste {
         triangles,
+        pieces,
         montagne,
+        montagne_locale,
+        montagne_decalage: off,
         sol_y: Some(0.0),
         depart_position: preparee.start.position,
         depart_rotation: preparee.start.quaternion,

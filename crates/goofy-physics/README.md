@@ -31,7 +31,7 @@ println!("{} km/h, braquage {}", etat.vitesse_kmh, etat.braquage);
   - `contacts` et `suspension` (par roue), `braquage` (rad).
 - `Simulation::nouvelle(piste, position, rotation)` crée la simulation. La position est celle du **centre de masse**, c'est-à-dire la transform passée à `createCarModel`. Exemple sur la piste plate : départ `(0, 0.35, 758.65)`, dalles à y = 0,21.
 - `Simulation::avec_reglages(…, Reglages)` remplace les réglages. `reglages()` les lit.
-- `etat()` relit le dernier état. `vehicule()`, `corps()` et `manifolds()` servent à l'analyse.
+- `etat()` relit le dernier état. `vehicule()`, `corps()` et `manifolds()` servent à l'analyse. `rotation_publiee(&transform)` donne l'orientation telle que le jeu la relit (voir plus bas).
 - `Piste::ajouter_piece(&[[Vec3; 3]], position, rotation, frottement)` ajoute une pièce comme le moteur d'origine : triangles dans le repère de la pièce, transform = position (tuile × 5) et rotation, marge 0,01. `ajouter_piece_avec_marge` sert à la montagne (repère local, position `mountainOffset`, rotation identité, marge 0,02).
   - C'est la forme à préférer : les calculs de contact se font dans le repère local, avec les mêmes arrondis que l'original (au bit près quand l'état d'entrée est identique).
   - `ajouter_triangles(&[[Vec3; 3]], frottement)` (et `_avec_marge`) reste disponible pour des triangles en repère monde (transform identité). Les arrondis diffèrent alors de l'original (ulp de 3e-5 vers x = 300).
@@ -52,9 +52,9 @@ println!("{} km/h, braquage {}", etat.vitesse_kmh, etat.braquage);
 | `reglages` | toutes les constantes (`Reglages`, `ReglagesRoue`, `ConditionAide`, `VitesseAppui`) |
 | `lib` | `Simulation` : lois de commande du jeu puis un `stepSimulation(0.001, 0)` |
 
-Chaque pas suit l'ordre de Bullet :
+Chaque pas suit l'ordre du jeu puis de Bullet :
 
-1. commandes ;
+1. commandes (l'appui aérodynamique en premier, puis aide, moteur, frein, braquage) ;
 2. gravité ;
 3. amortissement (`predictUnconstraintMotion`) ;
 4. collisions de la coque ;
@@ -65,46 +65,71 @@ Chaque pas suit l'ordre de Bullet :
 
 ## Lois de commande (REGLAGES.md §3 et §6 de goofy-physics-ref)
 
+- Appui aérodynamique, appliqué **en premier**, avant le pas de Bullet et avant le calcul de l'aide :
+  - impulsion centrale `(haut·|v_long|)·(−50·dt)`, ajoutée à la vitesse après multiplication par `1/m` ;
+  - `v_long` = vitesse le long de l'axe avant du châssis ; `haut` et `avant` sont les colonnes 1 et 2 de la matrice de
+    `rotation_publiee` (et non les colonnes de la base du corps) ;
+  - l'impulsion passe ensuite par l'amortissement avec le reste de la vitesse (`VitesseAppui::Amortie`, rapport 49,995 mesuré).
 - Moteur : 4000 N sur les roues arrière.
   - La poussée est coupée après 0,2 s consécutives sans roue au sol.
   - Elle revient après 0,2 s au sol.
 - Frein (10) si `bas && (v > 1 km/h || aucune roue au sol)`. Les contacts sont ceux du pas précédent.
+- Freinage en l'air (`bas` sans roue au sol au pas précédent) : amortissement angulaire 0,6 au lieu de 0,1 pour ce pas
+  (`amortissement_angulaire_frein_en_l_air`, mesuré sur summer1, `marche_arriere`, pas 1836).
 - Marche arrière : `−2000·min(1, 1 + v/100)`.
 - Braquage :
-  - la consigne avance de ±0,01 par pas ;
-  - l'angle max vaut `155·max(|v|, 46)^−1,55`.
+  - la consigne avance au plus de `10 × 0,001` par pas, produit calculé en f32 (0,0100000007, et non 0,01) ;
+  - l'angle max vaut `155 / max(|v|, 46)^1,55` (division par le `powf` de musl).
 - Aide au contre-braquage :
   - active si la roue 0 ou la roue 1 touche, et si v > 0 (`ConditionAide::UneRoueAvant`, valeur par défaut) ;
-  - valeur : `(atan2f(vlong, −vlat) − π/2 en double) × min(1, v/30)` ;
+  - calculée sur la vitesse **après** l'impulsion d'appui, ramenée dans le repère du châssis par la transposée de la
+    matrice de `rotation_publiee` ;
+  - valeur : `(atan2f(vlong, −vlat) − π/2 en double) × min(1, v/30)`, plafonnée à ±0,41025805 (`155 / 46^1,55`) ;
   - en ligne droite, elle laisse la constante 4,371139e-8 rad, reproduite au bit près.
-- Appui : `50·|v|` vers le bas du châssis, avec la vitesse après amortissement (`VitesseAppui::Amortie`).
 - Frottements :
   - coque : produit des frottements, plafonné à ±10 ;
   - les roues ignorent le frottement de la surface ;
   - restitution 0.
 
+`rotation_publiee(transform)` donne l'orientation que le jeu relit après chaque pas (aller-retour par l'état de mouvement
+de Bullet) : `getRotation(setRotation(normalise(getRotation(base))))`. Elle sert à `Etat::rotation`, à l'aide et à l'appui.
+
 ## Écarts volontaires avec l'original
 
 - La pénétration profonde (plus de 0,03 m, somme des marges) passe par le portage de `btGjkEpa2` (GJK puis EPA, repli sur la distance). L'ancienne résolution par axes séparateurs reste disponible avec la fonctionnalité `penetration-sat`.
-- Le plan y = h n'est présent dans le monde d'origine que près du sol (piste plate) : il est ignoré tant que la coque est à plus de 5 m au-dessus (`HAUTEUR_PRESENCE_SOL`, valeur choisie, non mesurée).
-- L'original n'ajoute au monde que les pièces proches de la voiture, avec une marge variable (0,26 à 1,27 m). Ici toutes les pièces sont présentes et filtrées par la phase large : même résultat, sauf l'ordre des manifolds quand une pièce est ajoutée tard.
-- `sinf`, `cosf`, `powf` et `atan2f` des lois de commande et des roues sont des portages en Rust pur de la musl d'Emscripten (`maths::musl`), au bit près (comparés à musl compilé et à la crate `libm`). `Quaternion::axe_angle` et l'intégration des transforms (`maths.rs`) utilisent encore `sin`/`cos` de la plateforme, et l'amortissement (`corps.rs`) son `powf` (0,9^0,001 : même résultat que musl).
+- Le plan y = h n'est présent dans le monde d'origine que près du sol : il est ignoré tant que la coque est à plus de 5 m au-dessus (`HAUTEUR_PRESENCE_SOL`, valeur choisie, non mesurée).
+- L'original n'ajoute au monde que les pièces proches de la voiture, avec une marge variable (0,26 à 1,27 m). Ici toutes les pièces sont présentes et filtrées par la phase large : même résultat, sauf l'ordre des manifolds quand une pièce est ajoutée tard (non mesuré).
+- `sinf`, `cosf`, `powf` et `atan2f` sont partout des portages en Rust pur de la musl d'Emscripten (`maths::musl`), au bit près (comparés à musl compilé et à la crate `libm`) : lois de commande, roues, `Quaternion::axe_angle`, intégration des transforms, amortissement.
 - `reset` n'a pas été mesuré sur l'original : il remet le corps, les contacts et les minuteries à zéro.
 
-## Fidélité mesurée (piste plate, banc `goofy-physics-ref`)
+## Fidélité mesurée (banc `goofy-physics-ref`, piste construite pièce par pièce comme l'original)
 
-- Hauteur de repos : 0,344074 m contre 0,344078 m.
-- 0 à 100 km/h : 1,502 s des deux côtés. Vitesse max : 542,3 km/h des deux côtés.
-- Rayon de virage : 223,9 m des deux côtés. Braquage à l'arrêt : identique.
-- Avec les pièces posées dans leur repère local (`Piste::ajouter_piece`, comme l'original), `repos`, `acceleration`, `freinage`, `roue_libre`, `marche_arriere`, `braquage_arret` et `pulse` sont identiques au bit près sur toute la course. `slalom`, les virages et `freinage_en_virage` restent à moins de 5 mm.
+- Piste plate :
+  - hauteur de repos : 0,344074 m contre 0,344078 m ;
+  - 0 à 100 km/h : 1,502 s, vitesse max 542,3 km/h, rayon de virage 223,9 m, des deux côtés ;
+  - tous les scénarios sont identiques au bit près en position, sauf `slalom` (1,3 mm en fin de course) et
+    `freinage_en_virage` (0,6 mm).
+- Spa : tous les scénarios restent sous 0,05 m (`freinage_en_virage` : 2,6 cm en fin de course). Le tour du pilote
+  automatique diverge au pas 95 795 (le tour en compte 290 585).
+- Monaco : tous les scénarios sont identiques en position (écart < 0,1 mm). Le tour du pilote diverge au pas 39 059.
+- summer1 (sauts, murs) : `marche_arriere`, `slalom` et `pulse` sont exacts ; les autres se séparent après le pas 2 734
+  (0,04 à 0,9 m en fin de course). Le pilote diverge au pas 29 400.
 - Causes d'écart trouvées et corrigées (comparaison au bit près des valeurs internes, pas à pas) :
-  - lancer de rayons dans le repère local de la pièce : les sommets à 0,21 et 0,21000004 inclinent la normale ;
-  - appui : impulsion avant le pas, amortie ensuite (voir `VitesseAppui::Amortie`) ;
-  - `sinf`, `cosf` (roues), `powf` (angle max), `atan2f` (aide) de musl ;
-  - pas de consigne `10 × 0,001` calculé en f32 (0,0100000007, pas 0,01) ;
-  - plafond de l'aide 0,41025805 = `155 / 46^1,55`, l'angle max à basse vitesse (et non 0,41025807) ;
-  - vitesse locale de l'aide et axe avant de l'appui pris dans la matrice reconstruite depuis le quaternion du châssis.
-- Écarts restants (piste plate, valeurs de l'original imposées à chaque pas) : un quantum (1,2e-7 rad) sur `atan2f` dans l'aide pour environ 0,8 % des pas en virage, et un ulp sur la vitesse verticale en slalom. Cause non trouvée.
+  - pièces posées une par une dans leur repère local (`Piste::ajouter_piece`), montagne comprise, et rayons lancés dans
+    ce repère : les sommets à 0,21 et 0,21000004 inclinent la normale ;
+  - appui : impulsion avant le pas et avant l'aide, axes pris dans `rotation_publiee` ;
+  - orientation publiée par l'aller-retour de l'état de mouvement (`rotation_publiee`), pour l'état, l'aide et l'appui ;
+  - `sinf`, `cosf`, `powf` et `atan2f` de musl, partout ;
+  - pas de consigne `10 × 0,001` en f32 ; plafond de l'aide 0,41025805 ;
+  - triangles touchés par un rayon examinés dans l'ordre des feuilles de la BVH (égalité de distance, Monaco pas 1 569) ;
+  - plan : lancer de rayon comme `btStaticPlaneShape` (deux grands triangles autour du centre projeté du rayon) et normale
+    multipliée par la base de l'objet (les −0 deviennent +0) ;
+  - amortissement angulaire renforcé quand on freine en l'air.
+- Écart restant : l'`atan2f` de l'aide rend parfois un quantum (1,2e-7 rad) de plus ou de moins que l'original, alors
+  que ses entrées sont identiques au bit près (vitesse après appui, matrice publiée). Cela touche 32 pas sur 11 892 en
+  accélération sur Spa et 285 sur 6 238 sur summer1. Ni l'`atan2f` de musl, ni un arrondi correct, ni des produits
+  scalaires en f64 ne l'expliquent : cause non trouvée. C'est le premier écart au bit sur Spa (pas 6 702 en accélération,
+  36 841 pour le pilote), sur Monaco (pas 19 240 pour le pilote) et sur summer1 (pas 2 734).
 - Avec les triangles en repère monde (`ajouter_triangles`), les normales sont exactement verticales. À l'arrêt, la vitesse horizontale résiduelle (1e-14 m/s) change alors de signe, et l'aide, qui dépend de sa direction, braque jusqu'à 0,34 rad sur Spa (`repos`). Avec `ajouter_piece`, l'écart tombe à 1e-9 rad.
 - Sans écart d'arrondi, `updateFriction` reste chaotique : il ne réduit l'impulsion d'une roue qui glisse que si son impulsion latérale est **non nulle**. Une impulsion qui tombe à 0 exactement d'un côté seulement donne un à-coup de lacet.
 

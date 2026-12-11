@@ -83,7 +83,8 @@ fn executer() -> Result<()> {
     println!("Piste {} : calcul de la géométrie de collision…", piste.nom);
     let geo = geometrie(&piste.code)?;
     println!(
-        "  {} triangles de piste, {} de montagne, sol {:?}, départ {:?}",
+        "  {} pièces ({} triangles), {} triangles de montagne, sol {:?}, départ {:?}",
+        geo.pieces.len(),
         geo.triangles.len(),
         geo.montagne.len(),
         geo.sol_y,
@@ -202,14 +203,31 @@ fn rejouer_original(wasm: &Path, code: &str, sc: &Scenario) -> Result<(Vec<Echan
     Ok((serie, tour))
 }
 
-/// La même course dans `goofy-physics` : piste construite depuis la géométrie de collision d'origine.
-fn rejouer_rust(geo: &GeometriePiste, condition: ConditionAide, sc: &Scenario) -> Vec<Echantillon> {
+/// Piste de `goofy-physics` construite comme le monde d'origine : un objet de collision par pièce posée
+/// (maillage du type de pièce en repère local + pose de la pièce, marge 0,01), la montagne (repère local,
+/// origine `mountainOffset`, marge 0,02), puis le plan `y = 0`. Les calculs de contact et de lancer de
+/// rayon se font alors dans les mêmes repères que Bullet, avec les mêmes arrondis.
+///
+/// Ordre des objets : celui de la piste décodée, puis montagne, puis plan. L'original n'ajoute au monde
+/// que les objets proches de la voiture, au fil du tour ; l'ordre ne compte que pour ranger les manifolds
+/// créés au même pas (voir le README).
+pub fn construire_piste(geo: &GeometriePiste) -> Piste {
     let mut piste = Piste::nouvelle();
-    piste.ajouter_triangles(&geo.triangles, 1.0);
-    piste.ajouter_triangles(&geo.montagne, 1.0);
+    for p in &geo.pieces {
+        piste.ajouter_piece(&p.locaux, p.position, p.rotation, 1.0);
+    }
+    if !geo.montagne_locale.is_empty() {
+        piste.ajouter_piece_avec_marge(&geo.montagne_locale, geo.montagne_decalage, [0.0, 0.0, 0.0, 1.0], 1.0, goofy_physics::piste::MARGE_MONTAGNE);
+    }
     if let Some(y) = geo.sol_y {
         piste.ajouter_sol(y, 1.0);
     }
+    piste
+}
+
+/// La même course dans `goofy-physics` : piste construite depuis la géométrie de collision d'origine.
+fn rejouer_rust(geo: &GeometriePiste, condition: ConditionAide, sc: &Scenario) -> Vec<Echantillon> {
+    let piste = construire_piste(geo);
     let reglages = Reglages { condition_aide: condition, ..Default::default() };
     let mut sim = Simulation::avec_reglages(piste, geo.depart_position, geo.depart_rotation, reglages);
     (0..sc.duree)

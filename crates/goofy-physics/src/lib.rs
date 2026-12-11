@@ -171,13 +171,42 @@ impl Simulation {
     }
 
     /// Lois de commande du jeu (mesurées) : moteur, frein, marche arrière, braquage, aide au
-    /// contre-braquage, appui aérodynamique.
+    /// contre-braquage, appui aérodynamique (appliqué en premier).
     fn commandes(&mut self, c: Commandes) {
         let r = &self.reglages;
         let v = self.vehicule.vitesse_kmh;
+        // Appui aérodynamique, selon le bas du châssis. Il est appliqué AVANT le calcul de l'aide :
+        // l'aide lit la vitesse après l'impulsion d'appui (égalité au bit près sur Spa, où la
+        // voiture penche ; sur la piste plate l'appui est vertical et l'ordre ne se voit pas).
+        if r.appui != 0.0 {
+            // Axes haut et avant du châssis : colonnes de la matrice de l'orientation publiée par le
+            // jeu (`rotation_publiee`), comme pour l'aide. Avec les colonnes de la base, un ulp
+            // d'écart apparaît dès que la voiture penche (premier écart au pas 1388 sur Spa en
+            // accélération, 6682 avec l'orientation publiée).
+            let axes = maths::Mat3::depuis_quaternion(rotation_publiee(&self.corps.transform));
+            let haut = axes.colonne(1);
+            match r.vitesse_appui {
+                VitesseAppui::Amortie => {
+                    // Loi exacte (égalité au bit près avec l'original) : avant le pas de Bullet, le
+                    // jeu donne au châssis l'impulsion centrale (haut·|v_long|)·(−appui·dt), où
+                    // v_long est la vitesse le long de l'axe avant du châssis (la composante
+                    // verticale et latérale ne compte pas). L'impulsion passe ensuite par
+                    // l'amortissement avec le reste de la vitesse, d'où le rapport 49,995 mesuré.
+                    let avant = axes.colonne(2);
+                    let v_long = avant.dot(self.corps.vitesse).abs();
+                    let impulsion = (haut * v_long) * (-r.appui * r.pas_de_temps);
+                    self.corps.vitesse += impulsion * self.corps.masse_inverse;
+                }
+                VitesseAppui::DebutDePas => self.corps.force_centrale(haut * -(r.appui * self.corps.vitesse.length())),
+                VitesseAppui::EtatPrecedent => self.corps.force_centrale(haut * -(r.appui * (v.abs() / 3.6))),
+            }
+        }
         // Contacts laissés par le pas précédent : tous faux avant le premier lancer de rayons,
         // d'où le frein au tout premier pas.
         let en_l_air = !self.contacts_precedents.iter().any(|x| *x);
+        // Amortissement angulaire renforcé quand on freine en l'air (règle du jeu, mesurée : « bas »
+        // sans roue au sol au pas précédent ; « haut », « gauche », rien : amortissement normal).
+        self.corps.amortissement_angulaire = if en_l_air && c.bas { r.amortissement_angulaire_frein_en_l_air } else { r.amortissement_angulaire };
         let dt = r.pas_de_temps;
         if en_l_air {
             self.temps_en_l_air = (self.temps_en_l_air + dt).min(r.duree_coupure_moteur);
@@ -216,9 +245,9 @@ impl Simulation {
             // étant un double. En ligne droite il reste donc f32(π/2) − π/2 = 4,371139e−8 rad
             // (mesuré, constant), et l'angle vaut toujours ≈ −π quand le châssis recule
             // (vlong < 0), quel que soit le signe de vlat.
-            // Vitesse locale par la matrice reconstruite depuis le quaternion du châssis (le jeu
-            // passe par la rotation, pas par la base) : un ulp d'écart sinon sur ~1 pas sur 400.
-            let locale = maths::Mat3::depuis_quaternion(self.corps.transform.base.rotation()).transposee().mul_v(self.corps.vitesse);
+            // Vitesse locale par la matrice de l'orientation publiée par le jeu au pas précédent
+            // (`rotation_publiee`), pas par la base du corps : un ulp d'écart sinon.
+            let locale = maths::Mat3::depuis_quaternion(rotation_publiee(&self.corps.transform)).transposee().mul_v(self.corps.vitesse);
             let derive = (f64::from(maths::musl::atan2f(locale.z, -locale.x)) - core::f64::consts::FRAC_PI_2) as f32;
             (derive * (1.0f32).min(v / r.aide_vitesse_pleine)).clamp(-r.aide_max, r.aide_max)
         } else {
@@ -236,27 +265,6 @@ impl Simulation {
             roue.frein = frein;
             roue.force_moteur = if roue.r.motrice { moteur } else { 0.0 };
             roue.braquage = if roue.r.avant { angle } else { 0.0 };
-        }
-        // appui aérodynamique, selon le bas du châssis
-        if r.appui != 0.0 {
-            let haut = self.corps.transform.base.colonne(1);
-            match r.vitesse_appui {
-                VitesseAppui::Amortie => {
-                    // Loi exacte (égalité au bit près avec l'original) : avant le pas de Bullet, le
-                    // jeu donne au châssis l'impulsion centrale (haut·|v_long|)·(−appui·dt), où
-                    // v_long est la vitesse le long de l'axe avant du châssis (la composante
-                    // verticale et latérale ne compte pas). L'impulsion passe ensuite par
-                    // l'amortissement avec le reste de la vitesse, d'où le rapport 49,995 mesuré.
-                    // L'axe avant vient, comme pour l'aide, de la matrice reconstruite depuis le
-                    // quaternion du châssis (la colonne de la base donne un ulp d'écart en virage).
-                    let avant = maths::Mat3::depuis_quaternion(self.corps.transform.base.rotation()).colonne(2);
-                    let v_long = avant.dot(self.corps.vitesse).abs();
-                    let impulsion = (haut * v_long) * (-r.appui * r.pas_de_temps);
-                    self.corps.vitesse += impulsion * self.corps.masse_inverse;
-                }
-                VitesseAppui::DebutDePas => self.corps.force_centrale(haut * -(r.appui * self.corps.vitesse.length())),
-                VitesseAppui::EtatPrecedent => self.corps.force_centrale(haut * -(r.appui * (v.abs() / 3.6))),
-            }
         }
     }
 
@@ -285,7 +293,7 @@ impl Simulation {
     /// État courant (celui renvoyé par le dernier [`Simulation::pas`]).
     pub fn etat(&self) -> Etat {
         let t = &self.corps.transform_interpolation;
-        let q = t.rotation().normalise();
+        let q = rotation_publiee(t);
         let mut contacts = [false; 4];
         let mut suspension = [0.0; 4];
         for (i, r) in self.vehicule.roues.iter().take(4).enumerate() {
@@ -320,6 +328,16 @@ impl Simulation {
     pub fn manifolds(&self) -> impl Iterator<Item = &Manifold> {
         self.manifolds.iter()
     }
+}
+
+/// Orientation que le jeu publie (quaternion de l'état officiel) et qu'il réutilise au pas suivant
+/// pour l'aide au contre-braquage et l'appui. Elle vient de l'état de mouvement
+/// (`btDefaultMotionState`) : `synchronizeSingleMotionState` intègre la transform d'interpolation sur
+/// une durée nulle (`m_localTime` = 0), ce qui normalise `getRotation()` de la base puis le remet en
+/// matrice (`setRotation`) ; le jeu relit ensuite le quaternion de cette matrice (`getRotation`).
+/// Vérifié au bit près sur Spa (accélération, 1 500 pas : 0 écart, contre 527 sans ce détour).
+pub fn rotation_publiee(t: &Transform) -> Quaternion {
+    maths::Mat3::depuis_quaternion(t.rotation().normalise()).rotation()
 }
 
 #[cfg(test)]

@@ -15,7 +15,7 @@
 
 use std::collections::HashMap;
 
-use crate::maths::{Mat3, Transform, V3, boite_transformee, v3};
+use crate::maths::{Mat3, Transform, V3, boite_transformee, espace_plan, v3};
 use crate::{Quat, Vec3};
 
 /// Côté d'une case de la grille, en mètres.
@@ -213,7 +213,9 @@ impl Piste {
                 Forme::Sol { hauteur } => {
                     if let Some((f, n)) = rayon_plan(depart, arrivee, *hauteur, meilleure) {
                         meilleure = f;
-                        resultat = Some((f, n));
+                        // normale ramenée en repère monde par la base (identité) de l'objet, comme
+                        // `BridgeTriangleRaycastCallback::reportHit` : les zéros négatifs deviennent +0
+                        resultat = Some((f, objet.transform.base.mul_v(n)));
                     }
                 }
                 Forme::Triangles(m) => {
@@ -226,6 +228,10 @@ impl Piste {
                         continue;
                     }
                     candidats(&m.grille, &m.grands, rmin, rmax, &mut vus);
+                    // Ordre de parcours de la BVH (`performRaycast`) : à fraction égale (rayon le long
+                    // d'une arête commune), le premier triangle rencontré l'emporte (`distance <
+                    // m_hitFraction`, inégalité stricte). Écart au pas 1569 de Monaco (pilote) sinon.
+                    vus.sort_unstable_by_key(|&k| m.rang[k as usize]);
                     for &i in &vus {
                         let t = &m.triangles[i as usize];
                         if t.max.x < rmin.x || t.min.x > rmax.x || t.max.y < rmin.y || t.min.y > rmax.y || t.max.z < rmin.z || t.min.z > rmax.z {
@@ -400,20 +406,32 @@ pub(crate) fn rayon_triangle(de: V3, a: V3, s: &[V3; 3], fraction_max: f32) -> O
     Some((distance, if dist_a <= 0.0 { -n } else { n }))
 }
 
-/// Rayon contre le plan y = hauteur (normale +y). Le plan de Bullet est traité comme deux grands
-/// triangles ; le résultat est le même à l'arrondi près.
+/// Rayon contre le plan y = hauteur (normale +y), comme Bullet : `rayTestSingle` traite le
+/// `btStaticPlaneShape` comme une forme concave dont `processAllTriangles` fabrique deux grands
+/// triangles autour de la boîte du rayon, passés un à un à `btTriangleRaycastCallback`. La
+/// fraction vient donc du calcul sur triangle (normale non unitaire), pas d'une simple division :
+/// un ulp d'écart sinon sur le point de contact (summer1, marche arrière, pas 5363).
 fn rayon_plan(de: V3, a: V3, hauteur: f32, fraction_max: f32) -> Option<(f32, V3)> {
-    let dist_a = de.y - hauteur;
-    let dist_b = a.y - hauteur;
-    if dist_a * dist_b >= 0.0 {
-        return None;
+    let normale = v3(0.0, 1.0, 0.0);
+    let (bmin, bmax) = (de.min_comp(a), de.max_comp(a));
+    let demi = (bmax - bmin) * 0.5;
+    let rayon = demi.length();
+    let centre = (bmax + bmin) * 0.5;
+    let (t0, t1) = espace_plan(normale);
+    let projete = centre - normale * (normale.dot(centre) - hauteur);
+    let triangles = [
+        [projete + t0 * rayon + t1 * rayon, projete + t0 * rayon - t1 * rayon, projete - t0 * rayon - t1 * rayon],
+        [projete - t0 * rayon - t1 * rayon, projete - t0 * rayon + t1 * rayon, projete + t0 * rayon + t1 * rayon],
+    ];
+    let mut meilleure = fraction_max;
+    let mut resultat = None;
+    for t in &triangles {
+        if let Some((f, n)) = rayon_triangle(de, a, t, meilleure) {
+            meilleure = f;
+            resultat = Some((f, n));
+        }
     }
-    let distance = dist_a / (dist_a - dist_b);
-    if distance >= fraction_max {
-        return None;
-    }
-    let n = v3(0.0, 1.0, 0.0);
-    Some((distance, if dist_a <= 0.0 { -n } else { n }))
+    resultat
 }
 
 #[cfg(test)]

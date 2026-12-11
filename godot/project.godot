@@ -1,0 +1,13 @@
+; Projet Godot de GoofyTrack (Godot 4.7).
+config_version=5
+
+[application]
+
+config/name="GoofyTrack"
+run/main_scene="res://scenes/principale.tscn"
+config/features=PackedStringArray("4.7")
+
+[physics]
+
+; Strox avance par pas de 1 ms, découplés de l'image : Godot ne fait pas de physique ici.
+common/physics_ticks_per_second=60

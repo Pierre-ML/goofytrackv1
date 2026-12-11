@@ -1,0 +1,8 @@
+//! Strox dans Godot : une couche fine au-dessus de `strox`.
+//!
+//! - `sol_plat` : la piste d'essai, la sérialisation de l'état et le scénario de test, **sans** dépendance
+//!   à Godot (utilisés tels quels par le binaire de référence et par l'extension) ;
+//! - `extension` : la classe Godot `SimulationStrox`.
+
+pub mod extension;
+pub mod sol_plat;

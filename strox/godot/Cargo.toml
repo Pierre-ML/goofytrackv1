@@ -1,0 +1,17 @@
+[package]
+name = "strox-godot"
+version = "0.1.0"
+edition = "2024"
+description = "Strox dans Godot : une GDExtension fine qui expose une simulation (créer, faire un pas de 1 ms, lire l'état)"
+license-file = "../LICENSE"
+authors = ["Pierre Mouilleseaux Lhuillier (Shyn)"]
+publish = false
+
+[lib]
+name = "strox_godot"
+# cdylib : la bibliothèque chargée par Godot ; rlib : pour le binaire de référence et les tests.
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+strox = { path = "../moteur" }
+godot = "0.5.6"

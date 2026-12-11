@@ -14,3 +14,6 @@ src-tauri/gen/schemas/
 /records.json
 /accounts.json
 /tournaments.json
+
+# Cache d'import du projet Godot (généré)
+/godot/.godot/

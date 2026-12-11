@@ -214,3 +214,20 @@ mod tests {
         assert!(!g.montagne.is_empty());
     }
 }
+
+/// Piste de `goofy-physics` construite comme le monde d'origine : un objet de collision par pièce posée
+/// (maillage du type de pièce en repère local + pose, marge 0,01), la montagne (repère local, origine
+/// `mountainOffset`, marge 0,02), puis le plan `y = 0`. Même construction que `comparer` (voir son en-tête).
+pub fn construire_piste(geo: &GeometriePiste) -> goofy_physics::Piste {
+    let mut piste = goofy_physics::Piste::nouvelle();
+    for p in &geo.pieces {
+        piste.ajouter_piece(&p.locaux, p.position, p.rotation, 1.0);
+    }
+    if !geo.montagne_locale.is_empty() {
+        piste.ajouter_piece_avec_marge(&geo.montagne_locale, geo.montagne_decalage, [0.0, 0.0, 0.0, 1.0], 1.0, goofy_physics::piste::MARGE_MONTAGNE);
+    }
+    if let Some(y) = geo.sol_y {
+        piste.ajouter_sol(y, 1.0);
+    }
+    piste
+}

@@ -27,3 +27,10 @@ pub fn build_car(assets: &Path, original_car_glb: &Path, out_glb: &Path) -> Resu
 pub fn build_patterns(out_dir: &Path) -> Result<()> {
     patterns::build_patterns(out_dir)
 }
+
+/// Construit la voiture pour Godot (`godot/assets/voiture/voiture.glb`), sans le car.glb d'origine : maillages du
+/// mod, pneus générés, matériaux PBR. Nœuds `Carrosserie` et `Roue0`..`Roue3`, repère du centre de masse de Strox
+/// (voir `car/godot.rs`).
+pub fn build_car_godot(assets: &Path, out_glb: &Path) -> Result<()> {
+    car::build_car_godot(assets, out_glb)
+}

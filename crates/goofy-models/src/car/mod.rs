@@ -7,6 +7,7 @@
 mod bodies;
 mod chassis;
 mod glyphs;
+mod godot;
 mod model;
 mod rims;
 mod wings;
@@ -204,6 +205,8 @@ struct PrimOpts {
     with_uv: bool,
     with_morph: bool,
     bare: bool,
+    /// Décalage en y déjà appliqué aux sommets : les UV se calculent dans l'espace du châssis (0 pour `build_car`).
+    uv_dy: f64,
 }
 
 impl Builder {
@@ -213,11 +216,11 @@ impl Builder {
 
     /// Les UV de peinture : projection en éventail autour d'un axe sous la voiture. u suit l'angle autour du corps
     /// (0,5 = axe central), v va du nez (0) à la queue (1).
-    fn uvs(part: &Part) -> Vec<f32> {
+    fn uvs(part: &Part, dy: f64) -> Vec<f32> {
         let mut uv = vec![0.0f32; part.count() * 2];
         for i in 0..part.count() {
             let (x, y, z) = (part.pos[i * 3], part.pos[i * 3 + 1], part.pos[i * 3 + 2]);
-            uv[i * 2] = (0.5 + js::atan2(x, y - UV_AXIS_Y) / std::f64::consts::PI) as f32;
+            uv[i * 2] = (0.5 + js::atan2(x, (y - dy) - UV_AXIS_Y) / std::f64::consts::PI) as f32;
             uv[i * 2 + 1] = (1.0f64.min(0.0f64.max((UV_Z_FRONT - z) / UV_LENGTH))) as f32;
         }
         uv
@@ -244,7 +247,7 @@ impl Builder {
         prim.insert("material".into(), json!(material));
         prim.insert("mode".into(), json!(4));
         if o.with_uv {
-            let uv = Self::uvs(part);
+            let uv = Self::uvs(part, o.uv_dy);
             attributes.insert("TEXCOORD_0".into(), json!(self.doc.add_accessor(Data::F32(&uv), "VEC2", false)));
         }
         let mut out = Map::new();
@@ -320,6 +323,8 @@ fn lift_wing(parts: &mut WingParts, (lift, back): (f64, f64)) {
         }
     }
 }
+
+pub use godot::build_car_godot;
 
 pub fn build_car(assets: &Path, original_car_glb: &Path, out_glb: &Path) -> Result<()> {
     let laguna = model::load(assets, "laguna.bin", 1.0)?;

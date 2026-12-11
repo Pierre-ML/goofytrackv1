@@ -32,7 +32,8 @@ const USAGE: &str = "Usage: goofy-assets <commande> [--out <dossier>]
   laguna <modèle.obj> [laguna.bin]     l'OBJ de la Laguna -> assets/models/laguna.bin
   engine-sound [nom...]                les sons de moteur -> assets/audio/engine_<nom>.wav (mp4_7a r26 laguna calibra)
   livery-map [dossier]                 les cartes de livrée -> docs/images/livery_map_*.svg
-  icns                                 assets/images/goofytrack_icon.ico -> .icns";
+  icns                                 assets/images/goofytrack_icon.ico -> .icns
+  godot-car                            la voiture pour Godot -> godot/assets/voiture/voiture.glb";
 
 pub fn run(args: Vec<String>) -> Result<()> {
     let mut pos = Vec::new();
@@ -77,6 +78,10 @@ pub fn run(args: Vec<String>) -> Result<()> {
         "icns" => {
             let dir = out.unwrap_or_else(|| root.join("assets/images"));
             icns::make(&root.join("assets/images/goofytrack_icon.ico"), &dir.join("goofytrack_icon.icns"))
+        }
+        "godot-car" => {
+            let dir = out.unwrap_or_else(|| root.join("godot/assets/voiture"));
+            goofy_models::build_car_godot(&root.join("assets"), &dir.join("voiture.glb"))
         }
         _ => bail!("commande inconnue : {cmd}\n{USAGE}"),
     }

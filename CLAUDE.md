@@ -18,6 +18,7 @@ Vue d'ensemble technique : `docs/ARCHITECTURE.md`.
 - `npm run desktop:build` : installeurs.
 - `npm run version:set 2.31.0` : change la version (`package.json` est la seule source).
 - `cargo run -p goofy-server` : serveur en local. `cargo run -p goofy-circuits -- circuit spa` (aussi `monaco`, `stunt`, `forest`, `osm`, `heights`) et `cargo run -p goofy-assets -- engine-sound` (aussi `calibra`, `laguna`, `livery-map`, `icns`).
+- `cargo run -p strox-ref --release --bin octets -- --piste spa --scenario pilote` : Strox contre le moteur d'origine (aussi `--bin comparer`) ; `cargo run -p strox-demo --release` : démo de conduite.
 - `cargo test -p goofytrack` (app) ou `cargo test --workspace` : tests Rust. Si `dist/` manque, `mkdir dist`.
 
 ## Où est quoi
@@ -25,6 +26,7 @@ Vue d'ensemble technique : `docs/ARCHITECTURE.md`.
 - `src/` : launcher Astro (`layouts/`, `components/`, `lib/client/`, `pages/index.astro`, `styles/global.css`).
 - `src-tauri/src/` : Rust, un dossier par module (`window/`, `migration/`, `shim/`), `lib.rs` ne fait que brancher.
 - `crates/goofy-build` : construit le jeu. `crates/goofy-logic` : calculs du mod (collisions, sable, endurance, boîte de vitesses, géométrie des décors) en WebAssembly, chargés par `game/mod/apex-logic.js`. `crates/goofy-models` : voiture et livrées. `crates/goofy-server` : serveur multijoueur (Render). `crates/goofy-assets` : outils d'assets. `crates/goofy-circuits` : outils de circuits.
+- `strox/` : Strox, le moteur physique de la voiture en Rust (`moteur/` crate `strox`, `wasm/` `strox_physics.wasm` pour le jeu avec la colle `game/mod/strox.js`, choisi par `localStorage` `goofytrack.moteurPhysique` = `"strox"`, `ref/` comparaisons avec le moteur d'origine, `demo/`).
 - `game/base/` : jeu de PolyTrack. `game/mod/` : scripts du mod (`game/mod/dev/` : scripts à coller dans la console du jeu). `assets/` : audio, images, modèles, pistes, cartes. `docs/` : documentation et patch notes. `public/game/` et `dist/` : générés, jamais commités.
 - `scripts/` : outils Node (`set-version.mjs`). `.github/workflows/build.yml` : CI.
 

@@ -77,6 +77,7 @@ fn run() -> Result<()> {
         files::copy_file(&paths::source(file), &app.join(file))?;
     }
     build_logic(&app)?;
+    build_strox(&app)?;
     write_prefixed_scripts(&app, &mod_version, &server_url)?;
     copy_assets(&app)?;
     copy_tracks(&app)?;
@@ -94,7 +95,7 @@ fn run() -> Result<()> {
 
     let tracks: Vec<&str> = MOD_TRACKS.iter().map(|t| t.file).collect();
     println!(
-        "{MOD_NAME} {mod_version} installed: apex-theme.css, {}, goofy_logic.wasm, goofytrack-logo.svg, goofytrack_music.mp3, goofytrack_waiting.mp3, goofytrack_garage.mp3, goofytrack_results.mp3, goofytrack_galactiv.mp3, goofytrack_shop.mp3, {}",
+        "{MOD_NAME} {mod_version} installed: apex-theme.css, {}, goofy_logic.wasm, strox_physics.wasm, strox.js, goofytrack-logo.svg, goofytrack_music.mp3, goofytrack_waiting.mp3, goofytrack_garage.mp3, goofytrack_results.mp3, goofytrack_galactiv.mp3, goofytrack_shop.mp3, {}",
         html::MOD_SCRIPTS.join(", "),
         tracks.join(", ")
     );
@@ -113,6 +114,21 @@ fn build_logic(app: &Path) -> Result<()> {
         bail!("`cargo build -p goofy-logic --release --target wasm32-unknown-unknown` failed ({status})");
     }
     files::copy_file(&paths::logic_wasm(), &app.join("goofy_logic.wasm"))
+}
+
+/// Compile le moteur physique Strox (strox/wasm) en WebAssembly et le copie à côté du jeu, avec sa colle
+/// (`game/mod/strox.js`), que le worker charge quand le joueur a choisi Strox (voir patch/worker.rs).
+fn build_strox(app: &Path) -> Result<()> {
+    let status = Command::new(std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into()))
+        .args(["build", "-p", "strox-wasm", "--release", "--target", "wasm32-unknown-unknown"])
+        .current_dir(paths::root())
+        .status()
+        .context("cannot run cargo to build strox-wasm (is the wasm32-unknown-unknown target installed? rustup target add wasm32-unknown-unknown)")?;
+    if !status.success() {
+        bail!("`cargo build -p strox-wasm --release --target wasm32-unknown-unknown` failed ({status})");
+    }
+    files::copy_file(&paths::strox_wasm(), &app.join("strox_physics.wasm"))?;
+    files::copy_file(&paths::source("strox.js"), &app.join("strox.js"))
 }
 
 /// An old install (Electron: resources/app, GoofyTrack.exe or GoofyTrack.app next to the sources) whose old updater

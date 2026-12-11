@@ -1,0 +1,14 @@
+[package]
+name = "strox-wasm"
+version = "0.1.0"
+edition = "2024"
+description = "Strox dans le jeu : la même interface que le module physique d'origine (createCarModel, updateCarModel…), compilée en WebAssembly"
+publish = false
+
+[lib]
+# strox_physics.wasm une fois compilé pour wasm32-unknown-unknown ; la bibliothèque Rust sert aux comparaisons en natif.
+name = "strox_physics"
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+strox = { path = "../moteur" }

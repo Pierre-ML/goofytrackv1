@@ -120,6 +120,16 @@ pub fn originals() -> PathBuf {
 
 /// The wasm module `cargo build -p goofy-logic --release --target wasm32-unknown-unknown` makes (`CARGO_TARGET_DIR` respected).
 pub fn logic_wasm() -> PathBuf {
+    wasm_output("goofy_logic.wasm")
+}
+
+/// Le moteur physique Strox compilé en WebAssembly (`cargo build -p strox-wasm --release --target wasm32-unknown-unknown`).
+pub fn strox_wasm() -> PathBuf {
+    wasm_output("strox_physics.wasm")
+}
+
+/// A module in the wasm32 release folder of the target directory (`CARGO_TARGET_DIR` respected).
+fn wasm_output(name: &str) -> PathBuf {
     let target = match std::env::var_os("CARGO_TARGET_DIR") {
         Some(dir) if !dir.is_empty() => {
             let dir = PathBuf::from(dir);
@@ -131,7 +141,7 @@ pub fn logic_wasm() -> PathBuf {
         }
         _ => root().join("target"),
     };
-    target.join("wasm32-unknown-unknown").join("release").join("goofy_logic.wasm")
+    target.join("wasm32-unknown-unknown").join("release").join(name)
 }
 
 /// The built game: `public/game/`, which the Tauri app copies and serves at `/game/index.html`.

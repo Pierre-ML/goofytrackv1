@@ -1,0 +1,16 @@
+[package]
+name = "strox-ref"
+version = "0.1.0"
+edition = "2024"
+description = "Courses de référence du moteur physique d'origine (wasm Bullet de PolyTrack) rejouées sous wasmtime"
+publish = false
+
+[dependencies]
+anyhow = "1"
+polysim = { path = "vendor/polysim" }
+flate2 = { version = "1", default-features = false, features = ["zlib-rs"] }
+polytrack-codes = "0.3"
+strox = { path = "../moteur" }
+strox-wasm = { path = "../wasm" }
+serde_json = "1"
+sha2 = "0.10"

@@ -1,6 +1,8 @@
 [workspace]
 resolver = "2"
-members = ["src-tauri", "crates/*"]
+members = ["src-tauri", "crates/*", "strox/*"]
+# Copie vendue de polysim (dépendance de strox-ref) : hors du workspace, ses doctests demandent un physics.wasm local.
+exclude = ["strox/ref/vendor/polysim"]
 
 [profile.release]
 codegen-units = 1

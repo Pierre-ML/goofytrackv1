@@ -55,6 +55,9 @@
     const SECOND_COPY = 64, LINEAR_VELOCITY = 260, ANGULAR_VELOCITY = 276, INVERSE_MASS = 292, INVERSE_INERTIA_Y = 348;
     const ANGULAR_FACTOR = 492, INVERSE_MASS_VECTOR = 508;
     const RESCAN_STEPS = 250;
+    // Moteur Strox : le miroir du châssis (8 flottants : vitesse linéaire, vitesse angulaire, masse inverse,
+    // inertie inverse locale en y), à l'adresse donnée par M.strox.corps(id)
+    const STROX_LINEAR_VELOCITY = 0, STROX_ANGULAR_VELOCITY = 12, STROX_INVERSE_MASS = 24, STROX_INVERSE_INERTIA_Y = 28;
 
     // The car state the physics writes after each step: car id (4 bytes), frames (3), speed (4),
     // flags (1), finish time (3, only when finished), next checkpoint (2), position, quaternion,
@@ -146,6 +149,7 @@
         X.collide_heading(qx, qy, qz, qw, ownPtr + 24);   // own[3], own[4]
 
         let address = 0;                            // looked up only when a car is close
+        let lin = LINEAR_VELOCITY, ang = ANGULAR_VELOCITY, invMass = INVERSE_MASS, invInertia = INVERSE_INERTIA_Y;
         for (const ob of obstacles.values()) {
           // the other car moves ahead, then is tested against ours: 0 far, 1 apart, 2 touching but not solid yet, 3 contact
           const probe = X.collide_ob_probe(ob.ptr, ownPtr);
@@ -153,6 +157,13 @@
           status.near++;
           if (probe !== PROBE_CONTACT) { status.unarmed++; continue; }
 
+          if (address === 0 && M.strox) {
+            // moteur Strox (strox.js) : pas de btRigidBody à chercher, le moteur donne l'adresse d'un miroir
+            // du châssis (vitesses, masse inverse, inertie), relu au pas suivant
+            address = M.strox.corps(car.id);
+            if (address === 0) return;
+            lin = STROX_LINEAR_VELOCITY; ang = STROX_ANGULAR_VELOCITY; invMass = STROX_INVERSE_MASS; invInertia = STROX_INVERSE_INERTIA_Y;
+          }
           if (address === 0) {
             address = body.carId === car.id ? body.address : 0;
             const i = address >> 2;
@@ -165,10 +176,10 @@
               if (address === 0) return;
             }
           }
-          const lv = (address + LINEAR_VELOCITY) >> 2, av = (address + ANGULAR_VELOCITY) >> 2;
+          const lv = (address + lin) >> 2, av = (address + ang) >> 2;
           // the push of the contact, from the car's speed and spin in the physics memory
           const pushed = X.collide_ob_response(ob.ptr, ownPtr, F[lv], F[lv + 2], F[av + 1],
-            F[(address + INVERSE_MASS) >> 2], F[(address + INVERSE_INERTIA_Y) >> 2], outPtr);
+            F[(address + invMass) >> 2], F[(address + invInertia) >> 2], outPtr);
           const out = f64(outPtr, 4);
           if (out[3] >= 0) sound = { value: out[3], steps: SOUND_STEPS };   // a contact that has just started
           status.contacts++;

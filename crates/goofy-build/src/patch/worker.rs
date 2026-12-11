@@ -4,6 +4,24 @@ use super::circuits;
 use super::{Ctx, Patch};
 use anyhow::Result;
 
+/// Clé du stockage local qui choisit le moteur physique : « strox », ou « origine » (absente : origine).
+/// La page du jeu (apex-moteur.js) l'écrit puis recharge ; elle est lue à la création du worker.
+pub const ENGINE_STORAGE_KEY: &str = "goofytrack.moteurPhysique";
+
+/// main.bundle.js : le worker physique est créé avec « ?moteur=strox » quand le joueur a choisi Strox.
+pub fn engine_choice(ctx: &Ctx) -> Result<Vec<Patch>> {
+    let _ = ctx;
+    Ok(vec![Patch::replace(
+        r"Strox : le worker physique est créé avec le moteur choisi",
+        r#"new Worker("simulation_worker.bundle.js")"#,
+        cat![
+            r#"new Worker("simulation_worker.bundle.js"+(()=>{try{return"strox"===localStorage.getItem(""#,
+            ENGINE_STORAGE_KEY,
+            r#"")?"?moteur=strox":""}catch(e){return""}})())"#
+        ],
+    )])
+}
+
 /// The physics worker.
 pub fn worker(ctx: &Ctx) -> Result<Vec<Patch>> {
     let _ = ctx;
@@ -18,6 +36,18 @@ pub fn worker(ctx: &Ctx) -> Result<Vec<Patch>> {
             r"collision and gravel code are loaded next to the physics (renamed goofytrack_physics by the build)",
             r#"importScripts("lib/polytrack_physics.js");"#,
             r#"importScripts("lib/goofytrack_physics.js","apex-logic.js","apex-collide.js","apex-sand.js","apex-endurance.js");"#,
+        ),
+        // ---- moteur physique Strox (strox/), au choix du joueur : la page ajoute « ?moteur=strox » à l'adresse du
+        // worker (voir `engine_choice`) ; sans ce paramètre, rien ne change
+        Patch::insert(
+            r"Strox : la colle est chargée seulement si le worker la demande",
+            r#"importScripts("lib/goofytrack_physics.js","apex-logic.js","apex-collide.js","apex-sand.js","apex-endurance.js");"#,
+            r#"/[?&]moteur=strox(&|$)/.test(self.location.search)&&importScripts("strox.js");"#,
+        ),
+        Patch::replace(
+            r"Strox : le worker crée le module Strox au lieu du module d'origine",
+            r"PolyTrackPhysics().then(",
+            r"(self.StroxPhysics?self.StroxPhysics():PolyTrackPhysics()).then(",
         ),
         Patch::replace(
             r"the worker receives the other cars from the page",

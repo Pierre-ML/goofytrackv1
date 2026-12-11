@@ -41,7 +41,7 @@ const MARCHE_MAX: f32 = 2.0;
 /// Idem entre deux surfaces plates (bordures, dessus de murs : on ne les monte pas).
 const MARCHE_PLAT: f32 = 0.5;
 /// Pas d'échantillonnage de la ligne de course, en mètres.
-const PAS_LIGNE: f32 = 2.5;
+pub(crate) const PAS_LIGNE: f32 = 2.5;
 /// Accélération latérale supposée tenable en courbe, m/s².
 const A_LATERALE: f32 = 10.0;
 /// Décélération de freinage supposée, m/s² (prudente).
@@ -513,13 +513,13 @@ pub fn ligne_de_course(code: &str) -> Result<Ligne> {
 
 // ───────────────────────── Conduite ─────────────────────────
 
-fn avant(q: [f32; 4]) -> (f32, f32) {
+pub(crate) fn avant(q: [f32; 4]) -> (f32, f32) {
     // l'avant de la voiture est +z local (vérifié : q = (0,1,0,0) au départ et la voiture roule vers -z)
     let v = tourner([0.0, 0.0, 1.0], [q[0] as f64, q[1] as f64, q[2] as f64, q[3] as f64]);
     (v[0], v[2])
 }
 
-fn norme_angle(mut a: f32) -> f32 {
+pub(crate) fn norme_angle(mut a: f32) -> f32 {
     while a > std::f32::consts::PI {
         a -= 2.0 * std::f32::consts::PI;
     }

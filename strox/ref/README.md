@@ -108,6 +108,41 @@ seconde pendant la conduite. `--scenario tous` ajoute `pilote` sur toute piste a
   est bloqué après 1 point de passage sur 3 : la grille ne relie pas ses surfaces (chute depuis le plateau de
   départ, murets bas, pièces empilées) et le pilote reste une aide simple.
 
+## Pilote sur Strox (`pilote-strox`)
+
+Le même pilote que ci-dessus, mais en boucle fermée sur **Strox** (une simulation Strox qui diverge un peu de l'original
+doit quand même finir le tour). Pour l'étape 3 du passage à Godot : chaque circuit du mod doit se charger et se terminer.
+
+```
+cargo run -p strox-ref --release --bin pilote-strox -- --piste tous
+cargo run -p strox-ref --release --bin pilote-strox -- --piste spa --duree 600
+```
+
+Options : `--piste <circuit|tous>` (killer_loop, coaster, dijon, forest, monaco, montbeliard, spa, strasbourg), `--duree <s>`
+(durée maximale par circuit, défaut 600), `--sortie <dossier>` (défaut `target/pilote-strox`). Pour chaque circuit : points
+de passage franchis / total, arrivée (pas et temps) ou échec (raison, pas, position, indice sur la ligne), et les commandes
+jouées dans `target/pilote-strox/<circuit>.cmd` (même format que `pilote.cmd` : rejouables exactement, 1 pas = 1 ms).
+`GOOFY_PILOTE_TRACE=1` affiche les jalons de la ligne et une ligne de suivi par seconde. Code de sortie 2 si un circuit
+ne finit pas.
+
+- `src/pilote_strox.rs` : `conduire_strox(sim, &ligne, duree_max_s) -> ResultatStrox` (et `conduire_strox_avec` avec des
+  `Reglages`). La ligne de course est celle de `pilote::ligne_de_course` (calculée sur la géométrie, donc indépendante du
+  moteur) ; la logique de commande est une copie commentée de `pilote::conduire` (visée, sigma-delta, vitesse cible,
+  marche arrière), réglable sans toucher au pilote de l'original. La simulation est abstraite par le trait
+  `SimulationPilotable` (`pas`, `prochain_point`, `pas_arrivee`), implémenté pour `strox_physics::Voiture` (le module du
+  jeu en natif, construit par `moteur_pour_piste`) : pour une piste au format Godot, implémenter le trait pour la
+  simulation de course (`strox_course::SimulationCourse` a déjà ces trois méthodes). Commandes `strox::Commandes`
+  tout-ou-rien, pas de 1 ms, aucun aléa.
+- Ordre des circuits : Killer Loop en dernier, car les pièces du mod doivent être enregistrées dans polysim avant tout autre
+  usage de ses assets.
+
+- Résultats (réglages par défaut de `pilote.rs`, durée max 600 s) : arrivée pour Dijon (180,445 s), Monaco (173,893 s),
+  Montbéliard (82,622 s), Spa (290,767 s) et Strasbourg (166,534 s), 4/4 points de passage. Pas encore d'arrivée pour
+  Coaster (bloqué à 1/4 : la ligne de course passe par des sauts entre les points 1-2 et 3-4), Forest (bloqué à 1/5 ;
+  le moteur d'origine s'arrête à 4/5) et Killer Loop (la voiture tourne autour du bout de la ligne sans déclencher
+  l'arrivée) : le moteur d'origine ne finit pas non plus ces trois circuits avec ce pilote (Coaster 1/4 bloqué,
+  Killer Loop 600 s sans arrivée), la limite vient donc de la ligne de course, pas de Strox.
+
 ## Comparaison avec le moteur Rust (`strox`)
 
 ```

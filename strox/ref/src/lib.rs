@@ -15,6 +15,7 @@ pub mod comparaison;
 pub mod geometrie;
 pub mod octets;
 pub mod pilote;
+pub mod pilote_strox;
 pub mod pistes;
 pub mod scenarios;
 

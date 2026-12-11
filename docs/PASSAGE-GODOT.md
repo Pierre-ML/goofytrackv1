@@ -1,0 +1,70 @@
+# Passage de GoofyTrack à Godot
+
+Consigne de départ pour la session qui fera passer le jeu sur Godot. À coller tel quel, ou à donner avec : « Lis `docs/PASSAGE-GODOT.md` et commence ».
+
+---
+
+## Contexte
+
+GoofyTrack (dépôt `Pierre-ML/goofytrackv1`, branche `main`, Windows) est un jeu de course. Aujourd'hui :
+
+- **Le jeu tourne sur PolyTrack 0.6.3** (JS compilé, `game/base/`, distribué avec l'accord de Kodub), modifié par un mod (`game/mod/apex-*.js`) et emballé dans une app Tauri 2 avec un launcher Astro.
+- **La physique de la voiture a déjà été réécrite** : c'est **Strox** (`strox/`), en Rust, qui reproduit le moteur d'origine (Bullet btRaycastVehicle). Le jeu peut déjà l'utiliser à la place du wasm d'origine (bouton de choix en développement, clé `localStorage` `goofytrack.moteurPhysique`).
+- **Les calculs du mod sont déjà en Rust** dans `crates/goofy-logic` : collisions entre voitures, sable, endurance, boîte de vitesses, géométrie des décors.
+- **Le reste du code Rust** : serveur axum (`crates/goofy-server`), voiture et livrées (`crates/goofy-models`), outils de circuits (`crates/goofy-circuits`) et d'assets (`crates/goofy-assets`).
+
+Lis d'abord `CLAUDE.md`, `docs/ARCHITECTURE.md`, `docs/PATCHNOTES.md` (la liste des fonctionnalités vues par les joueurs), `strox/moteur/README.md`, `strox/ref/REGLAGES.md` et `strox/ref/APPELS.md`.
+
+## Objectif
+
+Refaire **tout le jeu sur Godot 4, sauf le moteur physique**. Strox reste le moteur physique, branché dans Godot en GDExtension Rust. À la fin, le jeu ne dépend plus de `game/base/`, ni de three.js, ni de Tauri.
+
+Ce n'est **pas** une copie de PolyTrack. Le jeu Godot a sa propre identité : interface d'après la maquette Figma du projet (demande-la au propriétaire), ses propres modèles et ses propres pièces de piste. On garde la conduite (les réglages de Strox), les circuits du mod et les systèmes du mod.
+
+## Règles
+
+- **Ne jamais décompiler ni désassembler** `game/base/` (bundles JS, `goofytrack_physics.wasm`). Les scripts du mod (`game/mod/`) et tout le Rust du dépôt sont à nous : on peut les lire et les reprendre.
+- **Ne rien importer de `game/base/` dans Godot** : ni modèles, ni textures, ni sons, ni polices, ni pistes officielles, ni maillages des pièces. Tout vient du mod, des crates ou est fait pour Godot.
+- **Strox ne change pas de comportement.** Ne modifie pas la physique de `strox/moteur` pour Godot. Si quelque chose manque (API, accès), ajoute-le sans changer le résultat d'un pas. `cargo test -p strox -p strox-ref -p strox-wasm` et `cargo run -p strox-ref --release --bin comparer -- --piste plate` doivent rester identiques.
+- **Le jeu actuel continue de marcher pendant tout le passage.** Le projet Godot vit à part (dossier `godot/` et crates nouveaux) ; on ne casse ni `npm run desktop:dev`, ni la CI, ni les releases Tauri. On ne retire Tauri et `game/` qu'à la fin, quand le jeu Godot fait tout, et seulement après accord du propriétaire.
+- **Logique en Rust, présentation en Godot.** Les règles de course, les calculs et les formats de données vont dans des crates Rust testés ; les scripts Godot (GDScript) affichent, lisent les commandes et appellent le Rust.
+- **Pas d'aléatoire et pas de temps variable dans la simulation** : Strox avance par pas fixes de 1 ms, et une course ne dépend que des commandes à chaque pas (les replays en dépendent).
+- **Code, commentaires, textes visibles et documentation en français.**
+- **Commits fréquents et clairs, sans co-auteur ni mention de Claude.** Ne pousse pas sans qu'on te le demande : chaque push de `main` avec une nouvelle version publie une release (`.github/workflows/build.yml`).
+- **Vérifie la documentation à jour avec Context7** avant d'écrire du code Godot, godot-rust (gdext) ou d'une autre bibliothèque : version de Godot, API de GDExtension, export, entrées manette.
+
+## Architecture visée
+
+- **`strox/moteur`** : inchangé.
+- **Logique de course partagée** : aujourd'hui, `strox/wasm` contient à la fois l'interface du wasm d'origine et la logique de jeu (pose des pièces, points de passage, arrivée, réapparition, `passage.rs`). Sors cette logique dans un crate commun (par exemple `strox/course`) utilisé par `strox/wasm` et par Godot, sans changer les octets produits par `strox/wasm` (`cargo run -p strox-ref --release --bin octets -- --piste spa --scenario pilote` doit rester identique).
+- **`strox/godot`** : la GDExtension, une couche fine qui expose à Godot une simulation (créer une voiture sur une piste, faire un pas avec des commandes, lire l'état) et fait avancer Strox par pas de 1 ms, découplés de l'image affichée.
+- **`goofy-logic`** : appelé directement en Rust depuis la GDExtension, sans passer par le wasm.
+- **`goofy-models` et `goofy-circuits`** : produisent des fichiers que Godot importe (glTF, données de circuit).
+- **`goofy-server`** : on garde le serveur. Le client Godot parle le même protocole HTTP et WebSocket que les `apex-*.js` d'aujourd'hui (lis `crates/goofy-server` et `game/mod/apex-account.js`, `apex-room.js`, `apex-records.js`, `apex-rankings.js`, `apex-economy.js`, `apex-tournament.js`).
+- **`godot/`** : le projet Godot (scènes, GDScript, ressources importées).
+
+## Étapes
+
+Chaque étape se termine par une vérification mesurable et un commit. Après chaque étape, fais un compte rendu court au propriétaire et attends son accord avant de passer à la suivante.
+
+0. **Inventaire et décisions.** Liste les fonctionnalités du jeu actuel (patch notes et `apex-*.js`) en trois colonnes : à refaire, à adapter, à abandonner. Pose ensuite les questions de la section « Décisions à demander ». Ne code rien avant les réponses.
+1. **Socle.** Projet Godot dans `godot/`, GDExtension `strox/godot` compilée et chargée, extraction de la logique de course partagée. Vérification : une voiture posée sur un sol plat dans Godot, qui donne au bit près le même état que `strox` en natif pour les mêmes commandes (test automatique sans affichage, Godot en mode headless).
+2. **Conduite.** Voiture affichée (modèle de `goofy-models`), caméras, clavier et manette, son moteur (`goofy-assets`). Vérification : sur la piste plate, les scénarios de `strox-ref` donnent les mêmes trajectoires dans Godot que dans `strox-ref`.
+3. **Pistes.** Format de piste propre au jeu Godot, nouvelles pièces de piste (modèles et maillages de collision faits pour le jeu), import des circuits du mod générés par `goofy-circuits` (Spa, Monaco, Goofy Coaster, Forest Speedway, circuits de cartes), décors de `goofy-logic`. Vérification : chaque circuit du mod se charge et se termine avec le pilote automatique de `strox-ref` (`pilote.rs`).
+4. **Course.** Départ, points de passage, arrivée, réapparition, chrono avec secteurs, replays (commandes enregistrées pas par pas), fantôme. Vérification : un replay rejoué donne le même temps au millième.
+5. **Systèmes du mod.** Sable, endurance, boîte de vitesses, collisions entre voitures, par `goofy-logic`. Vérification : mêmes résultats que les tests et les fichiers `parity/` de `goofy-logic`.
+6. **Interface.** Accueil, garage et livrées, paramètres (commandes, son, graphismes), patch notes, remerciements, d'après la maquette Figma. Vérification : chaque écran de l'inventaire existe et se parcourt au clavier et à la manette.
+7. **En ligne.** Comptes, classements, records, multijoueur (codes d'invitation, rooms), spectateur, économie et boutique, tournois, en gardant `goofy-server`. Vérification : avec `cargo run -p goofy-server` en local, une course Godot enregistre un temps et deux clients Godot courent ensemble.
+8. **Éditeur de pistes** avec les pièces du jeu Godot. Vérification : une piste créée dans l'éditeur se teste, s'enregistre et se recharge.
+9. **Livraison.** Exports Windows, macOS et Linux, CI, mises à jour, reprise des sauvegardes des joueurs (profil, pièces, voitures, réglages, aujourd'hui dans le `localStorage` du jeu Tauri). Vérification : un joueur de la version Tauri retrouve son profil dans la version Godot. Ensuite seulement, et avec l'accord du propriétaire, retrait de Tauri, du launcher Astro, de `game/` et des patchs de `goofy-build`.
+
+## Décisions à demander au propriétaire (étape 0)
+
+Pose-les en un seul message, avec des choix et ta recommandation :
+
+1. **Version de Godot** : dernière version stable de Godot 4 (vérifie laquelle avec Context7).
+2. **Classements** : les temps faits sur Godot vont-ils dans les mêmes classements que ceux de la version Tauri ? Strox n'est pas identique au bit près au moteur d'origine (quelques centimètres à un mètre d'écart sur un tour) et les pièces de piste changent : des classements séparés semblent plus justes.
+3. **Pistes PolyTrack** : on n'importe ni les pistes officielles ni les pièces de PolyTrack. Faut-il un convertisseur pour les pistes créées par les joueurs, sachant que leurs pièces n'existeront pas sous la même forme ?
+4. **Launcher** : le garder (et sous quelle forme) ou démarrer directement le jeu Godot.
+5. **Maquette Figma** : le lien et les écrans à suivre en priorité.
+6. **Périmètre de la première version Godot** : tout d'un coup, ou une première sortie avec conduite, circuits du mod, chrono et classements, le reste ensuite.

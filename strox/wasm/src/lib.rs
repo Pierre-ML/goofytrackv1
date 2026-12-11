@@ -31,7 +31,8 @@ mod abi;
 use std::collections::BTreeMap;
 
 use strox::{Commandes, Piste, Quat, Reglages, Simulation, Vec3};
-use strox_course::{Catalogue, SimulationCourse, appliquer_coque};
+// ré-exportés pour strox-ref (convertisseur et tests des fichiers de piste de Godot)
+pub use strox_course::{Catalogue, SimulationCourse, appliquer_coque, fichier};
 
 pub use strox_course::{Course, Detecteur, DetecteurPose, ORIENTATIONS, PiecePosee, TAILLE_TUILE, orientation, passage};
 

@@ -9,7 +9,7 @@ use polytrack_codes::{
 
 // Pièces des circuits du mod (identifiants 226 à 255) : leur géométrie vient des mêmes fichiers que dans le jeu.
 #[path = "pistes_mod.rs"]
-mod pistes_mod;
+pub mod pistes_mod;
 
 /// Identifiant de la pièce « dalle plate » 20 m x 20 m x 0,21 m (12 triangles, sans bords).
 const ID_DALLE: u8 = 25;

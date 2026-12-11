@@ -15,6 +15,8 @@
 //! - détecteurs ([`passage`]) : boîte de la voiture (centre (0 ; 0,48 ; −0,15) dans le repère du centre de
 //!   masse, demi-côtés (0,89 ; 0,22 ; 1,8)) contre la boîte du détecteur de la pièce (demi-côtés = taille / 2),
 //!   testées après chaque pas sur la position et l'orientation publiées ;
+//! - fichier de piste de Godot ([`fichier`], [`SimulationCourse::depuis_fichier`]) : les mêmes pièces sans le
+//!   code d'export de PolyTrack, et sans montagne ;
 //! - réapparition (`reset`, sur le front montant) : au dernier point de passage franchi (pièce +
 //!   rotation de la pièce · (0 ; 0,35 ; −1,35), orientation de la pièce) ; la voiture est replacée immobile
 //!   puis le pas se joue normalement.
@@ -24,6 +26,7 @@
 //! [`SimulationCourse::etat`] (la physique) et [`SimulationCourse::course`] (index du prochain point de
 //! passage, pas d'arrivée) donnent l'état.
 
+pub mod fichier;
 pub mod passage;
 
 use std::collections::HashMap;

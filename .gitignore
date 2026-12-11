@@ -17,3 +17,7 @@ src-tauri/gen/schemas/
 
 # Cache d'import du projet Godot (généré)
 /godot/.godot/
+
+# Pistes et modèles de circuits produits pour Godot (cargo run -p strox-ref --release --bin pistes-godot -- tous)
+/godot/assets/pistes/
+/godot/assets/circuits/

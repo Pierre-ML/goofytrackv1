@@ -13,6 +13,13 @@ La logique de course au-dessus du moteur [`strox`](../moteur), sans interface : 
     `course()`, `frames()`, `simulation_mut()` (vitesses du châssis entre deux pas).
 - `passage` : points de passage, arrivée, réapparition (boîtes orientées, constantes mesurées sur l'original).
 - `appliquer_coque` : la coque de la voiture depuis le maillage `Collision`.
+- `fichier` : le fichier de piste de Godot (`.piste`, binaire petit-boutiste, en-tête `GTPISTE` + version `u16`).
+  `lire` / `ecrire` (`PisteFichier` : types de pièce avec maillage de collision, détecteur, décalage de départ, frottement,
+  marge et maillage d'affichage ; pièces posées ; sol) et `SimulationCourse::depuis_fichier`, qui construit la même
+  piste que `Catalogue::piste` (mêmes triangles, poses et marges, même ordre d'ajout), sans montagne ni code d'export de
+  PolyTrack. `ordre` d'une pièce = ordre du point de passage (type à détecteur) ou ordre de départ (type à décalage de
+  départ) ; la voiture apparaît sur le départ de plus grand ordre. Le format est décrit dans l'en-tête de `fichier.rs`.
+  `cargo run -p strox-ref --release --bin pistes-godot` écrit `godot/assets/pistes/<cle>.piste` pour les pistes du mod.
 
 Les valeurs et le comportement sont ceux mesurés sur le moteur d'origine (voir `strox/wasm/README.md`) ; rien n'est
 changé par rapport à l'ancien code de `strox-wasm`.

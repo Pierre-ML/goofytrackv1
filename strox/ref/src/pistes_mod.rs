@@ -19,6 +19,16 @@ use anyhow::{Context, Result, anyhow, bail};
 use polysim::data_reader::{Detector, ExtraParts, SIM_DATA, TrackPart, load_assets, register_extra_parts};
 use serde_json::Value;
 use sha2::{Digest, Sha256};
+use strox_physics::{Detecteur, fichier::{PieceFichier, PisteFichier, Sol, TypePiece}};
+
+// Le décodeur des pistes de polysim (celui qui connaît aussi les pièces du mod), inclus comme le fait
+// `geometrie.rs` : le décodage donne l'ordre des pièces, leur orientation et leurs ordres de départ et de passage.
+#[allow(dead_code, unused_imports, clippy::all)]
+#[path = "../vendor/polysim/src/simulation/types.rs"]
+mod types;
+#[allow(dead_code, unused_imports, clippy::all)]
+#[path = "../vendor/polysim/src/simulation/track.rs"]
+mod track;
 
 // La table des circuits du build (identifiants des pièces, hauteur de départ, route ouverte) : la même source.
 #[allow(dead_code)]
@@ -203,9 +213,34 @@ fn somme(sommets: &[f32]) -> String {
     h.finalize().iter().map(|o| format!("{o:02x}")).collect()
 }
 
+/// Une pièce d'un circuit du mod avec ce qu'il faut pour la mettre dans un fichier de piste de Godot.
+#[derive(Clone, Debug)]
+pub struct PieceCircuit {
+    /// Clé du circuit (`spa`, `monaco`...).
+    pub cle: String,
+    /// La pièce telle que le jeu l'envoie au moteur (maillage de collision, détecteur, décalage de départ).
+    pub piece: TrackPart,
+    /// Nom du maillage d'affichage dans `assets/tracks/<cle>/<cle>.glb` (la route sans ses murs invisibles).
+    pub maillage: String,
+    /// Route d'un circuit qui apporte son terrain (pas de montagne autour).
+    pub terrain: bool,
+}
+
 /// Les pièces de tous les circuits, dans l'ordre où le jeu les envoie au moteur, avec les identifiants des
 /// pièces dont le circuit apporte son terrain. Chaque maillage est vérifié contre `checksums.json`.
 pub fn pieces(racine: &Path) -> Result<ExtraParts> {
+    Ok(extra_parts(&pieces_par_circuit(racine)?))
+}
+
+fn extra_parts(detail: &[PieceCircuit]) -> ExtraParts {
+    ExtraParts {
+        parts: detail.iter().map(|p| p.piece.clone()).collect(),
+        own_land_ids: detail.iter().filter(|p| p.terrain).map(|p| p.piece.id).collect(),
+    }
+}
+
+/// Comme [`pieces`], pièce par pièce, avec le circuit et le maillage d'affichage de chacune.
+pub fn pieces_par_circuit(racine: &Path) -> Result<Vec<PieceCircuit>> {
     // les types de détecteur du moteur d'origine (point de passage, arrivée) : ceux que le mod utilise aussi
     let origine = load_assets(SIM_DATA);
     let type_de = |id: u32| -> Result<i32> {
@@ -220,7 +255,6 @@ pub fn pieces(racine: &Path) -> Result<ExtraParts> {
     let (type_point, type_arrivee) = (type_de(ID_POINT_DE_PASSAGE)?, type_de(ID_ARRIVEE)?);
 
     let mut pieces = Vec::new();
-    let mut terrain = Vec::new();
     for c in circuits(racine)? {
         let dossier = racine.join("assets/tracks").join(&c.cle);
         let glb = lire_glb(&dossier.join(format!("{}.glb", c.cle)))?;
@@ -233,7 +267,8 @@ pub fn pieces(racine: &Path) -> Result<ExtraParts> {
             size: [c.largeur_portes as f32, 7.0, 1.0],
         };
 
-        let mut ajouter = |id: u32, maillages: &[String], detecteur: Option<Detector>, decalage: Option<[f32; 3]>| -> Result<()> {
+        // `affichage` : le maillage du .glb qui montre la pièce ; `terrain` : la route d'un circuit à terrain propre
+        let mut ajouter = |id: u32, maillages: &[String], affichage: &str, terrain: bool, detecteur: Option<Detector>, decalage: Option<[f32; 3]>| -> Result<()> {
             let mut vertices = Vec::new();
             for m in maillages {
                 vertices.extend(glb.sommets(n, m)?);
@@ -245,7 +280,8 @@ pub fn pieces(racine: &Path) -> Result<ExtraParts> {
                     bail!("pièce {id} ({}) : somme {obtenue} au lieu de {attendue} : le maillage diffère de celui du jeu", maillages.join("+"));
                 }
             }
-            pieces.push(TrackPart { id, vertices, detector: detecteur, start_offset: decalage });
+            let piece = TrackPart { id, vertices, detector: detecteur, start_offset: decalage };
+            pieces.push(PieceCircuit { cle: c.cle.clone(), piece, maillage: affichage.to_string(), terrain });
             Ok(())
         };
 
@@ -253,29 +289,30 @@ pub fn pieces(racine: &Path) -> Result<ExtraParts> {
         if c.murs_caches {
             maillages_route.push(format!("{n}RoadInvisible"));
         }
-        ajouter(route, &maillages_route, None, None)?;
+        // la collision de la route comprend ses murs invisibles, l'affichage non
+        ajouter(route, &maillages_route, &maillages_route[0], c.terrain, None, None)?;
         if let Some((id, maillage)) = &c.route_ouverte {
-            ajouter(*id, std::slice::from_ref(maillage), None, None)?;
+            ajouter(*id, std::slice::from_ref(maillage), maillage, c.terrain, None, None)?;
         }
-        ajouter(depart, &[format!("{n}Start")], None, Some([0.0, c.hauteur_depart as f32, 0.0]))?;
-        ajouter(point, &[format!("{n}Checkpoint")], Some(porte(type_point)), None)?;
-        ajouter(arrivee, &[format!("{n}Finish")], Some(porte(type_arrivee)), None)?;
-
-        if c.terrain {
-            terrain.push(route);
-            terrain.extend(c.route_ouverte.as_ref().map(|(id, _)| *id));
-        }
+        let (m_depart, m_point, m_arrivee) = (format!("{n}Start"), format!("{n}Checkpoint"), format!("{n}Finish"));
+        ajouter(depart, std::slice::from_ref(&m_depart), &m_depart, false, None, Some([0.0, c.hauteur_depart as f32, 0.0]))?;
+        ajouter(point, std::slice::from_ref(&m_point), &m_point, false, Some(porte(type_point)), None)?;
+        ajouter(arrivee, std::slice::from_ref(&m_arrivee), &m_arrivee, false, Some(porte(type_arrivee)), None)?;
     }
-    Ok(ExtraParts { parts: pieces, own_land_ids: terrain })
+    Ok(pieces)
 }
+
+/// Les pièces par circuit, gardées par [`enregistrer`] pour [`convertir`].
+static DETAIL: OnceLock<Vec<PieceCircuit>> = OnceLock::new();
 
 /// Enregistre les pièces du mod dans polysim (une fois par processus). À appeler avant le premier
 /// chargement d'une piste du mod, et avant tout autre usage de polysim dans le processus.
 pub fn enregistrer(racine: &Path) -> Result<()> {
     static ETAT: OnceLock<std::result::Result<(), String>> = OnceLock::new();
     ETAT.get_or_init(|| {
-        let extra = pieces(racine).map_err(|e| format!("{e:#}"))?;
-        if register_extra_parts(extra) {
+        let detail = pieces_par_circuit(racine).map_err(|e| format!("{e:#}"))?;
+        if register_extra_parts(extra_parts(&detail)) {
+            let _ = DETAIL.set(detail);
             Ok(())
         } else {
             Err("polysim a déjà chargé ses assets : les pièces du mod doivent être enregistrées avant toute autre piste".into())
@@ -283,6 +320,96 @@ pub fn enregistrer(racine: &Path) -> Result<()> {
     })
     .clone()
     .map_err(|e| anyhow!(e))
+}
+
+// ---------------------------------------------------------------- fichiers de piste de Godot
+
+/// Pièce standard de PolyTrack, pour les pistes qui en utilisent (Killer Loop).
+fn type_standard(id: u32) -> Result<TypePiece> {
+    // goofy-pieces : brancher ici `goofy_pieces::piece(id)` (triangles, détecteur (genre, centre, taille),
+    // décalage de départ, maillage d'affichage), puis :
+    //   let p = goofy_pieces::piece(id).with_context(|| format!("pièce standard {id} inconnue de goofy-pieces"))?;
+    //   return Ok(TypePiece {
+    //       id,
+    //       triangles: p.triangles,
+    //       frottement: 1.0,
+    //       marge: strox::piste::MARGE_TRIANGLES,
+    //       detecteur: p.detecteur.map(|(genre, centre, taille)| Detecteur { genre, centre, taille }),
+    //       depart: p.depart,
+    //       affichage: p.affichage,
+    //   });
+    bail!("pièce standard {id} pas encore refaite pour Godot")
+}
+
+/// Le type de pièce d'un fichier de piste pour une pièce du mod.
+fn type_du_mod(p: &PieceCircuit) -> TypePiece {
+    let t = &p.piece;
+    TypePiece {
+        id: t.id,
+        triangles: t.vertices.chunks_exact(9).map(|v| [[v[0], v[1], v[2]], [v[3], v[4], v[5]], [v[6], v[7], v[8]]]).collect(),
+        frottement: 1.0,
+        marge: strox::piste::MARGE_TRIANGLES,
+        detecteur: t.detector.as_ref().map(|d| Detecteur { genre: d.detector_type, centre: d.center, taille: d.size }),
+        depart: t.start_offset,
+        affichage: format!("circuits/{0}/{0}.glb#{1}", p.cle, p.maillage),
+    }
+}
+
+/// Les clés des pistes du mod (`assets/tracks/<cle>.track`), Killer Loop compris.
+pub fn cles_des_pistes() -> Vec<&'static str> {
+    tracks::MOD_TRACKS.iter().map(|t| t.key()).collect()
+}
+
+/// Convertit la piste `cle` (`assets/tracks/<cle>.track`) en fichier de piste de Godot : les pièces posées dans
+/// l'ordre du décodage de polysim (celui du tampon de 19 octets que le jeu envoie au moteur), les types de
+/// pièce du circuit (route ouverte comprise), le sol `y = 0`, et pas de montagne.
+///
+/// Refuse les pistes qui posent des pièces standard de PolyTrack tant que `goofy-pieces` n'est pas branchée.
+pub fn convertir(racine: &Path, cle: &str) -> Result<PisteFichier> {
+    let mod_track = tracks::MOD_TRACKS.iter().find(|t| t.key() == cle).with_context(|| format!("piste inconnue : {cle}"))?;
+    enregistrer(racine)?;
+    let detail = DETAIL.get().context("pièces du mod non enregistrées")?;
+    let code = fs::read_to_string(racine.join("assets/tracks").join(format!("{cle}.track"))).with_context(|| format!("lecture de {cle}.track"))?;
+    let info = track::decode_track(code.trim()).with_context(|| format!("décodage de {cle}.track"))?;
+
+    let mut pieces = Vec::new();
+    for partie in &info.parts {
+        for b in &partie.blocks {
+            pieces.push(PieceFichier {
+                id: u32::from(partie.id),
+                x: b.x as i32 + info.min_x,
+                y: b.y as i32 + info.min_y,
+                z: b.z as i32 + info.min_z,
+                axe: b.dir as u8,
+                rotation: b.rotation,
+                // ordre du point de passage, ou ordre de départ pour une pièce de départ
+                ordre: b.cp_order.map(u32::from).or(b.start_order),
+            });
+        }
+    }
+
+    // les types : ceux du circuit d'abord (route ouverte comprise), puis ceux que la piste pose en plus
+    let mut ids: Vec<u32> = detail.iter().filter(|p| p.cle == cle).map(|p| p.piece.id).collect();
+    for p in &pieces {
+        if !ids.contains(&p.id) {
+            ids.push(p.id);
+        }
+    }
+    let mut types = Vec::new();
+    for id in ids {
+        types.push(match detail.iter().find(|p| p.piece.id == id) {
+            Some(p) => type_du_mod(p),
+            None => type_standard(id).with_context(|| format!("piste {cle}"))?,
+        });
+    }
+    Ok(PisteFichier {
+        nom: mod_track.name.to_string(),
+        cle: cle.to_string(),
+        auteur: mod_track.author.to_string(),
+        types,
+        pieces,
+        sol: Some(Sol { y: 0.0, frottement: 1.0, marge: strox::piste::MARGE_TRIANGLES }),
+    })
 }
 
 #[cfg(test)]

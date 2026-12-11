@@ -15,6 +15,16 @@ Chaque nouvelle version ajoute son paragraphe en haut de cette liste (le jeu l'a
 **Mise à jour** : ce qu'il faut faire pour passer à cette version (rebuild, serveur…).
 -->
 
+## V3.1 : Strox, le nouveau moteur physique
+
+_11 décembre 2026_
+
+**Nouveautés**
+- **Strox**, un moteur physique écrit pour GoofyTrack, reproduit la conduite du moteur d'origine : même voiture, mêmes réglages, même comportement sur les pistes. Il prépare le passage du jeu sur un nouveau moteur de jeu.
+- En version de développement, un bouton en haut à gauche permet de passer du moteur d'origine à Strox pour comparer. Avec Strox, les temps ne sont pas encore envoyés aux classements.
+
+**Mise à jour** : rien à faire, le moteur d'origine reste celui utilisé par défaut.
+
 ## V3.0 : Refonte complète de l'UX/UI et mode manette
 
 _8 décembre 2026_

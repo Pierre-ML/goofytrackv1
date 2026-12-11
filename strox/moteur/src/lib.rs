@@ -1,3 +1,8 @@
+// Strox, moteur physique de GoofyTrack.
+// Copyright (c) 2026 Pierre Mouilleseaux Lhuillier (Shyn), développeur principal.
+// Libre d'utilisation et de modification, à condition de citer le développeur principal : voir strox/LICENSE
+// (et strox/AUTRES-LICENCES.md pour le code de Bullet et de musl porté ici).
+
 //! Moteur physique de la voiture de GoofyTrack, en Rust pur (std seule, f32 comme Bullet).
 //!
 //! Réécriture du moteur d'origine de PolyTrack 0.6.3 (wasm Bullet 2.82 : `btRaycastVehicle`,

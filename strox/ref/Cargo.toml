@@ -3,6 +3,8 @@ name = "strox-ref"
 version = "0.1.0"
 edition = "2024"
 description = "Courses de référence du moteur physique d'origine (wasm Bullet de PolyTrack) rejouées sous wasmtime"
+license-file = "../LICENSE"
+authors = ["Pierre Mouilleseaux Lhuillier (Shyn)"]
 publish = false
 
 [dependencies]

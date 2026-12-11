@@ -3,6 +3,8 @@ name = "strox-demo"
 version = "0.1.0"
 edition = "2024"
 description = "Démo jouable : conduire la voiture du moteur strox au clavier et la comparer au moteur d'origine"
+license-file = "../LICENSE"
+authors = ["Pierre Mouilleseaux Lhuillier (Shyn)"]
 publish = false
 
 [dependencies]

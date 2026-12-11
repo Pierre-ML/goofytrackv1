@@ -141,3 +141,12 @@ de Bullet) : `getRotation(setRotation(normalise(getRotation(base))))`. Elle sert
 - les tests unitaires des modules ;
 - les tests d'ensemble de `src/tests.rs` : premier pas, repos, braquage, accélération et freinage, déterminisme, chute, mur, coupure moteur ;
 - l'exemple de la documentation.
+
+## Licence
+
+Copyright (c) 2026 Pierre Mouilleseaux Lhuillier (Shyn), développeur principal de Strox.
+
+Strox peut être utilisé, copié, modifié et redistribué librement, à condition de citer de façon visible :
+« Moteur physique Strox, par Pierre Mouilleseaux Lhuillier (Shyn), développeur principal. »
+Texte complet : [`strox/LICENSE`](../LICENSE). Le code porté de Bullet Physics et de musl garde ses propres licences :
+[`strox/AUTRES-LICENCES.md`](../AUTRES-LICENCES.md).

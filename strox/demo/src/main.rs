@@ -1,3 +1,8 @@
+// Strox, moteur physique de GoofyTrack.
+// Copyright (c) 2026 Pierre Mouilleseaux Lhuillier (Shyn), développeur principal.
+// Libre d'utilisation et de modification, à condition de citer le développeur principal : voir strox/LICENSE
+// (et strox/AUTRES-LICENCES.md pour le code de Bullet et de musl porté ici).
+
 //! Démo jouable : conduire la voiture du moteur `strox` au clavier et la comparer au moteur
 //! d'origine (voir le README du crate).
 

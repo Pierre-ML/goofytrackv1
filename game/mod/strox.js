@@ -1,3 +1,5 @@
+// Colle de Strox, moteur physique de GoofyTrack. Copyright (c) 2026 Pierre Mouilleseaux Lhuillier (Shyn),
+// développeur principal. Libre d'utilisation et de modification en citant le développeur principal : voir strox/LICENSE.
 // Strox : le moteur physique en Rust (strox/), à la place du module physique d'origine.
 //
 // Chargé seulement dans le worker physique, et seulement quand son adresse contient « moteur=strox » (la page

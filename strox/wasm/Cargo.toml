@@ -3,6 +3,8 @@ name = "strox-wasm"
 version = "0.1.0"
 edition = "2024"
 description = "Strox dans le jeu : la même interface que le module physique d'origine (createCarModel, updateCarModel…), compilée en WebAssembly"
+license-file = "../LICENSE"
+authors = ["Pierre Mouilleseaux Lhuillier (Shyn)"]
 publish = false
 
 [lib]

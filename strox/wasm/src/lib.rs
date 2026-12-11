@@ -1,3 +1,8 @@
+// Strox, moteur physique de GoofyTrack.
+// Copyright (c) 2026 Pierre Mouilleseaux Lhuillier (Shyn), développeur principal.
+// Libre d'utilisation et de modification, à condition de citer le développeur principal : voir strox/LICENSE
+// (et strox/AUTRES-LICENCES.md pour le code de Bullet et de musl porté ici).
+
 //! Strox dans le jeu : la même interface que le module physique d'origine (`goofytrack_physics.wasm`),
 //! pour que le worker du jeu (`simulation_worker.bundle.js`) puisse l'utiliser sans changement.
 //!

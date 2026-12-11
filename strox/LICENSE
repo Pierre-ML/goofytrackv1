@@ -1,0 +1,34 @@
+Licence de Strox
+
+Copyright (c) 2026 Pierre Mouilleseaux Lhuillier (Shyn), développeur principal de Strox.
+
+Strox est le moteur physique de GoofyTrack (dossier strox/ : moteur, ref, wasm, demo).
+
+Toute personne qui obtient une copie de Strox a le droit, gratuitement, de l'utiliser, de le
+copier, de le modifier, de le fusionner avec d'autres logiciels, de le publier, de le distribuer,
+d'en accorder des sous-licences et de vendre des copies, modifiées ou non, aux conditions
+suivantes :
+
+1. Citation du développeur principal. Tout logiciel, jeu, service ou publication qui utilise
+   Strox, modifié ou non, doit citer, de façon visible dans ses crédits, sa documentation ou sa
+   page de présentation, la mention suivante :
+
+       Moteur physique Strox, par Pierre Mouilleseaux Lhuillier (Shyn), développeur principal.
+
+2. Conservation de la licence. Ce texte de licence et la mention de copyright ci-dessus doivent
+   être conservés dans toutes les copies, complètes ou partielles, du code source de Strox.
+
+3. Versions modifiées. Une version modifiée doit être indiquée clairement comme telle et ne doit
+   pas être présentée comme la version d'origine. La citation du point 1 reste obligatoire : le
+   développeur principal reste cité, même si d'autres personnes ont contribué aux modifications.
+
+4. Code de tiers. Strox reprend des parties de logiciels libres (Bullet Physics, musl, FreeBSD
+   msun) sous leurs propres licences, reproduites dans le fichier AUTRES-LICENCES.md, qui doit
+   accompagner le code source. Ces licences s'appliquent en plus de celle-ci à ces parties.
+
+STROX EST FOURNI « TEL QUEL », SANS GARANTIE D'AUCUNE SORTE, EXPRESSE OU IMPLICITE, NOTAMMENT SANS
+GARANTIE DE QUALITÉ MARCHANDE, D'ADÉQUATION À UN USAGE PARTICULIER OU D'ABSENCE DE CONTREFAÇON.
+EN AUCUN CAS LES AUTEURS OU TITULAIRES DES DROITS NE POURRONT ÊTRE TENUS RESPONSABLES DE TOUTE
+RÉCLAMATION, DE TOUT DOMMAGE OU DE TOUTE AUTRE RESPONSABILITÉ, QUE CE SOIT DANS LE CADRE D'UN
+CONTRAT, D'UN DÉLIT OU AUTREMENT, DÉCOULANT DE STROX, DE SON UTILISATION OU D'AUTRES RAPPORTS
+AVEC CE LOGICIEL.

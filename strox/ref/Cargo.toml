@@ -8,6 +8,8 @@ authors = ["Pierre Mouilleseaux Lhuillier (Shyn)"]
 publish = false
 
 [dependencies]
+# pièces standard de PolyTrack refaites pour Godot (Killer Loop), pour le convertisseur pistes-godot
+goofy-pieces = { path = "../../crates/goofy-pieces" }
 anyhow = "1"
 polysim = { path = "vendor/polysim" }
 flate2 = { version = "1", default-features = false, features = ["zlib-rs"] }
@@ -16,3 +18,4 @@ strox = { path = "../moteur" }
 strox-wasm = { path = "../wasm" }
 serde_json = "1"
 sha2 = "0.10"
+

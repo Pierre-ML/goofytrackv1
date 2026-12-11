@@ -326,19 +326,17 @@ pub fn enregistrer(racine: &Path) -> Result<()> {
 
 /// Pièce standard de PolyTrack, pour les pistes qui en utilisent (Killer Loop).
 fn type_standard(id: u32) -> Result<TypePiece> {
-    // goofy-pieces : brancher ici `goofy_pieces::piece(id)` (triangles, détecteur (genre, centre, taille),
-    // décalage de départ, maillage d'affichage), puis :
-    //   let p = goofy_pieces::piece(id).with_context(|| format!("pièce standard {id} inconnue de goofy-pieces"))?;
-    //   return Ok(TypePiece {
-    //       id,
-    //       triangles: p.triangles,
-    //       frottement: 1.0,
-    //       marge: strox::piste::MARGE_TRIANGLES,
-    //       detecteur: p.detecteur.map(|(genre, centre, taille)| Detecteur { genre, centre, taille }),
-    //       depart: p.depart,
-    //       affichage: p.affichage,
-    //   });
-    bail!("pièce standard {id} pas encore refaite pour Godot")
+    // pièces standard refaites pour Godot par goofy-pieces (aucune donnée de game/base)
+    let p = goofy_pieces::piece(id).with_context(|| format!("pièce standard {id} pas encore refaite pour Godot (goofy-pieces)"))?;
+    Ok(TypePiece {
+        id,
+        triangles: p.triangles,
+        frottement: 1.0,
+        marge: strox::piste::MARGE_TRIANGLES,
+        detecteur: p.detecteur.map(|(genre, centre, taille)| Detecteur { genre, centre, taille }),
+        depart: p.depart,
+        affichage: p.affichage,
+    })
 }
 
 /// Le type de pièce d'un fichier de piste pour une pièce du mod.

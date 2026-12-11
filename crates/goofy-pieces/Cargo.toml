@@ -1,0 +1,9 @@
+[package]
+name = "goofy-pieces"
+version = "0.1.0"
+edition = "2024"
+description = "Pièces standard de la grille de 5 m refaites pour Godot (route, angle, tuile pleine, départ, arrivée, point de passage)"
+publish = false
+
+[dependencies]
+anyhow = "1"

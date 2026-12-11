@@ -662,9 +662,6 @@ impl Economy {
     pub fn tradable(&self, id: &str) -> bool {
         self.items.get(id).is_some_and(|i| !i.unlock && !i.reward && ODDS.iter().any(|(r, _)| *r == i.rarity))
     }
-    pub fn item_count(&self) -> usize {
-        self.items.len()
-    }
 }
 
 fn pay_of(place: usize, grid: f64, kind: &str, special: bool, seconds: f64, races_today: f64) -> f64 {

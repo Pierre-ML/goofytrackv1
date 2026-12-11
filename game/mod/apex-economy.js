@@ -512,11 +512,6 @@
     void odds.offsetWidth;
     odds.classList.add('swap');
   }
-  // the crates' items owned
-  function collection(e) {
-    const list = (window.ApexRarity?.catalogue?.() || []).filter(i => !i.unlock && !i.reward && i.rarity !== 'common');
-    return { total: list.length, have: list.filter(i => e.inv.includes(i.id)).length };
-  }
 
   // A crate opened (2.27): a scene of its own over the shop, in the pit lane of the Monaco GP (images/crate_stands.jpg,
   // a picture of the track's own pits). The crate drops in; a click opens it: it shakes, its lid flies off, a light

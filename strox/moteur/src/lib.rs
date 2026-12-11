@@ -29,7 +29,7 @@ pub mod solveur;
 pub mod vehicule;
 
 pub use piste::{MaillagePiece, Piste};
-pub use reglages::{ConditionAide, Reglages, ReglagesRoue, VitesseAppui};
+pub use reglages::{Reglages, ReglagesRoue};
 
 use collision::{Contacts, Manifold};
 use coque::Coque;
@@ -190,21 +190,15 @@ impl Simulation {
             // accélération, 6682 avec l'orientation publiée).
             let axes = maths::Mat3::depuis_quaternion(rotation_publiee(&self.corps.transform));
             let haut = axes.colonne(1);
-            match r.vitesse_appui {
-                VitesseAppui::Amortie => {
-                    // Loi exacte (égalité au bit près avec l'original) : avant le pas de Bullet, le
-                    // jeu donne au châssis l'impulsion centrale (haut·|v_long|)·(−appui·dt), où
-                    // v_long est la vitesse le long de l'axe avant du châssis (la composante
-                    // verticale et latérale ne compte pas). L'impulsion passe ensuite par
-                    // l'amortissement avec le reste de la vitesse, d'où le rapport 49,995 mesuré.
-                    let avant = axes.colonne(2);
-                    let v_long = avant.dot(self.corps.vitesse).abs();
-                    let impulsion = (haut * v_long) * (-r.appui * r.pas_de_temps);
-                    self.corps.vitesse += impulsion * self.corps.masse_inverse;
-                }
-                VitesseAppui::DebutDePas => self.corps.force_centrale(haut * -(r.appui * self.corps.vitesse.length())),
-                VitesseAppui::EtatPrecedent => self.corps.force_centrale(haut * -(r.appui * (v.abs() / 3.6))),
-            }
+            // Loi exacte (égalité au bit près avec l'original) : avant le pas de Bullet, le jeu
+            // donne au châssis l'impulsion centrale (haut·|v_long|)·(−appui·dt), où v_long est la
+            // vitesse le long de l'axe avant du châssis (la composante verticale et latérale ne
+            // compte pas). L'impulsion passe ensuite par l'amortissement avec le reste de la
+            // vitesse, d'où le rapport 49,995 mesuré.
+            let avant = axes.colonne(2);
+            let v_long = avant.dot(self.corps.vitesse).abs();
+            let impulsion = (haut * v_long) * (-r.appui * r.pas_de_temps);
+            self.corps.vitesse += impulsion * self.corps.masse_inverse;
         }
         // Contacts laissés par le pas précédent : tous faux avant le premier lancer de rayons,
         // d'où le frein au tout premier pas.
@@ -241,11 +235,8 @@ impl Simulation {
         let angle_max = r.braquage_a / maths::musl::powf(v.abs().max(r.braquage_vitesse_min), -r.braquage_exposant);
         let base = self.consigne * angle_max;
         let roues = self.contacts_precedents;
-        let contact_ok = match r.condition_aide {
-            ConditionAide::Roue0 => roues[0],
-            ConditionAide::UneRoueAvant => roues[0] || roues[1],
-            ConditionAide::TroisRoues => roues.iter().filter(|x| **x).count() >= 3,
-        };
+        // Condition mesurée (REGLAGES §6.1) : au moins une roue avant au sol au pas précédent.
+        let contact_ok = roues[0] || roues[1];
         let aide = if v > 0.0 && contact_ok {
             // Angle de dérive, calculé comme dans l'original : atan2f(vlong, −vlat) − π/2, le π/2
             // étant un double. En ligne droite il reste donc f32(π/2) − π/2 = 4,371139e−8 rad

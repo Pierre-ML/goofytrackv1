@@ -50,7 +50,7 @@ println!("{} km/h, braquage {}", etat.vitesse_kmh, etat.braquage);
 | `corps` | `btRigidBody` : gravité, amortissement, impulsions, intégration |
 | `solveur` | `btSequentialImpulseConstraintSolver` (SIMD, démarrage à chaud 0,85, impulsion séparée, 10 itérations, une direction de frottement) |
 | `vehicule` | `btRaycastVehicle` : rayons, suspension, `updateFriction` (contrainte bilatérale, `ROLLING_INFLUENCE_FIX`) |
-| `reglages` | toutes les constantes (`Reglages`, `ReglagesRoue`, `ConditionAide`, `VitesseAppui`) |
+| `reglages` | toutes les constantes (`Reglages`, `ReglagesRoue`) |
 | `lib` | `Simulation` : lois de commande du jeu puis un `stepSimulation(0.001, 0)` |
 
 Chaque pas suit l'ordre du jeu puis de Bullet :
@@ -70,7 +70,7 @@ Chaque pas suit l'ordre du jeu puis de Bullet :
   - impulsion centrale `(haut·|v_long|)·(−50·dt)`, ajoutée à la vitesse après multiplication par `1/m` ;
   - `v_long` = vitesse le long de l'axe avant du châssis ; `haut` et `avant` sont les colonnes 1 et 2 de la matrice de
     `rotation_publiee` (et non les colonnes de la base du corps) ;
-  - l'impulsion passe ensuite par l'amortissement avec le reste de la vitesse (`VitesseAppui::Amortie`, rapport 49,995 mesuré).
+  - l'impulsion passe ensuite par l'amortissement avec le reste de la vitesse (rapport 49,995 mesuré).
 - Moteur : 4000 N sur les roues arrière.
   - La poussée est coupée après 0,2 s consécutives sans roue au sol.
   - Elle revient après 0,2 s au sol.
@@ -82,7 +82,7 @@ Chaque pas suit l'ordre du jeu puis de Bullet :
   - la consigne avance au plus de `10 × 0,001` par pas, produit calculé en f32 (0,0100000007, et non 0,01) ;
   - l'angle max vaut `155 / max(|v|, 46)^1,55` (division par le `powf` de musl).
 - Aide au contre-braquage :
-  - active si la roue 0 ou la roue 1 touche, et si v > 0 (`ConditionAide::UneRoueAvant`, valeur par défaut) ;
+  - active si la roue 0 ou la roue 1 touche, et si v > 0 ;
   - calculée sur la vitesse **après** l'impulsion d'appui, ramenée dans le repère du châssis par la transposée de la
     matrice de `rotation_publiee` ;
   - valeur : `(atan2f(vlong, −vlat) − π/2 en double) × min(1, v/30)`, plafonnée à ±0,41025805 (`155 / 46^1,55`) ;
@@ -97,7 +97,7 @@ de Bullet) : `getRotation(setRotation(normalise(getRotation(base))))`. Elle sert
 
 ## Écarts volontaires avec l'original
 
-- La pénétration profonde (plus de 0,03 m, somme des marges) passe par le portage de `btGjkEpa2` (GJK puis EPA, repli sur la distance). L'ancienne résolution par axes séparateurs reste disponible avec la fonctionnalité `penetration-sat`.
+- La pénétration profonde (plus de 0,03 m, somme des marges) passe par le portage de `btGjkEpa2` (GJK puis EPA, repli sur la distance).
 - Le plan y = h n'est présent dans le monde d'origine que près du sol : il est ignoré tant que la coque est à plus de 5 m au-dessus (`HAUTEUR_PRESENCE_SOL`, valeur choisie, non mesurée).
 - L'original n'ajoute au monde que les pièces proches de la voiture, avec une marge variable (0,26 à 1,27 m). Ici toutes les pièces sont présentes et filtrées par la phase large : même résultat, sauf l'ordre des manifolds quand une pièce est ajoutée tard (non mesuré).
 - `sinf`, `cosf`, `powf` et `atan2f` sont partout des portages en Rust pur de la musl d'Emscripten (`maths::musl`), au bit près (comparés à musl compilé et à la crate `libm`) : lois de commande, roues, `Quaternion::axe_angle`, intégration des transforms, amortissement.

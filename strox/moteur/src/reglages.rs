@@ -4,33 +4,6 @@
 use crate::Vec3;
 use crate::coque::{MARGE_COQUE, POINTS_COQUE};
 
-/// Condition de contact pour l'aide au contre-braquage (contacts du pas précédent).
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum ConditionAide {
-    /// La roue 0 (avant gauche) touche.
-    Roue0,
-    /// Au moins une roue avant touche.
-    #[default]
-    UneRoueAvant,
-    /// Au moins trois roues touchent.
-    TroisRoues,
-}
-
-/// Loi d'appui aérodynamique. `Amortie` est la loi exacte (égalité au bit près) ; les deux autres,
-/// des approximations sous forme de force, restent pour comparaison.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum VitesseAppui {
-    /// Vitesse du corps au début du pas (après les impulsions du véhicule du pas précédent).
-    #[default]
-    DebutDePas,
-    /// Loi du jeu : avant le pas de Bullet, impulsion centrale `(haut·|v_long|)·(−appui·dt)`, où
-    /// `v_long` est la vitesse le long de l'axe avant (matrice reconstruite depuis le quaternion
-    /// du châssis) ; l'impulsion est ensuite amortie avec le reste de la vitesse (0,9^0,001).
-    Amortie,
-    /// `speedKmh` du pas précédent / 3,6.
-    EtatPrecedent,
-}
-
 /// Réglages d'une roue (`btWheelInfo`).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ReglagesRoue {
@@ -80,9 +53,6 @@ impl ReglagesRoue {
 /// Tous les réglages. `Default` = valeurs mesurées dans PolyTrack 0.6.3.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Reglages {
-    /// Condition de contact de l'aide au contre-braquage.
-    pub condition_aide: ConditionAide,
-
     // --- châssis (btRigidBody) ---
     pub masse: f32,
     /// `m_invInertiaLocal` lu en mémoire.
@@ -145,7 +115,6 @@ pub struct Reglages {
     pub aide_vitesse_pleine: f32,
     /// Appui aérodynamique (N par m/s), selon −y du châssis.
     pub appui: f32,
-    pub vitesse_appui: VitesseAppui,
     /// Durée (s) sans aucune roue au sol au bout de laquelle la poussée avant est coupée ; elle
     /// revient après la même durée au sol (cumulée).
     pub duree_coupure_moteur: f32,
@@ -154,7 +123,6 @@ pub struct Reglages {
 impl Default for Reglages {
     fn default() -> Reglages {
         Reglages {
-            condition_aide: ConditionAide::UneRoueAvant,
             masse: 400.0,
             inertie_inverse_locale: [0.0019647402, 0.0017376974, 0.008428765],
             amortissement_lineaire: 0.1,
@@ -196,7 +164,6 @@ impl Default for Reglages {
             aide_max: 0.41025805,
             aide_vitesse_pleine: 30.0,
             appui: 50.0,
-            vitesse_appui: VitesseAppui::Amortie,
             duree_coupure_moteur: 0.2,
         }
     }

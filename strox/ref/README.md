@@ -69,7 +69,6 @@ let mut banc = strox_ref::Banc::nouveau(chemin_wasm, &code_piste)?;
 let etat = banc.pas(commandes)?;                      // EtatDecode (= polysim CarState)
 let memoire: &[u8] = banc.memoire();                  // mémoire linéaire complète du wasm
 let brut: &[u8] = banc.etat_brut();                   // les 227 octets officiels
-banc.pas_avec(commandes, |memoire, etat| { /* lu après chaque pas */ })?;
 ```
 
 Les adresses des structures Bullet sont des index dans `memoire()` (wasm 32 bits). polysim n'expose pas la mémoire :
@@ -113,12 +112,11 @@ seconde pendant la conduite. `--scenario tous` ajoute `pilote` sur toute piste a
 
 ```
 cargo run -p strox-ref --release --bin comparer -- --scenario tous
-cargo run -p strox-ref --release --bin comparer -- --piste summer1 --scenario slalom --tolerance 0.1 --aide avant
+cargo run -p strox-ref --release --bin comparer -- --piste summer1 --scenario slalom --tolerance 0.1
 ```
 
 Options : `--piste` (comme ci-dessus, `plate` par défaut, 100 dalles comme les courses de référence), `--scenario <nom|tous>`,
-`--tolerance <m>` (écart de position qui compte comme divergence, défaut 0,05), `--aide <roue0|avant|trois>`
-(`ConditionAide` du moteur Rust, défaut `roue0`), `--wasm`, `--sortie`, `--taille`.
+`--tolerance <m>` (écart de position qui compte comme divergence, défaut 0,05), `--wasm`, `--sortie`, `--taille`.
 
 `comparer` rejoue chaque scénario dans le wasm d'origine ET dans `strox` (mêmes commandes pas à pas), avec une piste
 construite par `construire_piste()` comme dans l'original : une pièce par objet (triangles en repère local + pose, via

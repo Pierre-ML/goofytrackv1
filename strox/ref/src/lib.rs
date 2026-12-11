@@ -12,7 +12,6 @@ pub mod octets;
 pub mod pilote;
 pub mod pistes;
 pub mod scenarios;
-pub mod sonde;
 
 // `crate::data_reader` : les modules de polysim inclus par `geometrie` y font référence.
 pub use polysim::data_reader;
@@ -72,17 +71,6 @@ impl Banc {
         Ok(etat)
     }
 
-    /// Joue un pas, puis appelle `rappel(mémoire du wasm, état décodé)` avant de rendre la main.
-    pub fn pas_avec<F: FnMut(&[u8], &EtatDecode)>(
-        &mut self,
-        commandes: Commandes,
-        mut rappel: F,
-    ) -> Result<EtatDecode> {
-        let etat = self.pas(commandes)?;
-        rappel(self.memoire(), &etat);
-        Ok(etat)
-    }
-
     /// Mémoire linéaire complète du wasm, en lecture seule, telle qu'après le dernier pas.
     ///
     /// La tranche emprunte le banc : elle ne vit que jusqu'au prochain pas. Les adresses des
@@ -100,10 +88,5 @@ impl Banc {
     pub fn etat_brut(&self) -> &[u8] {
         let a = self.adresse_etat();
         &self.memoire()[a..a + TAILLE_ETAT]
-    }
-
-    /// Nombre de pas joués depuis le départ.
-    pub fn pas_joues(&self) -> u64 {
-        self.pas
     }
 }

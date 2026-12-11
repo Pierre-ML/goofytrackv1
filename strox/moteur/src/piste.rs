@@ -169,11 +169,6 @@ impl Piste {
         self.objets.push(Objet { forme: Forme::Sol { hauteur: y }, frottement, marge: 0.01, transform: Transform::IDENTITE });
     }
 
-    /// Nombre d'objets de collision.
-    pub fn nombre_objets(&self) -> usize {
-        self.objets.len()
-    }
-
     /// Lance un rayon de `depart` à `arrivee` et renvoie l'impact le plus proche, comme
     /// `btCollisionWorld::rayTest` avec `ClosestRayResultCallback` (la coque de la voiture n'est
     /// pas touchée : les rayons des roues partent de l'intérieur de la coque, ce que Bullet ignore).
@@ -238,11 +233,6 @@ impl MaillagePiece {
     /// Prépare les triangles d'un type de pièce (repère local), comme `addTrackPartConfiguration`.
     pub fn nouveau(triangles: &[[Vec3; 3]]) -> MaillagePiece {
         MaillagePiece(preparer_maillage(triangles).map(Arc::new))
-    }
-
-    /// Nombre de triangles retenus.
-    pub fn nombre_triangles(&self) -> usize {
-        self.0.as_ref().map_or(0, |m| m.triangles.len())
     }
 }
 

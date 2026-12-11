@@ -9,23 +9,22 @@ use std::{
 };
 
 use anyhow::{Context, Result, bail};
-use strox::{Commandes, ConditionAide, Piste, Reglages, Simulation};
+use strox::{Commandes, Simulation};
 use strox_ref::{
     Banc, DT,
     comparaison::{Echantillon, Ecarts, TOLERANCE_DEFAUT, metriques, ecarts},
-    geometrie::{GeometriePiste, geometrie},
+    geometrie::{GeometriePiste, construire_piste, geometrie},
     pistes,
     scenarios::{self, Scenario},
 };
 
 const AIDE: &str = "Usage : comparer [--piste <plate|nom|fichier.track>] [--scenario <nom|tous>] [--tolerance <m>]
-                [--aide <roue0|avant|trois>] [--wasm <chemin>] [--sortie <dossier>] [--taille <dalles>]
+                [--wasm <chemin>] [--sortie <dossier>] [--taille <dalles>]
                 [--regenerer-pilote] [--duree-pilote <s>]
   --piste      « plate » (défaut), un nom de assets/tracks ou game/base/tracks/official, ou un .track
   --scenario   un scénario, « pilote » (tour conduit par le pilote automatique, rejoué en boucle ouverte) ou « tous »
   --regenerer-pilote  refait courses/<piste>/pilote.cmd même s'il existe ; --duree-pilote : durée max du tour (défaut 400 s)
   --tolerance  écart de position (m) au-delà duquel la course « diverge » (défaut 0.05)
-  --aide       condition d'aide du moteur Rust : roue0, avant (défaut, règle mesurée), trois
   --taille     côté de la piste plate en dalles de 20 m (défaut 100, comme les courses de référence)
 Écrit <sortie>/<piste>/comparaison/<scénario>.csv et resume.txt (sortie : strox/ref/courses).";
 
@@ -39,19 +38,9 @@ fn main() -> ExitCode {
     }
 }
 
-fn aide_depuis(nom: &str) -> Result<ConditionAide> {
-    Ok(match nom {
-        "roue0" => ConditionAide::Roue0,
-        "avant" => ConditionAide::UneRoueAvant,
-        "trois" => ConditionAide::TroisRoues,
-        _ => bail!("--aide : roue0, avant ou trois (reçu {nom})"),
-    })
-}
-
 fn executer() -> Result<()> {
     let racine = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let (mut scenario, mut piste, mut taille, mut tolerance) = ("tous".to_string(), "plate".to_string(), 100u32, TOLERANCE_DEFAUT);
-    let mut aide = "avant".to_string();
     let (mut regenerer, mut duree_pilote) = (false, scenarios::DUREE_PILOTE_DEFAUT);
     let mut wasm = racine.join("game/base/goofytrack_physics.wasm");
     let mut sortie = Path::new(env!("CARGO_MANIFEST_DIR")).join("courses");
@@ -62,7 +51,6 @@ fn executer() -> Result<()> {
             "--scenario" => scenario = valeur()?,
             "--piste" => piste = valeur()?,
             "--tolerance" => tolerance = valeur()?.parse().context("--tolerance : nombre attendu")?,
-            "--aide" => aide = valeur()?,
             "--regenerer-pilote" => regenerer = true,
             "--duree-pilote" => duree_pilote = valeur()?.parse().context("--duree-pilote : nombre attendu")?,
             "--wasm" => wasm = PathBuf::from(valeur()?),
@@ -75,7 +63,6 @@ fn executer() -> Result<()> {
             _ => bail!("option inconnue : {a}\n{AIDE}"),
         }
     }
-    aide_depuis(&aide)?; // valide l'option avant de travailler
 
     let piste = if piste == "plate" { pistes::plate(taille)? } else { pistes::depuis_fichier(&racine, &piste)? };
     let choisis = scenarios::selection(&scenario, &piste, &wasm, &sortie, regenerer, duree_pilote)?;
@@ -104,7 +91,7 @@ fn executer() -> Result<()> {
     let mut tableau_tour = String::new();
     for sc in &choisis {
         let (orig, tour) = rejouer_original(&wasm, &piste.code, sc)?;
-        let rust = rejouer_rust(&geo, aide_depuis(&aide)?, sc);
+        let rust = rejouer_rust(&geo, sc);
         let d = ecarts(&orig, &rust);
         fs::write(dossier.join(format!("{}.csv", sc.nom)), csv(sc, &orig, &rust, &d))?;
 
@@ -164,7 +151,7 @@ fn executer() -> Result<()> {
     }
     print!("\n{tableau}");
     let entete = format!(
-        "Piste : {} ; aide : {aide} ; tolérance de position : {tolerance} m ; wasm : {}\n\n",
+        "Piste : {} ; tolérance de position : {tolerance} m ; wasm : {}\n\n",
         piste.nom,
         wasm.display()
     );
@@ -203,33 +190,9 @@ fn rejouer_original(wasm: &Path, code: &str, sc: &Scenario) -> Result<(Vec<Echan
     Ok((serie, tour))
 }
 
-/// Piste de `strox` construite comme le monde d'origine : un objet de collision par pièce posée
-/// (maillage du type de pièce en repère local + pose de la pièce, marge 0,01), la montagne (repère local,
-/// origine `mountainOffset`, marge 0,02), puis le plan `y = 0`. Les calculs de contact et de lancer de
-/// rayon se font alors dans les mêmes repères que Bullet, avec les mêmes arrondis.
-///
-/// Ordre des objets : celui de la piste décodée, puis montagne, puis plan. L'original n'ajoute au monde
-/// que les objets proches de la voiture, au fil du tour ; l'ordre ne compte que pour ranger les manifolds
-/// créés au même pas (voir le README).
-pub fn construire_piste(geo: &GeometriePiste) -> Piste {
-    let mut piste = Piste::nouvelle();
-    for p in &geo.pieces {
-        piste.ajouter_piece(&p.locaux, p.position, p.rotation, 1.0);
-    }
-    if !geo.montagne_locale.is_empty() {
-        piste.ajouter_piece_avec_marge(&geo.montagne_locale, geo.montagne_decalage, [0.0, 0.0, 0.0, 1.0], 1.0, strox::piste::MARGE_MONTAGNE);
-    }
-    if let Some(y) = geo.sol_y {
-        piste.ajouter_sol(y, 1.0);
-    }
-    piste
-}
-
 /// La même course dans `strox` : piste construite depuis la géométrie de collision d'origine.
-fn rejouer_rust(geo: &GeometriePiste, condition: ConditionAide, sc: &Scenario) -> Vec<Echantillon> {
-    let piste = construire_piste(geo);
-    let reglages = Reglages { condition_aide: condition, ..Default::default() };
-    let mut sim = Simulation::avec_reglages(piste, geo.depart_position, geo.depart_rotation, reglages);
+fn rejouer_rust(geo: &GeometriePiste, sc: &Scenario) -> Vec<Echantillon> {
+    let mut sim = Simulation::nouvelle(construire_piste(geo), geo.depart_position, geo.depart_rotation);
     (0..sc.duree)
         .map(|k| {
             let c = sc.commandes_au_pas(k);

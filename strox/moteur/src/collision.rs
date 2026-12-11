@@ -10,8 +10,7 @@
 //!   de faces, pas de perturbation.
 //! - pénétration profonde (les formes sans marge se recoupent) : `btGjkEpaPenetrationDepthSolver`,
 //!   c'est-à-dire le GJK puis l'EPA de `btGjkEpa2` (Nathanael Presson), portés opération par
-//!   opération. L'ancienne résolution par axes séparateurs reste disponible avec la
-//!   fonctionnalité `penetration-sat` (comparaison seulement).
+//!   opération.
 //! - points de contact persistants : `btPersistentManifold` (4 points, remplacement du point qui
 //!   maximise l'aire, rafraîchissement, démarrage à chaud) ; un manifold par objet de la piste,
 //!   rangés comme le tableau du `btCollisionDispatcher`, puis dans l'ordre où l'île de
@@ -390,12 +389,6 @@ pub fn triangle_dans_boite(s: &[V3; 3], min: V3, max: V3) -> bool {
     !(mn(0) > max.x || mx(0) < min.x || mn(2) > max.z || mx(2) < min.z || mn(1) > max.y || mx(1) < min.y)
 }
 
-/// Coque contre un triangle donné en repère monde (marge `marge_b`) : ajoute au plus un point au
-/// manifold.
-pub fn contact_triangle(coque: &Coque, ta: &Transform, s: &[V3; 3], marge_b: f32, frottement: f32, m: &mut Manifold) {
-    contact_triangle_indice(coque, ta, &Transform::IDENTITE, s, marge_b, frottement, m, 0);
-}
-
 /// `btConvexConvexAlgorithm::processCollision` pour (coque, triangle du maillage de transform `tb`).
 #[allow(clippy::too_many_arguments)]
 fn contact_triangle_indice(coque: &Coque, ta: &Transform, tb: &Transform, s: &[V3; 3], marge_b: f32, frottement: f32, m: &mut Manifold, indice: i32) {
@@ -600,7 +593,7 @@ fn plus_proches(coque: &Coque, ta: &Transform, tb: &Transform, s: &[V3; 3], marg
 /// `btGjkEpaPenetrationDepthSolver::calcPenDepth` : `Some((témoin A, témoin B, vrai))` si EPA a
 /// trouvé une pénétration, `Some((…, faux))` si seul le GJK de distance a réussi, `None` sinon.
 /// `axe` reçoit la normale du résultat (`v`).
-#[cfg(not(feature = "penetration-sat"))]
+
 fn profondeur(coque: &Coque, la: &Transform, s: &[V3; 3], lb: &Transform, marge_b: f32, axe: &mut V3) -> Option<(V3, V3, bool)> {
     let devine = lb.origine - la.origine;
     if let Some(r) = gjk_epa::penetration(coque, la, s, marge_b, lb, devine) {
@@ -612,70 +605,6 @@ fn profondeur(coque: &Coque, la: &Transform, s: &[V3; 3], lb: &Transform, marge_
         return Some((r.temoins[0], r.temoins[1], false));
     }
     None
-}
-
-/// Variante de comparaison : pénétration par axes séparateurs (faces de la coque, normale du
-/// triangle, produits d'arêtes). Même profondeur minimale qu'EPA, point témoin différent.
-#[cfg(feature = "penetration-sat")]
-fn profondeur(coque: &Coque, la: &Transform, s: &[V3; 3], lb: &Transform, marge_b: f32, axe: &mut V3) -> Option<(V3, V3, bool)> {
-    let tri = [lb.applique(s[0]), lb.applique(s[1]), lb.applique(s[2])];
-    let points_a: Vec<V3> = coque.points.iter().map(|p| la.applique(*p)).collect();
-    let marge = coque.marge + marge_b;
-    let mut axes: Vec<V3> = Vec::with_capacity(4 + coque.normales.len() + 3 * coque.aretes.len());
-    axes.push((tri[1] - tri[0]).cross(tri[2] - tri[0]));
-    for n in &coque.normales {
-        axes.push(la.base.mul_v(*n));
-    }
-    let aretes_tri = [tri[1] - tri[0], tri[2] - tri[1], tri[0] - tri[2]];
-    for e in &coque.aretes {
-        let e = la.base.mul_v(*e);
-        for f in &aretes_tri {
-            axes.push(e.cross(*f));
-        }
-    }
-    let intervalle = |points: &[V3], n: V3| {
-        let mut a = f32::MAX;
-        let mut b = f32::MIN;
-        for p in points {
-            let d = p.dot(n);
-            a = a.min(d);
-            b = b.max(d);
-        }
-        (a, b)
-    };
-    let mut meilleur: Option<(f32, V3)> = None;
-    for a in axes {
-        let l2 = a.length2();
-        if l2 < 1e-12 {
-            continue;
-        }
-        let n = a * (1.0 / l2.sqrt());
-        let (amin, amax) = intervalle(&points_a, n);
-        let (bmin, bmax) = intervalle(&tri, n);
-        for (rec, dir) in [(bmax - amin, n), (amax - bmin, -n)] {
-            let p = rec + marge;
-            if p <= 0.0 {
-                return None;
-            }
-            if meilleur.is_none_or(|(m, _)| p < m) {
-                meilleur = Some((p, dir));
-            }
-        }
-    }
-    let (prof, n) = meilleur?;
-    let mut pa = points_a[0];
-    let mut mini = f32::MAX;
-    for p in &points_a {
-        let d = p.dot(n);
-        if d < mini {
-            mini = d;
-            pa = *p;
-        }
-    }
-    let pa = pa - n * coque.marge;
-    let pb = pa + n * prof;
-    *axe = n;
-    Some((pa, pb, true))
 }
 
 /// `btVoronoiSimplexSolver` (seuil d'égalité des sommets 1e-4, tétraèdres dégénérés détectés).
@@ -988,7 +917,7 @@ fn point_tetraedre(p: V3, a: V3, b: V3, c: V3, d: V3, r: &mut Barycentre) -> boo
 
 /// GJK et EPA de `btGjkEpa2.cpp` (Bullet 2.82), entre la coque (forme 0) et un triangle (forme 1).
 /// Les pointeurs du C++ deviennent des indices ; l'ordre des opérations est conservé.
-#[cfg(not(feature = "penetration-sat"))]
+
 mod gjk_epa {
     use super::{Coque, Transform, V3, appui_triangle, v3};
     use crate::maths::Mat3;

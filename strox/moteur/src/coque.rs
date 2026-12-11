@@ -78,10 +78,6 @@ pub struct Coque {
     pub boite_max: V3,
     /// Seuil de rupture des contacts (`getContactBreakingThreshold(0.02)`).
     pub seuil_rupture: f32,
-    /// Normales des faces (triangles du maillage), pour le calcul de pénétration profonde.
-    pub normales: Vec<V3>,
-    /// Arêtes des faces.
-    pub aretes: Vec<V3>,
 }
 
 impl Coque {
@@ -97,26 +93,12 @@ impl Coque {
             d.set(i, -1.0);
             boite_min.set(i, appui(&points, d).get(i) - MARGE_BOITE_CACHE);
         }
-        let mut coque = Coque { points, marge, boite_min, boite_max, seuil_rupture: 0.0, normales: Vec::new(), aretes: Vec::new() };
+        let mut coque = Coque { points, marge, boite_min, boite_max, seuil_rupture: 0.0 };
         // getAngularMotionDisc : sphère englobante de la boîte (identité) + distance du centre.
         let (min, max) = coque.boite(&Transform::IDENTITE);
         let rayon = (max - min).length() * 0.5;
         let centre = (min + max) * 0.5;
         coque.seuil_rupture = (rayon + centre.length()) * SEUIL_RUPTURE_GLOBAL;
-        for t in coque.points.chunks(3) {
-            if t.len() == 3 {
-                let n = (t[1] - t[0]).cross(t[2] - t[0]);
-                if n.length2() > 1e-12 {
-                    coque.normales.push(n.normalise());
-                }
-                for (a, b) in [(0, 1), (1, 2), (2, 0)] {
-                    let e = t[b] - t[a];
-                    if e.length2() > 1e-12 {
-                        coque.aretes.push(e);
-                    }
-                }
-            }
-        }
         coque
     }
 

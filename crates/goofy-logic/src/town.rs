@@ -28,10 +28,16 @@ use road::Road;
 use std::cell::RefCell;
 
 /// The two meshes of a town and what was drawn.
-struct Output {
-    terrain: Mesh,
-    objects: Mesh,
-    stats: Stats,
+pub struct Output {
+    pub terrain: Mesh,
+    pub objects: Mesh,
+    pub stats: Stats,
+}
+
+/// Safe entry for Rust callers (the Godot extension): the town of a circuit from its flattened data (layout in
+/// `data.rs`), without the kept result of the wasm ABI. `None` where the data is not usable.
+pub fn construire(input: &[f64]) -> Option<Output> {
+    build(input)
 }
 
 thread_local! {

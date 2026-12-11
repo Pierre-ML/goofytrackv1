@@ -51,3 +51,17 @@ Son du moteur (la boîte de vitesses du mod, `crates/goofy-logic/src/gearbox.rs`
 ## Vitesse
 
 Le dev du dépôt compile `strox`, `strox-course` et `goofy-logic` en `opt-level = 3` (`[profile.dev.package.*]` du `Cargo.toml` racine) pour que l'extension chargée en debug par l'éditeur tienne 1 000 pas/s en temps réel ; cela ne change pas les résultats. Le test `cargo test -p strox-godot vitesse -- --nocapture` chronomètre 10 000 pas (avec le son et les roues une fois par image).
+
+## Décors
+
+La classe `DecorCircuit` (`src/decor.rs`, RefCounted) rend affichables dans Godot les décors que `goofy-logic` génère pour le jeu : la géométrie reste calculée en Rust (celle de `monaco.rs` et `town.rs`, graine comprise : 1929 pour Monaco, celle du style de la ville pour les autres), Godot ne fait que l'afficher. Le JSON du circuit est mis à plat comme le font `apex-monaco.js` et `apex-town.js` (`src/decor/encodage.rs`, les clés gardent l'ordre du fichier).
+
+- `DecorCircuit.circuits()` : les clés (`monaco`, `spa`, `montbeliard`, `strasbourg`, `dijon`, `forest`).
+- `construire(cle, octets)` : `octets` = le JSON du circuit lu par `FileAccess.get_file_as_bytes("res://assets/decors/<cle>/<cle>.json")` (ça marche aussi une fois le jeu exporté, à condition que le filtre d'export inclue `*.json`). Rend un `Array` de `Dictionary` `{maillage: ArrayMesh, materiau: String, ombre: bool}` ; vide, avec une erreur en console, si le décor est impossible.
+- `statistiques()` : ce que la dernière construction a dessiné (`batiments`, `arbres`, `garages`, `yachts` pour Monaco ; `detailles`, `sapins`, `tribunes`, `rochers`, `lampadaires` pour les villes).
+
+goofy-logic ne connaît pas de matières par nom : il rend deux maillages par circuit, des triangles à plat avec une couleur **linéaire** par sommet. Les rôles sont donc `"sol"` (terrain : relief, routes, eau, parcs, quais, mer ; ne projette pas d'ombre) et `"decor"` (bâtiments, arbres, tribunes, yachts, tunnel… ; projette de l'ombre). Une seule matière convient, comme dans le jeu : `StandardMaterial3D` avec `vertex_color_use_as_albedo = true`. Le repère est celui du jeu (mètres, y vers le haut, main droite, départ à l'origine), identique à Godot ; seul l'ordre des sommets de chaque triangle est inversé (three.js et Godot n'ont pas le même sens de face avant). Les maillages sont lourds (de 0,5 à 2,2 millions de sommets par circuit, 0,4 à 1,2 s à construire) : à construire une fois, hors du thread principal en jeu.
+
+Scène d'essai : `godot/scenes/essai_decor.tscn` (variable exportée `cle`, ou variable d'environnement `GOOFY_DECOR`).
+
+Pas couvert : les montagnes, forêts et rochers d'`apex-scenery.js` (`scenery::build`) calculent à partir des sommets de la couronne de montagnes de PolyTrack (`Original::read` exige cette grille polaire, 7 anneaux) : sans ce maillage, impossible de les produire ; idem pour les environnements Été, Hiver, Désert et Riviera. À refaire avec un terrain propre à Godot. Monaco et les villes ont leur propre relief et n'en dépendent pas.

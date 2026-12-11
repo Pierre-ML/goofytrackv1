@@ -158,16 +158,16 @@ pub fn out() -> PathBuf {
 pub fn server_data() -> PathBuf {
     match std::env::var_os("GOOFY_SERVER_DATA") {
         Some(dir) if !dir.is_empty() => PathBuf::from(dir),
-        _ => root().join("crates").join("goofy-server").join("data"),
+        _ => root().join("serveur").join("data"),
     }
 }
 
 /// The server's list of the garage's items, in the server's data folder.
 pub fn catalogue_json() -> PathBuf {
-    let default_data = root().join("crates").join("goofy-server").join("data");
+    let default_data = root().join("serveur").join("data");
     [server_data(), default_data]
         .into_iter()
         .map(|dir| dir.join("catalogue.json"))
         .find(|file| file.exists())
-        .unwrap_or_else(|| root().join("crates").join("goofy-server").join("data").join("catalogue.json"))
+        .unwrap_or_else(|| root().join("serveur").join("data").join("catalogue.json"))
 }

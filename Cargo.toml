@@ -10,3 +10,14 @@ lto = true
 opt-level = "s"
 panic = "abort"
 strip = true
+
+# Dans l'éditeur Godot l'extension est chargée en debug : le moteur physique et le son doivent y tenir 1 000 pas/s
+# en temps réel sur une vraie piste. L'optimisation ne change pas les résultats flottants (Rust n'a pas de fast-math).
+[profile.dev.package.strox]
+opt-level = 3
+
+[profile.dev.package.strox-course]
+opt-level = 3
+
+[profile.dev.package.goofy-logic]
+opt-level = 3

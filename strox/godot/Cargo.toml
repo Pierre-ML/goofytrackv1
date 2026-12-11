@@ -14,4 +14,5 @@ crate-type = ["cdylib", "rlib"]
 
 [dependencies]
 strox = { path = "../moteur" }
+goofy-logic = { path = "../../crates/goofy-logic" }
 godot = "0.5.6"

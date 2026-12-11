@@ -207,13 +207,18 @@ pub extern "C" fn gearbox_engine(
     running: f64,
     now: f64,
 ) {
-    let s = block(state);
+    engine(block(state), gears_id, kmh, truthy(throttle), truthy(braking), truthy(reversing), truthy(ground), truthy(running), now);
+}
+
+/// The body of `gearbox_engine` on a plain slice (safe Rust callers, such as the Godot extension, go through it).
+#[allow(clippy::too_many_arguments)]
+pub fn engine(s: &mut [f64], gears_id: f64, kmh: f64, throttle: bool, braking: bool, reversing: bool, ground: bool, running: bool, now: f64) {
     if s[GEARS_ID] != gears_id {
         s[GEARS_ID] = gears_id;
         s[GEAR] = js::min(s[GEAR], gears(gears_id).len() as f64);
     }
     s[SOUND_AT] = now;
-    step(s, kmh, truthy(throttle), truthy(braking), truthy(reversing), truthy(ground), truthy(running), now);
+    step(s, kmh, throttle, braking, reversing, ground, running, now);
 }
 
 /// From the speedometer: when no sound has been playing for 0.2 s, the box moves on here and 1 is returned, else 0.
@@ -231,9 +236,20 @@ pub extern "C" fn gearbox_hud(state: *mut f64, kmh: f64, throttle: f64, braking:
 /// The revs lights lit under the speed (0 to 12).
 #[no_mangle]
 pub extern "C" fn gearbox_revs_lit(state: *mut f64) -> f64 {
-    let s = block(state);
+    revs_lit(block(state))
+}
+
+/// The body of `gearbox_revs_lit` on a plain slice.
+pub fn revs_lit(s: &[f64]) -> f64 {
     let rpm = if s[GEAR] == 0.0 { 0.0 } else { s[RPM] };
     js::max(0.0, js::min(REV_LIGHTS, js::round((js::min(rpm, 1.0) - IDLE) / (1.0 - IDLE) * REV_LIGHTS)))
+}
+
+/// A new gearbox block (neutral, idling) for safe Rust callers: what `gearbox_init` does to a block they own.
+pub fn new_block() -> [f64; STATE_LEN] {
+    let mut s = [0.0; STATE_LEN];
+    init(&mut s);
+    s
 }
 
 #[cfg(test)]

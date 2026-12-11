@@ -5,4 +5,5 @@
 //! - `extension` : la classe Godot `SimulationStrox`.
 
 pub mod extension;
+pub mod rendu;
 pub mod sol_plat;

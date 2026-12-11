@@ -119,9 +119,29 @@ pub fn jouer_scenario() -> Vec<u8> {
     fichier
 }
 
+/// Joue une suite de commandes (un octet par pas, codage de [`commandes_en_octet`]) sur le sol plat et
+/// renvoie le fichier de référence : pour chaque pas, l'octet des commandes puis les octets de l'état.
+pub fn jouer_commandes(octets: &[u8]) -> Vec<u8> {
+    let mut sim = simulation_sol_plat();
+    let mut fichier = Vec::with_capacity(octets.len() * TAILLE_ENREGISTREMENT);
+    for &o in octets {
+        let c = commandes_depuis_octet(o);
+        let etat = sim.pas(c);
+        fichier.push(commandes_en_octet(c));
+        fichier.extend(etat_en_octets(&etat));
+    }
+    fichier
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn jouer_commandes_egale_jouer_scenario() {
+        let octets: Vec<u8> = (0..PAS_SCENARIO).map(|i| commandes_en_octet(commandes_du_scenario(i))).collect();
+        assert_eq!(jouer_commandes(&octets), jouer_scenario());
+    }
 
     #[test]
     fn octet_des_commandes_aller_retour() {

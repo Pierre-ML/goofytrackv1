@@ -166,6 +166,14 @@ impl Simulation {
         self.temps_coupure = 0.0;
     }
 
+    /// Repart de zéro : voiture au point de réapparition et compteur de pas à 0, comme une simulation neuve
+    /// (contrairement à [`Simulation::replacer`], qui garde le compteur : c'est le `reset` du jeu).
+    pub fn recommencer(&mut self) {
+        self.replacer();
+        self.pas = 0;
+        self.freine = false;
+    }
+
     /// Joue un pas avec ces commandes et renvoie l'état.
     pub fn pas(&mut self, commandes: Commandes) -> Etat {
         if commandes.reset {

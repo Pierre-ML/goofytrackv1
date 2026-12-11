@@ -5060,6 +5060,7 @@ name = "strox-godot"
 version = "0.1.0"
 dependencies = [
  "godot",
+ "goofy-logic",
  "strox",
 ]
 

@@ -40,3 +40,6 @@ echo "== Test dans Godot : circuits (pistes .piste et, si présentes, commandes 
 
 echo "== Test dans Godot : replays (rejeu identique au pas près, état final compris, aller-retour par fichier)"
 "$GODOT" --headless --path godot -s res://tests/replays.gd -- "$RACINE/target/pilote-strox"
+
+echo "== Test dans Godot : systèmes du mod (sable, boîte de vitesses, endurance, collisions entre voitures)"
+"$GODOT" --headless --path godot -s res://tests/systemes.gd -- "$RACINE/target/pilote-strox"

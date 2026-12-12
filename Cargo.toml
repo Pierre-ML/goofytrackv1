@@ -22,5 +22,8 @@ opt-level = 3
 [profile.dev.package.goofy-logic]
 opt-level = 3
 
+[profile.dev.package.strox-systemes]
+opt-level = 3
+
 [profile.dev.package.strox-godot]
 opt-level = 3

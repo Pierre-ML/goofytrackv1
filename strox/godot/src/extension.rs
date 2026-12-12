@@ -2,7 +2,8 @@
 
 use godot::prelude::*;
 use strox::{Commandes, Etat, Simulation};
-use strox_course::{PiecePosee, SimulationCourse, fichier::{self, PisteFichier}, replay::{self, Replay}};
+use strox_course::{PiecePosee, fichier::{self, PisteFichier}, replay::{self, Replay}};
+use strox_systemes::{DonneesStands, SimulationJeu, Stands, Surface};
 
 use crate::rendu::{self, BoiteSon};
 use crate::sol_plat::{etat_en_octets, simulation_sol_plat};
@@ -18,8 +19,9 @@ unsafe impl ExtensionLibrary for ExtensionStrox {}
 struct SimulationStrox {
     /// Mode sol plat (`creer_sol_plat`).
     sim: Option<Simulation>,
-    /// Mode piste (`charger_piste`) : la simulation de course et le fichier dont elle vient (pour recommencer).
-    course: Option<(SimulationCourse, PisteFichier)>,
+    /// Mode piste (`charger_piste`) : la simulation de course avec les systèmes du mod (sable, endurance, collisions,
+    /// boîte de vitesses) et le fichier dont elle vient (pour recommencer).
+    course: Option<(SimulationJeu, PisteFichier)>,
     etat: Etat,
     /// Dernières commandes jouées (le son en a besoin : frein, marche arrière).
     commandes: Commandes,
@@ -31,15 +33,23 @@ struct SimulationStrox {
     enregistrement: Vec<Commandes>,
     /// Le replay armé par `jouer_replay`.
     lecture: Option<Replay>,
+    /// Numéro de carrosserie de la boîte du mode piste (0 les F1, 3 la Laguna GT, 4 la Calibra), gardé d'une piste à l'autre.
+    carrosserie: i32,
+    /// Vrai quand `definir_moteur_en_marche(false)` a été demandé (le moteur est en marche par défaut).
+    moteur_arrete: bool,
+    /// Rythme de l'endurance (`definir_duree_endurance`), 0 tant qu'il n'a pas été réglé : celui de 15 minutes.
+    rythme: f64,
+    /// Dernier son rendu par `moteur_son` en mode sol plat (pour `rapport` et `voyants`).
+    dernier_son: Option<rendu::Son>,
     base: Base<RefCounted>,
 }
 
 impl SimulationStrox {
     /// Remet la course au départ et vide l'enregistrement (le replay armé reste).
     fn remettre_au_depart(&mut self) {
-        if let Some((course, fichier)) = self.course.as_mut() {
-            *course = SimulationCourse::depuis_fichier(fichier);
-            self.etat = course.etat();
+        if let Some((jeu, fichier)) = self.course.as_mut() {
+            jeu.recommencer(fichier);
+            self.etat = jeu.etat().clone();
         } else if let Some(sim) = self.sim.as_mut() {
             sim.recommencer();
             self.etat = sim.etat();
@@ -47,6 +57,7 @@ impl SimulationStrox {
         self.enregistrement.clear();
         self.commandes = Commandes::default();
         self.boite.recommencer();
+        self.dernier_son = None;
     }
 
     /// La physique de la voiture, en mode piste comme sur le sol plat.
@@ -68,6 +79,7 @@ impl SimulationStrox {
         self.lecture = None;
         self.commandes = Commandes::default();
         self.boite.recommencer();
+        self.dernier_son = None;
     }
 
     /// Charge un fichier de piste `.piste` (octets du fichier) et pose la voiture sur son départ ; remplace la
@@ -81,15 +93,18 @@ impl SimulationStrox {
                 return false;
             }
         };
-        let course = SimulationCourse::depuis_fichier(&fichier);
-        self.etat = course.etat();
-        self.course = Some((course, fichier));
+        let mut jeu = SimulationJeu::depuis_fichier(&fichier);
+        jeu.definir_carrosserie(self.carrosserie);
+        jeu.definir_en_marche(!self.moteur_arrete);
+        self.etat = jeu.etat().clone();
+        self.course = Some((jeu, fichier));
         self.empreinte = replay::empreinte(octets.as_slice());
         self.enregistrement.clear();
         self.lecture = None;
         self.sim = None;
         self.commandes = Commandes::default();
         self.boite.recommencer();
+        self.dernier_son = None;
         true
     }
 
@@ -166,9 +181,10 @@ impl SimulationStrox {
     #[func]
     fn pas(&mut self, haut: bool, droite: bool, bas: bool, gauche: bool, reset: bool) {
         let commandes = Commandes { haut, droite, bas, gauche, reset };
-        if let Some((course, _)) = self.course.as_mut() {
+        if let Some((jeu, _)) = self.course.as_mut() {
             self.commandes = commandes;
-            self.etat = course.pas(commandes);
+            // les commandes brutes : sable et endurance les filtrent dans `SimulationJeu`, le replay garde les brutes
+            self.etat = jeu.pas(commandes);
             self.enregistrement.push(commandes);
         } else if let Some(sim) = self.sim.as_mut() {
             self.commandes = commandes;
@@ -315,8 +331,14 @@ impl SimulationStrox {
     /// Règle la boîte de vitesses et le son de la carrosserie : `r26` (défaut), `mp4_7a`, `laguna`, `calibra`.
     #[func]
     fn definir_carrosserie(&mut self, nom: GString) {
-        if !self.boite.definir_carrosserie(&nom.to_string()) {
+        let nom = nom.to_string();
+        if !self.boite.definir_carrosserie(&nom) {
             godot_warn!("SimulationStrox.definir_carrosserie : carrosserie inconnue « {nom} », rien de changé");
+            return;
+        }
+        self.carrosserie = rendu::table_de_rapports(&nom).map_or(0, |t| t as i32);
+        if let Some((jeu, _)) = self.course.as_mut() {
+            jeu.definir_carrosserie(self.carrosserie);
         }
     }
 
@@ -325,6 +347,10 @@ impl SimulationStrox {
     #[func]
     fn definir_moteur_en_marche(&mut self, en_marche: bool) {
         self.boite.definir_en_marche(en_marche);
+        self.moteur_arrete = !en_marche;
+        if let Some((jeu, _)) = self.course.as_mut() {
+            jeu.definir_en_marche(en_marche);
+        }
     }
 
     /// Le son du moteur, avancé au temps `numero_pas × 0,001 s` (à appeler une fois par image) : `hauteur` (facteur
@@ -332,11 +358,17 @@ impl SimulationStrox {
     /// `voyants` (compte-tours, sur 12). Sans voiture : moteur muet au ralenti.
     #[func]
     fn moteur_son(&mut self) -> VarDictionary {
-        let sim = self.course.as_ref().map(|(c, _)| c.simulation()).or(self.sim.as_ref());
-        let son = match sim {
-            Some(sim) => self.boite.son(sim, &self.etat, self.commandes),
-            None => rendu::Son::AU_REPOS,
+        let son = if let Some((jeu, _)) = self.course.as_ref() {
+            // mode piste : la boîte avance à chaque pas dans `SimulationJeu`, on lit son dernier état
+            let s = jeu.son();
+            rendu::Son { hauteur: s.hauteur as f32, volume: s.gain as f32, coupure: s.coupure, rapport: jeu.rapport(), voyants: jeu.voyants() }
+        } else {
+            match self.sim.as_ref() {
+                Some(sim) => self.boite.son(sim, &self.etat, self.commandes),
+                None => rendu::Son::AU_REPOS,
+            }
         };
+        self.dernier_son = Some(son);
         vdict! {
             "hauteur" => son.hauteur,
             "volume" => son.volume,
@@ -344,6 +376,179 @@ impl SimulationStrox {
             "rapport" => i64::from(son.rapport),
             "voyants" => i64::from(son.voyants),
         }
+    }
+
+    /// Sur quoi roule la voiture au dernier pas : `"route"`, `"sable"` (bac à graviers) ou `"herbe"` (bord herbeux). Le
+    /// sable vient des données de la piste (circuits du mod qui en ont, Forest Speedway) ; toujours `"route"` ailleurs et
+    /// sur le sol plat. Sur le sable et l'herbe, l'accélérateur ne passe que sur une part des pas et les freins accrochent
+    /// sur d'autres (filtre d'`apex-sand.js`) : le jeu l'applique tout seul, `pas` reçoit toujours les commandes brutes.
+    #[func]
+    fn surface(&self) -> GString {
+        let surface = self.course.as_ref().map_or(Surface::Route, |(c, _)| c.surface());
+        GString::from(match surface {
+            Surface::Route => "route",
+            Surface::Sable => "sable",
+            Surface::Herbe => "herbe",
+        })
+    }
+
+    /// Rapport engagé de la boîte au dernier pas : 0 point mort, -1 marche arrière, 1 et plus les rapports. Sur le sol plat,
+    /// celui du dernier `moteur_son()` (0 avant).
+    #[func]
+    fn rapport(&self) -> i64 {
+        match self.course.as_ref() {
+            Some((c, _)) => i64::from(c.rapport()),
+            None => self.dernier_son.map_or(0, |s| i64::from(s.rapport)),
+        }
+    }
+
+    /// Voyants du compte-tours allumés au dernier pas, de 0 à 12 (sur le sol plat, ceux du dernier `moteur_son()`).
+    #[func]
+    fn voyants(&self) -> i64 {
+        match self.course.as_ref() {
+            Some((c, _)) => i64::from(c.voyants()),
+            None => self.dernier_son.map_or(0, |s| i64::from(s.voyants)),
+        }
+    }
+
+    /// Régime lissé de la boîte : 1 au point de passage du rapport supérieur (0 sur le sol plat).
+    #[func]
+    fn regime(&self) -> f64 {
+        self.course.as_ref().map_or(0.0, |(c, _)| c.regime())
+    }
+
+    /// Règle la durée de la course d'endurance, en minutes, pour le prochain `activer_endurance` : le jeu règle sa
+    /// consommation et son usure sur une course de 15 minutes, et brûle et use d'autant plus vite que la course est plus
+    /// courte (`15 / minutes`). Hors de 0 à 15 minutes : rythme de 15 minutes (par défaut).
+    #[func]
+    fn definir_duree_endurance(&mut self, minutes: f64) {
+        self.rythme = if minutes > 0.0 && minutes < 15.0 { 15.0 / minutes } else { 1.0 };
+    }
+
+    /// Active l'endurance (mode piste) : réservoir plein, pneus neufs, et le filtre des commandes du jeu (accélérateur,
+    /// direction et freins retenus selon les réglages, l'usure et le réservoir). Les trois nombres sont les jauges du
+    /// jeu (`apex-endurance.js`) : des points entiers de 0 à 10, 15 en tout, 5 chacune pour la voiture équilibrée ;
+    /// d'autres valeurs sont ramenées à des jauges valides comme le fait le jeu. `reservoir` : plus d'essence,
+    /// moins d'arrêts ; `moteur` : plus d'accélération mais plus de consommation ; `pneus` : usure plus lente, freins qui
+    /// tiennent. Ça ne s'enregistre pas dans un replay : pour le rejouer, activer les mêmes réglages avant `jouer_replay`.
+    #[func]
+    fn activer_endurance(&mut self, reservoir: f64, moteur: f64, pneus: f64) {
+        let rythme = self.rythme;
+        let Some((jeu, _)) = self.course.as_mut() else {
+            godot_warn!("SimulationStrox.activer_endurance : aucune piste chargée, rien de changé");
+            return;
+        };
+        jeu.activer_endurance(reservoir, moteur, pneus, if rythme > 0.0 { rythme } else { 1.0 });
+    }
+
+    /// Désactive l'endurance : plus de filtre, la voiture est libre.
+    #[func]
+    fn desactiver_endurance(&mut self) {
+        if let Some((jeu, _)) = self.course.as_mut() {
+            jeu.desactiver_endurance();
+        }
+    }
+
+    /// L'état de l'endurance : `{active: bool, carburant: float (litres), reservoir: float (litres), usure: float (0 neufs
+    /// à 1 usés), a_sec: bool (réservoir vide, la voiture rampe), aux_stands: bool (dans la voie des stands),
+    /// trop_vite_stands: bool (au-dessus de 100 km/h dans la voie), penalites: int (stop-and-go à purger)}`. Sans endurance
+    /// activée : `active = false` et le reste à zéro.
+    #[func]
+    fn endurance_etat(&self) -> VarDictionary {
+        let e = self.course.as_ref().and_then(|(c, _)| c.etat_endurance());
+        vdict! {
+            "active" => e.is_some(),
+            "carburant" => e.map_or(0.0, |e| e.carburant),
+            "reservoir" => e.map_or(0.0, |e| e.reservoir),
+            "usure" => e.map_or(0.0, |e| e.usure),
+            "a_sec" => e.is_some_and(|e| e.a_sec),
+            "aux_stands" => e.is_some_and(|e| e.aux_stands),
+            "trop_vite_stands" => e.is_some_and(|e| e.trop_vite_stands),
+            "penalites" => e.map_or(0i64, |e| i64::from(e.penalites)),
+        }
+    }
+
+    /// Donne les stands du circuit à l'endurance (plein et pneus neufs dans son box, limite de vitesse de la voie,
+    /// stop-and-go). Ces données viennent du circuit (`pit` et `fine` de son JSON), pas du fichier `.piste` : sans elles la
+    /// voiture n'est jamais aux stands. Clés du `Dictionary` : `fine` (PackedFloat64Array, 5 nombres par section de la
+    /// ligne de référence : x, z, hauteur, demi-largeur gauche, droite), `voie` (Vector2i : première et dernière sections
+    /// de la voie), `pleine` (PackedInt32Array : sections à pleine largeur), `cote` (-1 ou 1), `exterieur` (float),
+    /// facultatifs `interieur` (float), `garage` (Vector2 : début et fin du box du pilote) et `origine` (Vector3, par défaut
+    /// celle de la route à sable). `false` avec une erreur en console si une donnée manque ou est incohérente.
+    #[func]
+    fn definir_stands(&mut self, donnees: VarDictionary) -> bool {
+        let Some((jeu, _)) = self.course.as_mut() else {
+            godot_error!("SimulationStrox.definir_stands : aucune piste chargée");
+            return false;
+        };
+        match lire_stands(&donnees).and_then(Stands::nouveaux) {
+            Ok(s) => {
+                jeu.definir_stands(Some(s));
+                true
+            }
+            Err(e) => {
+                godot_error!("SimulationStrox.definir_stands : {e}");
+                false
+            }
+        }
+    }
+
+    /// Retire les stands : la voiture n'est plus jamais aux stands.
+    #[func]
+    fn retirer_stands(&mut self) {
+        if let Some((jeu, _)) = self.course.as_mut() {
+            jeu.definir_stands(None);
+        }
+    }
+
+    /// Ajoute une autre voiture avec laquelle on peut se heurter (mode piste) ; rend son identifiant, -1 sans piste. Elle
+    /// n'est solide qu'après sa première `mettre_a_jour_obstacle`. Ne pas en mettre pendant un replay : le jeu laisse
+    /// les replays sans collisions, et un replay ne garde pas les autres voitures.
+    #[func]
+    fn ajouter_obstacle(&mut self) -> i64 {
+        match self.course.as_mut() {
+            Some((jeu, _)) => i64::from(jeu.ajouter_obstacle()),
+            None => {
+                godot_warn!("SimulationStrox.ajouter_obstacle : aucune piste chargée");
+                -1
+            }
+        }
+    }
+
+    /// Dit où est l'autre voiture `id` : position (centre de masse), orientation, vitesse linéaire (m/s) et rotation autour
+    /// de la verticale (rad/s). À appeler avant les pas, à chaque mise à jour de la voiture (réseau ou autre simulation) ;
+    /// entre deux appels l'obstacle avance seul à sa dernière vitesse (120 pas au plus). Un saut de plus de 12 m
+    /// entre deux appels est une réapparition : l'obstacle repart de zéro. Identifiant inconnu : sans effet.
+    #[func]
+    fn mettre_a_jour_obstacle(&mut self, id: i64, position: Vector3, rotation: Quaternion, vitesse: Vector3, rotation_y_par_s: f64) {
+        let (Some((jeu, _)), Ok(id)) = (self.course.as_mut(), u32::try_from(id)) else { return };
+        jeu.mettre_a_jour_obstacle(
+            id,
+            [f64::from(position.x), f64::from(position.y), f64::from(position.z)],
+            [f64::from(rotation.x), f64::from(rotation.y), f64::from(rotation.z), f64::from(rotation.w)],
+            [f64::from(vitesse.x), f64::from(vitesse.y), f64::from(vitesse.z)],
+            rotation_y_par_s,
+        );
+    }
+
+    /// Retire l'autre voiture `id`.
+    #[func]
+    fn retirer_obstacle(&mut self, id: i64) {
+        if let (Some((jeu, _)), Ok(id)) = (self.course.as_mut(), u32::try_from(id)) {
+            jeu.retirer_obstacle(id);
+        }
+    }
+
+    /// Nombre de contacts solides avec les autres voitures au dernier pas.
+    #[func]
+    fn contacts(&self) -> i64 {
+        self.course.as_ref().map_or(0, |(c, _)| i64::from(c.contacts()))
+    }
+
+    /// Volume (0 à 4000) du bruit du choc d'un contact qui a commencé au dernier pas, 0 sinon.
+    #[func]
+    fn choc(&self) -> f64 {
+        self.course.as_ref().and_then(|(c, _)| c.choc()).unwrap_or(0.0)
     }
 
     /// Position du centre de masse (repère Godot : y vers le haut).
@@ -381,4 +586,40 @@ impl SimulationStrox {
 /// Un indice de roue de Godot (entier) en indice valide 0..4.
 fn indice(i: i64) -> Option<usize> {
     usize::try_from(i).ok().filter(|i| *i < rendu::NOMBRE_ROUES)
+}
+
+/// Les données de stands d'un `Dictionary` de Godot (voir `SimulationStrox.definir_stands`).
+fn lire_stands(d: &VarDictionary) -> Result<DonneesStands, String> {
+    fn requis<T: FromGodot>(d: &VarDictionary, cle: &str) -> Result<T, String> {
+        let v = d.get_or_nil(cle);
+        if v.is_nil() {
+            return Err(format!("la clé « {cle} » manque"));
+        }
+        v.try_to::<T>().map_err(|e| format!("la clé « {cle} » n'a pas le bon type ({e})"))
+    }
+    fn facultatif<T: FromGodot>(d: &VarDictionary, cle: &str) -> Result<Option<T>, String> {
+        let v = d.get_or_nil(cle);
+        if v.is_nil() {
+            return Ok(None);
+        }
+        v.try_to::<T>().map(Some).map_err(|e| format!("la clé « {cle} » n'a pas le bon type ({e})"))
+    }
+    let brut: PackedFloat64Array = requis(d, "fine")?;
+    if brut.len() % 5 != 0 {
+        return Err("« fine » doit avoir 5 nombres par section".into());
+    }
+    let fine = brut.as_slice().chunks_exact(5).map(|c| [c[0], c[1], c[2], c[3], c[4]]).collect();
+    let voie: Vector2i = requis(d, "voie")?;
+    let indice = |v: i32| usize::try_from(v).map_err(|_| "un indice de section est négatif".to_string());
+    let pleine: PackedInt32Array = requis(d, "pleine")?;
+    Ok(DonneesStands {
+        fine,
+        voie: [indice(voie.x)?, indice(voie.y)?],
+        pleine: pleine.as_slice().iter().map(|&i| indice(i)).collect::<Result<_, _>>()?,
+        cote: requis(d, "cote")?,
+        interieur: facultatif(d, "interieur")?,
+        exterieur: requis(d, "exterieur")?,
+        garage: facultatif::<Vector2>(d, "garage")?.map(|g| [f64::from(g.x), f64::from(g.y)]),
+        origine: facultatif::<Vector3>(d, "origine")?.map(|o| [f64::from(o.x), f64::from(o.y), f64::from(o.z)]),
+    })
 }

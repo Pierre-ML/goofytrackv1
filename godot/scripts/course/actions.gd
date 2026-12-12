@@ -1,10 +1,11 @@
 extends RefCounted
 # Les actions de la course ajoutées en code (les touches de la conduite sont dans project.godot) :
-# fantôme (G), revoir le replay (V / X de la manette), vitesses du replay (1, 2, 3).
+# fantôme (G), fantôme solide (O), revoir le replay (V / X de la manette), vitesses du replay (1, 2, 3).
 # Touches physiques : elles marchent de la même façon en AZERTY.
 
 const TOUCHES := {
 	"fantome": [KEY_G],
+	"solide": [KEY_O],
 	"revoir": [KEY_V],
 	"vitesse_demi": [KEY_1, KEY_KP_1],
 	"vitesse_normale": [KEY_2, KEY_KP_2],

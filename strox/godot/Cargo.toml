@@ -15,6 +15,7 @@ crate-type = ["cdylib", "rlib"]
 [dependencies]
 strox = { path = "../moteur" }
 strox-course = { path = "../course" }
+strox-systemes = { path = "../systemes" }
 goofy-logic = { path = "../../crates/goofy-logic" }
 godot = "0.5.6"
 # Les données d'un circuit sont lues en JSON (mêmes nombres que le JSON.parse du jeu, même ordre des clés).

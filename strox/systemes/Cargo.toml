@@ -1,0 +1,13 @@
+[package]
+name = "strox-systemes"
+version = "0.1.0"
+edition = "2024"
+description = "Les systèmes du mod autour de chaque pas de Strox : sable, endurance, collisions entre voitures, boîte de vitesses"
+license-file = "../LICENSE"
+authors = ["Pierre Mouilleseaux Lhuillier (Shyn)"]
+publish = false
+
+[dependencies]
+strox = { path = "../moteur" }
+strox-course = { path = "../course" }
+goofy-logic = { path = "../../crates/goofy-logic" }

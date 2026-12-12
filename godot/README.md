@@ -76,3 +76,17 @@ Captures (exemple : course de Montbéliard avec le pilote, à 5× le temps, reco
 ```
 GOOFY_REPLAYS=<dossier> GOOFY_CIRCUIT=montbeliard GOOFY_PILOTE=<fichier>.cmd GOOFY_ECHELLE_TEMPS=5 GOOFY_CAPTURE=1 godot --path godot res://scenes/circuit.tscn --write-movie <dossier>/c.png --fixed-fps 60 --quit-after 1020
 ```
+
+## Systèmes du mod (étape 5)
+
+Interface de test (avant l'interface V3.0). Les calculs sont dans Strox (`strox/systemes`) ; Godot lit et affiche.
+
+- **HUD de conduite** (`scripts/course/hud_conduite.gd`, créé par `principale.gd`, donc aussi sur le sol plat) : en bas à droite, la surface sous la voiture (« Sable », « Herbe » ; rien sur la route, `surface()`), le rapport engagé dans sa case (N, R, 1 à 7, `moteur_son()["rapport"]`) et le compte-tours de 12 voyants (7 verts, 3 jaunes, 2 rouges, `moteur_son()["voyants"]`), comme `game/mod/apex-gearbox.js`.
+- **Son du moteur** (`son_moteur.gd`) : la hauteur, le volume et la coupure d'allumage viennent de `moteur_son()`, que la boîte de vitesses de Strox fait monter dans un rapport, retomber à chaque passage et couper un instant ; le script retient le rapport et compte les passages.
+- **Endurance** : la case « Endurance » du menu lance la piste avec `endurance = true` (réglages par défaut du jeu : 5, 5, 5 points, 15 en tout, `REGLAGES_ENDURANCE` de `circuit.gd`). Le HUD montre le carburant (litres / réservoir), l'usure des pneus, et « À sec », « Stands », « Trop vite dans les stands ». T / Y remet le plein. Aucun record, aucun fantôme, aucun replay enregistré en endurance (l'écran d'arrivée le dit).
+- **Fantôme solide** (touche O) : le fantôme (seconde simulation qui rejoue le record) devient un obstacle de la simulation du joueur : à chaque pas, sa pose et sa vitesse (déduite du pas joué) sont données par `mettre_a_jour_obstacle` (`fantome.gd`, `pousser_obstacle`). Il faut un record. La course ne compte alors pas pour les records (ni record, ni dernier replay, ni meilleurs secteurs) ; le bas de l'écran l'affiche. Un flash rouge discret marque chaque contact (`contacts()`). Indisponible en endurance et en replay.
+- Touche ajoutée en code (`actions.gd`) : `solide` (O).
+
+Test sans affichage : `godot --headless --path godot -s res://tests/systemes.gd -- target/pilote-strox` (appelé par `strox/godot/verifier.sh`) : (a) sur forest, un parcours (pilote automatique, sinon tout droit puis braquage) mène dans le sable, `surface()` vaut « sable », puis rejeu identique (`etat_octets`) ; (b) sur spa, 10 s à fond : le rapport monte de 1 à 4 au moins, les voyants varient ; (c) l'endurance fait baisser le carburant et user les pneus ; (d) deux simulations, chacune obstacle de l'autre, se percutent (`contacts() > 0`), deux exécutions identiques donnent le même état.
+
+Captures : `GOOFY_CIRCUIT=spa GOOFY_CAPTURE=1 godot --path godot res://scenes/circuit.tscn --write-movie <dossier>/c.png --fixed-fps 60 --quit-after 112` ; en endurance, `GOOFY_ENDURANCE=1` (variable d'environnement de `circuit.gd`) a le même effet que la case du menu.

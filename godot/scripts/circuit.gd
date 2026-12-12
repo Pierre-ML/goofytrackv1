@@ -13,7 +13,8 @@ extends "res://scripts/principale.gd"
 #
 # Variables d'environnement (développement et captures) : GOOFY_CIRCUIT remplace `cle` ; GOOFY_REPLAY (« meilleure » ou
 # « derniere ») lance directement un replay ; GOOFY_REPLAYS change le dossier des replays ; GOOFY_PILOTE=<fichier .cmd>
-# joue les commandes du pilote automatique ; GOOFY_ECHELLE_TEMPS (réel > 0) accélère le temps (plus de pas par image).
+# joue les commandes du pilote automatique ; GOOFY_ECHELLE_TEMPS (réel > 0) accélère le temps (plus de pas par image) ;
+# GOOFY_ENDURANCE=1 lance le mode Endurance.
 
 const Stockage := preload("res://scripts/course/stockage.gd")
 const Chrono := preload("res://scripts/course/chrono.gd")
@@ -30,6 +31,7 @@ Gauche, droite / A, D / stick, croix : braquer
 R / A (manette) : dernier point de passage
 T / Y (manette) : recommencer
 G : afficher / masquer le fantôme
+O : fantôme solide (course non comptée pour les records)
 V / X (manette) : revoir la dernière course
 C / B (manette) : changer de caméra
 P / Start : pause
@@ -39,12 +41,17 @@ const LEGENDE_REPLAY := """P / Start : pause
 T / Y (manette) : recommencer la lecture
 C / B (manette) : changer de caméra
 Échap / Retour (manette) : menu"""
+const REGLAGES_ENDURANCE := [5.0, 5.0, 5.0]  # réservoir, moteur, pneus : les réglages par défaut du jeu (game/mod/apex-endurance.js, 15 points)
+const DUREE_NOTICE := 4000  # ms
 const VITESSES_REPLAY := {"vitesse_demi": 0.5, "vitesse_normale": 1.0, "vitesse_double": 2.0}
 
 # La clé du circuit : coaster, dijon, forest, monaco, montbeliard, spa ou strasbourg.
 @export var cle := "spa"
 # « meilleure » ou « derniere » : lance directement ce replay (le menu : « Revoir le record »).
 @export var replay_initial := ""
+# Vrai : la piste se joue en mode Endurance (carburant, pneus, stands) avec les réglages par défaut du jeu ; aucun
+# record ni replay n'est enregistré ni comparé (le menu : la case « Endurance »).
+@export var endurance := false
 
 # Les matières du décor, par rôle (les couleurs sont dans les sommets, linéaires comme dans le jeu).
 const RUGOSITE_DECOR := {"sol": 1.0, "decor": 0.9}
@@ -74,6 +81,12 @@ var _vitesse_replay := 1.0
 var _pilote := {}  # commandes du pilote automatique (GOOFY_PILOTE), vide en conduite normale
 var _pilote_curseur := 0
 var _echelle_env := 1.0
+var _solide := false  # touche O : le fantôme est un obstacle pour le joueur
+var _obstacle := -1  # l'identifiant de l'obstacle du fantôme dans la simulation du joueur (-1 : aucun)
+var _non_comptee := false  # la course en cours ne compte pas pour les records (fantôme solide)
+var _contacts_vus := 0
+var _notice := ""  # un message passager du bas de l'écran
+var _notice_fin := 0
 
 
 func _ready() -> void:
@@ -85,6 +98,8 @@ func _preparer() -> void:
 	var cle_env := OS.get_environment("GOOFY_CIRCUIT")
 	if cle_env != "":
 		cle = cle_env
+	if OS.get_environment("GOOFY_ENDURANCE") == "1":
+		endurance = true
 	camera.far = 8000.0
 	Actions.enregistrer()
 	_creer_hud()
@@ -98,7 +113,12 @@ func _preparer() -> void:
 		simulation.creer_sol_plat()
 		return
 	_piste_chargee = true
-	_record = Stockage.valide(cle, "meilleure", simulation)
+	if endurance:
+		# mode Endurance : ni record ni fantôme (la voiture n'a pas la même physique), réglages par défaut du jeu
+		simulation.activer_endurance(REGLAGES_ENDURANCE[0], REGLAGES_ENDURANCE[1], REGLAGES_ENDURANCE[2])
+		_record = {}
+	else:
+		_record = Stockage.valide(cle, "meilleure", simulation)
 	_ref = _record
 	var pilote := OS.get_environment("GOOFY_PILOTE")
 	if pilote != "":
@@ -263,6 +283,8 @@ func _afficher_terrain() -> void:
 func _process(delta: float) -> void:
 	if _fantome != null and Input.is_action_just_pressed("fantome"):
 		_fantome.basculer()
+	if Input.is_action_just_pressed("solide"):
+		_basculer_solide()
 	if Input.is_action_just_pressed("revoir") and (_etat == Etat.ATTENTE or _etat == Etat.ARRIVEE):
 		_revoir_derniere()
 	if _etat == Etat.REPLAY:
@@ -274,6 +296,60 @@ func _process(delta: float) -> void:
 
 func _echelle_temps() -> float:
 	return _echelle_env * (_vitesse_replay if _etat == Etat.REPLAY else 1.0)
+
+
+# ---------------------------------------------------------------- collisions avec le fantôme (touche O)
+
+# Vrai si la course en cours peut devenir un record : ni endurance, ni fantôme solide.
+func _compte_pour_records() -> bool:
+	return not endurance and not _non_comptee
+
+
+func _basculer_solide() -> void:
+	if _etat == Etat.REPLAY or not _piste_chargee:
+		return
+	if endurance:
+		_dire("Fantôme solide indisponible en Endurance")
+		return
+	if _solide:
+		_desactiver_solide()
+		_dire("Fantôme solide coupé")
+		return
+	if _fantome == null or not _fantome.arme:
+		_dire("Pas de fantôme à rendre solide : il faut d'abord un record")
+		return
+	_activer_solide()
+	_dire("Fantôme solide : cette course ne compte pas pour les records")
+
+
+# Le fantôme devient un obstacle de la simulation du joueur (une seule fois : l'ancien est retiré s'il existe).
+func _activer_solide() -> void:
+	if _obstacle >= 0:
+		simulation.retirer_obstacle(_obstacle)
+	_obstacle = simulation.ajouter_obstacle()
+	_solide = _obstacle >= 0
+	if _solide:
+		_fantome.pousser_obstacle(simulation, _obstacle, true)
+	_contacts_vus = 0
+
+
+func _desactiver_solide() -> void:
+	if _obstacle >= 0:
+		simulation.retirer_obstacle(_obstacle)
+	_obstacle = -1
+	_solide = false
+
+
+# Un pas du fantôme, puis (s'il est solide) sa pose et sa vitesse pour le prochain pas du joueur.
+func _avancer_fantome() -> void:
+	_fantome.avancer()
+	if _obstacle >= 0:
+		_fantome.pousser_obstacle(simulation, _obstacle)
+
+
+func _dire(texte: String) -> void:
+	_notice = texte
+	_notice_fin = Time.get_ticks_msec() + DUREE_NOTICE
 
 
 # ---------------------------------------------------------------- la course
@@ -291,7 +367,7 @@ func _jouer_pas(nombre: int, haut: bool, droite: bool, bas: bool, gauche: bool) 
 			reapparition_demandee = false
 			for i in nombre:
 				simulation.pas(false, false, false, false, false)
-				_fantome.avancer()
+				_avancer_fantome()
 			return
 		Etat.ATTENTE:
 			# la simulation reste figée jusqu'à la première commande de conduite
@@ -307,9 +383,11 @@ func _jouer_pas(nombre: int, haut: bool, droite: bool, bas: bool, gauche: bool) 
 			bas = c[2]
 			gauche = c[3]
 			reapparition_demandee = c[4]
+		if _obstacle >= 0:
+			_non_comptee = true
 		simulation.pas(haut, droite, bas, gauche, reapparition_demandee)
 		reapparition_demandee = false
-		_fantome.avancer()
+		_avancer_fantome()
 		_suivre_passages()
 		if simulation.pas_arrivee() >= 0:
 			_terminer_course()
@@ -333,6 +411,8 @@ func _suivre_passages() -> void:
 	_points_vus = points
 	var passages := simulation.passages()
 	for k in range(_passages.size(), passages.size()):
+		if not _compte_pour_records():
+			break
 		Chrono.noter_secteur(cle, k, Chrono.duree(passages, k))
 	_passages = passages
 
@@ -341,9 +421,16 @@ func _terminer_course() -> void:
 	_etat = Etat.ARRIVEE
 	var arrivee := simulation.pas_arrivee()
 	_suivre_passages()
-	Chrono.noter_secteur(cle, _passages.size(), arrivee - (_passages[_passages.size() - 1] if _passages.size() > 0 else 0))
-	var cette_course := Stockage.depuis_octets(simulation.replay_octets(), simulation)
+	if _compte_pour_records():
+		Chrono.noter_secteur(cle, _passages.size(), arrivee - (_passages[_passages.size() - 1] if _passages.size() > 0 else 0))
 	var titre := "Arrivée — " + Chrono.formater(arrivee)
+	if not _compte_pour_records():
+		# Endurance ou fantôme solide : la course n'est ni enregistrée ni comparée au record
+		var raison := "Endurance : pas de record" if endurance else "Fantôme solide : course non comptée pour les records"
+		print("circuit %s : arrivée %s (%d pas), %s" % [cle, Chrono.formater(arrivee), arrivee, raison])
+		_hud.montrer_fin(titre, raison, Color(1, 0.85, 0.4), false)
+		return
+	var cette_course := Stockage.depuis_octets(simulation.replay_octets(), simulation)
 	var detail := ""
 	var couleur := Color(1, 1, 1)
 	if cette_course.is_empty() or int(cette_course["pas_arrivee"]) != arrivee:
@@ -384,6 +471,7 @@ func _lancer_replay(nom: String, octets: PackedByteArray) -> bool:
 	var infos := Stockage.depuis_octets(octets, simulation)
 	if infos.is_empty() or not simulation.jouer_replay(octets):
 		return false
+	_desactiver_solide()
 	_replay = infos
 	_replay_nom = nom
 	_replay_fini = false
@@ -424,12 +512,18 @@ func _recommencer() -> void:
 		return
 	super()
 	_etat = Etat.ATTENTE
+	_non_comptee = false
+	_contacts_vus = 0
+	if endurance:
+		simulation.activer_endurance(REGLAGES_ENDURANCE[0], REGLAGES_ENDURANCE[1], REGLAGES_ENDURANCE[2])
 	_passages = PackedInt32Array()
 	_points_vus = 0
 	_pilote_curseur = 0
 	_hud.cacher_fin()
 	_ref = _record
 	_armer_fantome()
+	if _solide:
+		_activer_solide()
 	_apres_remise_au_depart()
 	_maj_legende()
 
@@ -498,3 +592,25 @@ func _texte_course() -> String:
 
 func _texte_vitesse() -> String:
 	return "0,5" if _vitesse_replay < 1.0 else str(int(_vitesse_replay))
+
+
+# Le HUD de conduite : en plus du rapport, des voyants et de la surface, l'endurance, le mode et les contacts.
+func _donnees_conduite(son: Dictionary) -> Dictionary:
+	var d := super(son)
+	if endurance and simulation.has_method("endurance_etat"):
+		d["endurance"] = simulation.endurance_etat()
+	var mode := ""
+	if endurance:
+		mode = "ENDURANCE — pas de record"
+	elif _solide:
+		mode = "FANTÔME SOLIDE — course non comptée pour les records"
+	elif _non_comptee:
+		mode = "Course non comptée pour les records (fantôme solide)"
+	if _notice != "" and Time.get_ticks_msec() < _notice_fin:
+		mode = _notice if mode == "" else mode + "\n" + _notice
+	d["mode"] = mode
+	if simulation.has_method("contacts"):
+		var contacts: int = simulation.contacts()
+		d["contact"] = contacts > _contacts_vus
+		_contacts_vus = contacts
+	return d

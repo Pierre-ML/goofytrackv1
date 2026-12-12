@@ -1,10 +1,13 @@
 extends Node3D
 # Le fantôme : une seconde simulation Strox (même piste) qui rejoue le record pas à pas en même temps que la course,
 # affichée par une voiture semi-transparente (voiture.tscn), sans son et sans collision avec le joueur (aucune
-# physique commune : ce sont deux simulations séparées).
+# physique commune : ce sont deux simulations séparées) ; sauf en « fantôme solide » (touche O) où circuit.gd le donne
+# comme obstacle à la simulation du joueur (pousser_obstacle).
 
 const VOITURE := preload("res://scenes/voiture.tscn")
 const COULEUR := Color(0.55, 0.8, 1.0, 0.42)
+
+const PAS := 0.001  # un pas de Strox : 1 ms
 
 var simulation := SimulationStrox.new()
 var arme := false  # un replay est armé : le fantôme est placé au départ et avance avec pas_replay()
@@ -83,3 +86,30 @@ func _transparente(origine: Material) -> StandardMaterial3D:
 	matiere.albedo_color = matiere.albedo_color * COULEUR
 	matiere.emission_enabled = false
 	return matiere
+
+
+# ---------------------------------------------------------------- fantôme solide (touche O)
+
+var _pos_prec := Vector3.ZERO
+var _cap_prec := 0.0
+
+
+# Le cap de la voiture : la rotation autour de l'axe vertical.
+func _cap() -> float:
+	var avant := simulation.rotation() * Vector3(0.0, 0.0, 1.0)
+	return atan2(avant.x, avant.z)
+
+
+# Donne à la simulation du joueur la pose et la vitesse du fantôme (obstacle `id`). La vitesse se déduit du pas qui vient
+# d'être joué (1 ms) ; `depart` : première pose, sans vitesse.
+func pousser_obstacle(joueur: SimulationStrox, id: int, depart := false) -> void:
+	var position := simulation.position()
+	var cap := _cap()
+	var vitesse := Vector3.ZERO
+	var rotation_y := 0.0
+	if not depart:
+		vitesse = (position - _pos_prec) / PAS
+		rotation_y = angle_difference(_cap_prec, cap) / PAS
+	joueur.mettre_a_jour_obstacle(id, position, simulation.rotation(), vitesse, rotation_y)
+	_pos_prec = position
+	_cap_prec = cap

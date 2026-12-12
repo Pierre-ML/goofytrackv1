@@ -5,6 +5,7 @@ extends Node3D
 const PAS := 0.001  # un pas de Strox = 1 ms
 const PAS_MAX_PAR_IMAGE := 100  # rattrapage plafonné : si l'image traîne, on laisse le temps filer
 const CARROSSERIE_PAR_DEFAUT := "r26"
+const HudConduite := preload("res://scripts/course/hud_conduite.gd")
 
 const LEGENDE := """Haut / W / gâchette droite : accélérer
 Bas / S / gâchette gauche : freiner, reculer
@@ -20,6 +21,7 @@ var reste := 0.0  # temps réel non encore joué, en secondes
 var en_pause := false
 var reapparition_demandee := false
 var images := 0
+var hud_conduite: HudConduite = null  # rapport, compte-tours, surface, endurance, contacts
 
 @onready var voiture: Node3D = $Voiture
 @onready var camera: Camera3D = $Camera
@@ -33,6 +35,8 @@ func _ready() -> void:
 	var carrosserie := OS.get_environment("GOOFY_CARROSSERIE")
 	if carrosserie == "":
 		carrosserie = CARROSSERIE_PAR_DEFAUT
+	hud_conduite = HudConduite.new()
+	$Interface.add_child(hud_conduite)
 	_preparer()
 	if simulation.has_method("definir_carrosserie"):
 		simulation.definir_carrosserie(carrosserie)
@@ -127,7 +131,6 @@ func _afficher(delta: float) -> void:
 		son = simulation.moteur_son()
 		moteur.mettre_a_jour(son)
 	var texte := _texte_course() + "%d km/h" % roundi(simulation.vitesse_kmh())
-	texte += "   rapport %s" % _rapport(son.get("rapport", 0))
 	texte += "\nCaméra : %s" % camera.nom_vue()
 	if simulation.has_method("braquage"):
 		texte += "   braquage %+.2f" % simulation.braquage()
@@ -142,11 +145,14 @@ func _afficher(delta: float) -> void:
 	if en_pause:
 		texte += "\nPAUSE"
 	infos.text = texte
+	hud_conduite.afficher(_donnees_conduite(son), delta)
 
 
-func _rapport(rapport: int) -> String:
-	if rapport < 0:
-		return "R"
-	if rapport == 0:
-		return "N"
-	return str(rapport)
+# Ce que montre le HUD de conduite (hud_conduite.gd) : le rapport et les voyants de moteur_son(), la surface sous la
+# voiture. circuit.gd y ajoute l'endurance, le mode et les contacts.
+func _donnees_conduite(son: Dictionary) -> Dictionary:
+	return {
+		"rapport": int(son.get("rapport", 0)),
+		"voyants": int(son.get("voyants", 0)),
+		"surface": String(simulation.surface()) if simulation.has_method("surface") else "route",
+	}

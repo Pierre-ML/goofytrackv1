@@ -1,8 +1,8 @@
 extends Control
 # Menu de départ (provisoire, avant l'interface V3.0) : « Sol plat », la section « Pistes officielles » (été, hiver,
 # désert) puis les circuits du mod, un bouton par fichier de res://assets/pistes/. Navigation au clavier et à la
-# manette (focus, ui_accept ; la liste défile avec le focus) ; « Revoir le record » à côté des pistes qui en ont un ;
-# Échap dans une course revient ici.
+# manette (focus, ui_accept ; la liste défile avec le focus) ; la case « Endurance » lance la piste en mode Endurance ;
+# « Revoir le record » à côté des pistes qui en ont un ; Échap dans une course revient ici.
 
 const Stockage := preload("res://scripts/course/stockage.gd")
 
@@ -12,9 +12,15 @@ const ORDRE_ENVIRONNEMENTS := ["ete", "hiver", "desert"]
 
 @onready var colonne: VBoxContainer = $Marge/Boite/Defilement/Colonne
 
+var _case_endurance: CheckBox
+
 
 func _ready() -> void:
 	var premier := _bouton("Sol plat", _lancer_sol_plat)
+	_case_endurance = CheckBox.new()
+	_case_endurance.text = "Endurance (carburant, pneus, stands : pas de record)"
+	_case_endurance.custom_minimum_size = Vector2(0, 40)
+	colonne.add_child(_case_endurance)
 	var officielles: Array = []
 	var circuits: Array = []
 	for cle in _cles_des_pistes():
@@ -122,6 +128,7 @@ func _lancer_circuit(cle: String, replay := "") -> void:
 	var scene: Node = (load("res://scenes/circuit.tscn") as PackedScene).instantiate()
 	scene.cle = cle
 	scene.replay_initial = replay
+	scene.endurance = replay == "" and _case_endurance.button_pressed
 	var arbre := get_tree()
 	var ancienne := arbre.current_scene
 	arbre.root.add_child(scene)

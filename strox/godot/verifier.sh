@@ -46,3 +46,9 @@ echo "== Test dans Godot : systèmes du mod (sable, boîte de vitesses, enduranc
 
 echo "== Test dans Godot : socle d'interface (traductions, pile d'écrans, focus, modale, onglets)"
 "$GODOT" --headless --path godot -s res://tests/ui.gd
+
+echo "== Test dans Godot : paramètres (valeurs par défaut, sauvegarde, application, écran)"
+"$GODOT" --headless --path godot -s res://tests/parametres.gd
+
+echo "== Test dans Godot : accueil et pistes (catalogue, liste, page de piste, navigation)"
+"$GODOT" --headless --path godot -s res://tests/pistes.gd

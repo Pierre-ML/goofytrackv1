@@ -167,3 +167,99 @@ GOOFY_CAPTURE_UI=1 GOOFY_LANGUE=en GOOFY_PAD=1 GOOFY_ECHELLE=0.6667 godot --path
 ```
 
 `GOOFY_LANGUE=fr|en` (sans mémoriser), `GOOFY_PAD=1` simule la manette, `GOOFY_MODALE=1` ouvre la confirmation, `GOOFY_ECHELLE=0.6667` réduit l'interface pour tout voir sur une image de 1280 x 720.
+
+## Paramètres, patch notes, remerciements (étape 6, lot paramètres et infos)
+
+Autoload `Parametres` (`ui/parametres.gd`), écrans dans `ecrans/parametres/` et `ecrans/infos/`, test `tests/parametres.gd` (`godot --headless --path godot -s res://tests/parametres.gd`).
+
+### Réglages : `Parametres`
+
+Fichier `user://parametres.cfg` : section `[parametres]` (réglages), `[commandes]` (touches et boutons réassignés) ; `[interface]` (langue) reste à `Langue`.
+
+```gdscript
+Parametres.valeur("unite_vitesse")        # "kmh" ou "mph"
+Parametres.valeur("fantome_par_defaut")   # bool
+Parametres.valeur("camera_par_defaut")    # 0 Poursuite, 1 Large, 2 Embarquée, 3 TV
+Parametres.definir("volume_musique", 50)  # valide, applique, émet change(cle, valeur), écrit le fichier
+Parametres.change.connect(func(cle, valeur): ...)
+```
+
+Clés appliquées par l'autoload : `volume_general|musique|effets|moteur` (bus `Master`, `Musique`, `Effets`, `Moteur` de `default_bus_layout.tres` : les sons doivent jouer sur ces bus), `plein_ecran`, `vsync`, `limite_images`, `ombres` (0 aucune, 1 nettes, 2 douces : lumières directionnelles et atlas d'ombres), `anticrenelage` (MSAA 0, 2x, 4x, 8x), `echelle_rendu` (50 à 100 %), préréglage `qualite` (`basse`, `moyenne`, `haute`), `afficher_fps`, `zone_morte_stick` et `seuil_gachettes` (zone morte des actions liées à un stick ou une gâchette), `langue` (via `Langue`). Lisibles par la course (pas appliquées par l'autoload) : `unite_vitesse`, `fantome_par_defaut`, `camera_par_defaut`, `joueurs_ui`, `joueurs_nom`, `joueurs_temps`, `joueurs_opacite`.
+
+Commandes : `Parametres.ACTIONS` (haut, bas, gauche, droite, reapparaitre, recommencer, camera, pause, menu, fantome, solide, revoir) se réassignent (`assigner(action, case, evenement)` : cases 0 et 1 = clavier, 2 = bouton de manette ou gâchette) ; une touche déjà prise est échangée avec l'autre action. Les choix sont sauvegardés et rechargés au démarrage dans l'`InputMap`. Une fenêtre « Manette connectée : nom » s'affiche au branchement.
+
+### Écrans (ouverts par `Ecrans.ouvrir`)
+
+| Scène | Contenu |
+|---|---|
+| `res://ecrans/parametres/parametres.tscn` | Sections Langue, Jouabilité, Graphismes, Audio, Joueurs, Commandes clavier, Commandes manette (`{"section": n}` pour ouvrir sur une section). Les changements s'essaient tout de suite et ne sont écrits qu'avec « Appliquer » ; Échap / B / la croix abandonnent (confirmation s'il y a des changements). LB / RB changent de section ; clic sur une touche puis appui sur la nouvelle ; B revient d'un réglage à la liste des sections. |
+| `res://ecrans/infos/patch_notes.tscn` | Liste des versions et notes de la version choisie ; défilement : molette, flèches, PgUp / PgDn, stick droit. |
+| `res://ecrans/infos/remerciements.tscn` | Julio, Shyn, Teknah, Wakuri, mot sur PolyTrack et Kodub, licence des polices. |
+
+Patch notes : le texte est la copie `ecrans/infos/patchnotes.md` de `docs/PATCHNOTES.md`. La mettre à jour à chaque version (et à l'export, inclure `*.md` dans les ressources exportées) :
+
+```
+cp docs/PATCHNOTES.md godot/ecrans/infos/patchnotes.md
+```
+
+`Notes.charger()`, `Notes.non_lu()` (pastille « nouveau » de l'accueil) et `Notes.marquer_lu()` (fait à l'ouverture des patch notes) sont dans `ecrans/infos/notes.gd`.
+
+Captures : `GOOFY_ECHELLE=0.8 GOOFY_SECTION=6 godot --path godot res://ecrans/parametres/parametres.tscn --write-movie <dossier>/c.png --fixed-fps 30 --quit-after 45` (aussi `GOOFY_LANGUE`, `GOOFY_PAD=1` ; scènes `patch_notes.tscn` et `remerciements.tscn`).
+
+## Interface de course V3.0 (étape 6, lot « course »)
+
+L'interface de test des étapes 4 et 5 est remplacée par celle de la V3.0 (`docs/interface/06` à `09`, `game/mod/apex-timer.js`, `apex-theme.css`) ; toute la logique (simulation, replays, fantôme, endurance, systèmes) est restée dans `scripts/circuit.gd` et `scripts/course/`. Les tailles du CSS (fenêtre de 1600 x 900) sont multipliées par 0,8 (`ecrans/course/style.gd`, `px()`).
+
+### Point d'entrée (contrat avec l'écran des pistes)
+
+```gdscript
+Ecrans.ouvrir("res://scenes/circuit.tscn", {"cle": "spa", "endurance": false, "revoir": ""})
+```
+
+`revoir` : `""` = course, `"record"` = rejouer `user://replays/<cle>/meilleure.gtrp`, `"derniere"` = `derniere.gtrp`. La scène lit ces données dans `preparer(donnees)`. Quitter (pause, résultats, barre de replay) = `Ecrans.retour()`, ou `revenir_a_l_accueil()` si la pile est vide (sans accueil connu : `scenes/menu.tscn`). Lancée directement (`godot res://scenes/circuit.tscn`, ancien menu, tests, captures), la scène se fait ouvrir par `Ecrans` avec ses propriétés (`cle`, `endurance`, `replay_initial`) : les variables d'environnement `GOOFY_CIRCUIT`, `GOOFY_REPLAY`, `GOOFY_ENDURANCE`, `GOOFY_PILOTE`, `GOOFY_REPLAYS`, `GOOFY_ECHELLE_TEMPS` marchent toujours. Échap et B ne dépilent jamais la course (`gerer_retour()` renvoie `true`) : la course gère elle-même la pause.
+
+### Fichiers
+
+| Fichier | Rôle |
+|---|---|
+| `scripts/course/hud_course.gd` | Chrono télé en bas au centre (Meilleur / temps / Écart, rangée de secteurs vert, violet, jaune, gris ; au-delà de 6 secteurs la rangée glisse ; chapitres cliquables en replay), compteur de points de passage, indice du premier point. |
+| `scripts/course/hud_conduite.gd` | Vitesse, rapport dans sa case, compte-tours de 12 voyants, jauge d'endurance (essence, pneus, état), surface, mode, flash de contact. |
+| `ecrans/course/pause.gd` | Menu de pause (Reprendre, Recommencer, Paramètres, Quitter ; Paramètres ouvre `res://ecrans/parametres/parametres.tscn` s'il existe, sinon le bouton est grisé). |
+| `ecrans/course/resultats.gd` | Écran d'arrivée et de fin de replay : temps, écart ou nouveau record, secteurs, boutons. |
+| `ecrans/course/barre_replay.gd` | Habillage du replay : barre d'outils, bandeau, caméras, barre de lecture (−5 s, +5 s, lecture / pause, ligne de temps cliquable avec un filet par chapitre, vitesses ×0,5, ×1, ×2). |
+| `ecrans/course/statistiques.gd` + `scripts/course/stats_replay.gd` | Courbe de vitesse du replay et résumé (vitesse max et moyenne, distance, temps par secteur). Calcul en GDScript (rien d'équivalent côté Rust) : le replay est rejoué par une simulation à part, `vitesse_kmh()` et `position()` lus à chaque pas, par tranches de 10 000 pas. |
+| `ecrans/course/style.gd` | Polices, étiquettes et fonds du HUD. |
+| `traductions/lot_course.csv` | Tous les textes de la course (fr, en). |
+
+### Touches
+
+Échap ou Retour (manette) : pause en course, quitter en replay et à l'arrivée ; P ou Start : pause (lecture / pause en replay) ; B ferme la pause ; **F3** montre ou cache les textes de mise au point (aide des touches, caméra, braquage). Le reste est inchangé (tableau de l'étape 2, G, O, V, 1 / 2 / 3). Un clic sur un secteur du chrono en replay, ou sur la ligne de temps, saute à cet instant : le replay repart du départ et rejoue jusqu'au pas visé (20 000 pas par image au plus), c'est le même rejeu déterministe.
+
+### Captures
+
+`GOOFY_SNAP="quoi:n:fichier.png,..."` enregistre l'image affichée sans Movie Maker : `abs` (image n), `fin` (n images après l'écran d'arrivée), `replay` (n images après le début d'un replay), `pause` (ouvre la pause à l'image n, enregistre 5 images plus tard), `stats` (ouvre les statistiques n images après le début du replay). Exemple : `GOOFY_REPLAYS=<d> GOOFY_CIRCUIT=montbeliard GOOFY_PILOTE=target/pilote-strox/montbeliard.cmd GOOFY_ECHELLE_TEMPS=6 GOOFY_SNAP="fin:60:resultats.png" godot --path godot res://scenes/circuit.tscn --quit-after 3500`.
+
+### Écarts connus avec la V3.0
+
+Pas de mini-carte (touche M) ni d'affichage des touches (touche I) ; pas de flou derrière la pause ; pas de caméra libre ni de liste de pilotes ; une seule courbe (vitesse) et un résumé en texte pour « Autres stats » ; le bouton « Garage » et « Piste suivante » de la barre de pause du jeu d'origine n'existent pas.
+
+## Accueil et pistes (étape 6, lot accueil et pistes)
+
+Scène principale : `ecrans/accueil/accueil.tscn`. Lancée directement, elle se fait ouvrir par `Ecrans` (`chemin_accueil` pointe dessus) après le lancement `splash.tscn` (une fois par session, environ 1,8 s ; une touche le passe ; `GOOFY_SANS_SPLASH=1` le saute). `scenes/menu.tscn` n'est plus qu'un renvoi vers l'accueil (pour les scripts de course qui y revenaient).
+
+| Fichier | Rôle |
+|---|---|
+| `ecrans/accueil/accueil.gd` | Accueil V3.0 (`apex-home.js`, `apex-theme.css`, mesures du CSS × 0,8) : logo, version, Jouer, liste Multijoueur / Garage / Boutique / Marché / Éditeur / Quitter, colonne de droite, barre du haut (profil, classements, pièces, amis, paramètres), barre du bas (ambiance, plein écran, patch notes, remerciements). |
+| `ecrans/accueil/splash.gd` | Lancement : « GoofyGames présente » et barre de chargement. |
+| `ecrans/pistes/catalogue.gd` (`CataloguePistes`) | Liste des 25 pistes de `res://assets/pistes/` (en-tête : nom, auteur, environnement), record local (`user://replays/<clé>/meilleure.gtrp`, empreinte vérifiée par `replay_infos`), identifiant de piste du serveur. |
+| `ecrans/pistes/pistes.gd`, `carte_piste.gd` | Liste des pistes : onglets Pistes officielles / personnalisées / Tournois spéciaux, recherche par piste ou auteur, sections Circuits, Été, Hiver, Désert, une carte par piste (vignette, nom, record). |
+| `ecrans/pistes/page_piste.gd` (`PagePiste`) | Page d'une piste : longueur, record, meilleur temps, auteur, vignette, Jouer, Endurance, Regarder mon chrono, Dernière course, classement (Mondial, Amis, Moi). |
+| `ecrans/pistes/miniatures.gd` | Vignettes : vue du dessus de chaque piste dessinée par Godot (pièces en blanc, départ en rouge, sans l'herbe ni le gravier), mise en cache dans `user://miniatures/<clé>_<md5 du .piste>.png` au premier affichage (un par image, rien en mode headless). Jamais d'image du jeu d'origine. |
+| `ecrans/pistes/classement_serveur.gd` | Classement en ligne, lecture seule. |
+
+- **Course** : `Ecrans.ouvrir(PagePiste.chemin_course, {"cle": String, "endurance": bool, "revoir": String})`, « revoir » valant `""` (course), `"record"` ou `"derniere"`. `chemin_course` vaut `res://scenes/circuit.tscn` ; le test le remplace par un faux écran.
+- **Autres écrans** : paramètres (`res://ecrans/parametres/parametres.tscn`), patch notes et remerciements (`res://ecrans/infos/`) s'ouvrent s'ils existent ; garage, boutique, marché, multijoueur, éditeur, classements, amis, tournois affichent « Bientôt » (étapes 7 et 8). Profil, pièces, amis, tournoi et piste de la semaine sont des emplacements « hors ligne ».
+- **Classement en ligne** : un seul appel, `GET <serveur>/leaderboard?trackId=<id>&skip=0&amount=20` (aucun envoi, aucun jeton de joueur), délai de 8 s, réponse gardée 60 s. Adresse : `ClassementServeur.ADRESSE_SERVEUR` (celle de `crates/goofy-build/src/config.rs`), remplaçable par `GOOFY_SERVEUR` ; `GOOFY_HORS_LIGNE=1` coupe toute requête (tests, captures). Hors ligne, un message propre renvoie à l'onglet Moi (record local). **Seuls les 8 circuits du mod ont un classement** : leur `trackId` est le hachage de leur `.track` (table `IDENTIFIANTS_SERVEUR` de `catalogue.gd`, tirée de `serveur/data/mod_tracks.json`). Les 17 pistes officielles ont un identifiant du jeu d'origine (`game/base/`) qu'on ne lit pas et qu'on ne sait pas recalculer : elles n'ont que le classement local, et la page le dit.
+- **Navigation** : flèches, croix ou stick pour passer d'une carte à l'autre (la liste défile avec le focus), LB / RB ou Ctrl+PgUp / PgDn pour les onglets, Entrée / A pour ouvrir, Échap / B pour revenir (rien à l'accueil), focus retrouvé au retour. Le choix de l'ambiance (fond de l'accueil) est dans `user://accueil.cfg`.
+- **Test sans affichage** : `godot --headless --path godot -s res://tests/pistes.gd` (25 pistes, accueil, liste, page, Jouer et Endurance par un faux écran de course, retour et focus, lecture de la réponse du serveur sans réseau).
+- **Captures** : `GOOFY_SANS_SPLASH=1 GOOFY_OUVRIR=pistes|piste:<clé> godot --path godot --write-movie <dossier>/c.png --fixed-fps 30 --quit-after 400` (400 images pour laisser dessiner les vignettes, 120 pour la page d'une piste avec son classement).

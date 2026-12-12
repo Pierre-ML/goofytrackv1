@@ -22,6 +22,8 @@ var en_pause := false
 var reapparition_demandee := false
 var images := 0
 var hud_conduite: HudConduite = null  # rapport, compte-tours, surface, endurance, contacts
+var debug := true  # textes de mise au point (aide des touches, caméra, braquage) : F3 les montre ou les cache
+var _f3_avant := false
 
 @onready var voiture: Node3D = $Voiture
 @onready var camera: Camera3D = $Camera
@@ -42,6 +44,7 @@ func _ready() -> void:
 		simulation.definir_carrosserie(carrosserie)
 	moteur.choisir(carrosserie)
 	legende.text = LEGENDE
+	_appliquer_debug()
 	_afficher(0.0)
 
 
@@ -56,12 +59,15 @@ func _texte_course() -> String:
 
 
 func _process(delta: float) -> void:
-	if Input.is_action_just_pressed("menu"):
-		get_tree().change_scene_to_file("res://scenes/menu.tscn")
+	var f3 := Input.is_physical_key_pressed(KEY_F3)
+	if f3 and not _f3_avant:
+		debug = not debug
+		_appliquer_debug()
+	_f3_avant = f3
+	if Input.is_action_just_pressed("menu") and _demande_menu():
 		return
 	if Input.is_action_just_pressed("pause"):
-		en_pause = not en_pause
-		moteur.mettre_en_pause(en_pause)
+		_demande_pause()
 	if Input.is_action_just_pressed("camera"):
 		camera.vue_suivante()
 	if Input.is_action_just_pressed("recommencer"):
@@ -94,6 +100,28 @@ func _process(delta: float) -> void:
 		_jouer_pas(pas_a_jouer, haut, droite, bas, gauche)
 	images += 1
 	_afficher(delta)
+
+
+# Échap (ou Retour de la manette). Vrai : la scène change, la suite de l'image est abandonnée. Le sol plat revient au
+# menu ; circuit.gd ouvre la pause.
+func _demande_menu() -> bool:
+	get_tree().change_scene_to_file("res://scenes/menu.tscn")
+	return true
+
+
+# P (ou Start) : le sol plat bascule la pause ; circuit.gd ouvre le menu de pause.
+func _demande_pause() -> void:
+	_mettre_en_pause(not en_pause)
+
+
+func _mettre_en_pause(valeur: bool) -> void:
+	en_pause = valeur
+	moteur.mettre_en_pause(en_pause)
+
+
+func _appliquer_debug() -> void:
+	infos.visible = debug
+	legende.visible = debug
 
 
 # Facteur appliqué au temps réel avant de le convertir en pas (1 : temps réel). Change le nombre de pas joués par
@@ -152,6 +180,7 @@ func _afficher(delta: float) -> void:
 # voiture. circuit.gd y ajoute l'endurance, le mode et les contacts.
 func _donnees_conduite(son: Dictionary) -> Dictionary:
 	return {
+		"vitesse": roundi(simulation.vitesse_kmh()),
 		"rapport": int(son.get("rapport", 0)),
 		"voyants": int(son.get("voyants", 0)),
 		"surface": String(simulation.surface()) if simulation.has_method("surface") else "route",

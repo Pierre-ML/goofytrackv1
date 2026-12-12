@@ -1,2 +1,70 @@
 keys,fr,en
-LOT_COURSE,Lot course,Lot course
+CHRONO_MEILLEUR,Meilleur,Best
+CHRONO_ECART,Écart,Gap
+CHRONO_EN_COURS,Chrono · en cours,Timer · running
+CHRONO_PRET,Chrono · prêt,Timer · ready
+CHRONO_TERMINE,Chrono · terminé,Timer · finished
+CHRONO_REPLAY,Replay · %s,Replay · %s
+COURSE_INDICE_TITRE,Atteignez le premier point de passage !,Reach the first checkpoint!
+COURSE_INDICE_TEXTE,"Les points de passage ont une bannière jaune. Tous les points de passage doivent être franchis avant d'atteindre la ligne d'arrivée.","Checkpoints have a yellow banner. Every checkpoint must be collected before you reach the finish line."
+ENDURANCE_TITRE,Endurance,Endurance
+ENDURANCE_ESSENCE,Essence,Fuel
+ENDURANCE_PNEUS,Pneus,Tyres
+ENDURANCE_A_SEC,Panne sèche · rentrez aux stands,Out of fuel · back to the pits
+ENDURANCE_TROP_VITE,Trop vite,Too fast
+ENDURANCE_STANDS,Stands,Pit lane
+SURFACE_SABLE,Sable,Sand
+SURFACE_HERBE,Herbe,Grass
+MODE_ENDURANCE,Endurance · pas de record,Endurance · no record
+MODE_SOLIDE,Fantôme solide · course non comptée pour les records,Solid ghost · run not counted for records
+MODE_NON_COMPTEE,Course non comptée pour les records (fantôme solide),Run not counted for records (solid ghost)
+NOTICE_SOLIDE_ENDURANCE,Fantôme solide indisponible en endurance,Solid ghost unavailable in endurance
+NOTICE_SOLIDE_COUPE,Fantôme solide coupé,Solid ghost off
+NOTICE_SOLIDE_SANS_RECORD,Pas de fantôme à rendre solide : il faut d'abord un record,No ghost to make solid: set a record first
+NOTICE_SOLIDE_ACTIF,Fantôme solide : cette course ne compte pas pour les records,Solid ghost: this run does not count for records
+PAUSE_TITRE,En pause,Paused
+PAUSE_REPRENDRE,Reprendre,Resume
+PAUSE_RECOMMENCER,Recommencer,Restart
+PAUSE_PARAMETRES,Paramètres,Settings
+PAUSE_QUITTER,Quitter,Quit
+PAUSE_RECORD,Record : %s,Record: %s
+PAUSE_PAS_DE_RECORD,Pas de record,No record
+RESULTATS_ARRIVEE,Arrivée,Finish
+RESULTATS_FIN_REPLAY,Fin du replay,End of replay
+RESULTATS_RECOMMENCER,Recommencer,Restart
+RESULTATS_REJOUER,Rejouer,Play again
+RESULTATS_REVOIR,Revoir le replay,Watch the replay
+RESULTATS_STATISTIQUES,Statistiques,Statistics
+RESULTATS_MENU,Menu,Menu
+RESULTATS_NOUVEAU_RECORD,Nouveau record,New record
+RESULTATS_ANCIEN_RECORD,Ancien record : %s,Previous record: %s
+RESULTATS_ECART_RECORD,Écart au record : %s,Gap to the record: %s
+RESULTATS_RECORD,Record : %s,Record: %s
+RESULTATS_NOTE_ENDURANCE,Endurance : pas de record,Endurance: no record
+RESULTATS_NOTE_SOLIDE,Fantôme solide : course non comptée pour les records,Solid ghost: run not counted for records
+RESULTATS_NOTE_REPLAY,Replay indisponible,Replay unavailable
+REPLAY_RETOUR,Retour,Back
+REPLAY_STATISTIQUES,Statistiques,Statistics
+REPLAY_PARAMETRES,Paramètres,Settings
+REPLAY_BADGE,Replay,Replay
+REPLAY_TU_REGARDES,Tu regardes,You are watching
+REPLAY_PAUSE_TOUCHE,Pause,Pause
+REPLAY_NOM_RECORD,Record,Record
+REPLAY_NOM_DERNIERE,Dernière course,Last run
+CAMERA_TITRE,Caméra,Camera
+CAMERA_VUE,Vue,View
+CAMERA_POURSUITE,Poursuite,Chase
+CAMERA_LARGE,Large,Wide
+CAMERA_EMBARQUEE,Embarquée,Onboard
+CAMERA_TV,TV,TV
+STATS_TITRE,Statistiques,Statistics
+STATS_VITESSE,Vitesse (km/h),Speed (km/h)
+STATS_RESUME,Résumé du tour,Lap summary
+STATS_CALCUL,Calcul en cours…,Computing…
+STATS_FERMER,Fermer,Close
+STATS_AUTRES,Autres stats,More stats
+STATS_COURBE,Courbe de vitesse,Speed curve
+STATS_VMAX,Vitesse maximale,Top speed
+STATS_VMOY,Vitesse moyenne,Average speed
+STATS_DISTANCE,Distance,Distance
+STATS_TEMPS,Temps,Time

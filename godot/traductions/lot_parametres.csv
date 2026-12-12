@@ -1,2 +1,86 @@
 keys,fr,en
-LOT_PARAMETRES,Lot parametres,Lot parametres
+PARAM_TITRE,Paramètres,Settings
+PARAM_S_LANGUE,Langue,Language
+PARAM_S_JOUABILITE,Jouabilité,Gameplay
+PARAM_S_GRAPHISMES,Graphismes,Graphics
+PARAM_S_AUDIO,Audio,Audio
+PARAM_S_JOUEURS,Joueurs,Players
+PARAM_S_CLAVIER,Commandes clavier,Keyboard controls
+PARAM_S_MANETTE,Commandes manette,Controller controls
+PARAM_UNITES,Unités,Units
+PARAM_METRIQUE,Métrique,Metric
+PARAM_IMPERIAL,Impérial,Imperial
+PARAM_FANTOME,Voiture fantôme,Ghost car
+PARAM_DESACTIVE,Désactivé,Off
+PARAM_ACTIVE,Activé,On
+PARAM_CAMERA,Caméra par défaut,Default camera
+PARAM_CAM_0,Poursuite,Chase
+PARAM_CAM_1,Large,Wide
+PARAM_CAM_2,Embarquée,Cockpit
+PARAM_CAM_3,TV,TV
+PARAM_AFFICHAGE,Affichage,Display
+PARAM_FENETRE,Fenêtré,Windowed
+PARAM_PLEIN_ECRAN,Plein écran,Fullscreen
+PARAM_VSYNC,Synchronisation verticale,Vertical sync
+PARAM_LIMITE,Limite d'images,Frame rate limit
+PARAM_ILLIMITEE,Illimitée,Unlimited
+PARAM_QUALITE,Qualité,Quality
+PARAM_Q_BASSE,Basse,Low
+PARAM_Q_MOYENNE,Moyenne,Medium
+PARAM_Q_HAUTE,Haute,High
+PARAM_OMBRES,Ombres,Shadows
+PARAM_OMBRES_0,Aucune,None
+PARAM_OMBRES_1,Nettes,Sharp
+PARAM_OMBRES_2,Douces,Soft
+PARAM_AA,Anticrénelage,Anti-aliasing
+PARAM_AA_0,Aucun,None
+PARAM_ECHELLE,Échelle de rendu,Render scale
+PARAM_FPS,Afficher les FPS,Show FPS
+PARAM_VOL_GENERAL,Volume général,Master volume
+PARAM_VOL_MUSIQUE,Musique,Music
+PARAM_VOL_EFFETS,Effets,Effects
+PARAM_VOL_MOTEUR,Moteur,Engine
+PARAM_J_UI,Afficher l'UI des joueurs,Show player UI
+PARAM_J_NOM,Montrer le nom,Show name
+PARAM_J_TEMPS,Montrer le temps,Show time
+PARAM_J_OPACITE,Opacité de l'UI,UI opacity
+PARAM_CMD_HAUT,Accélérer,Throttle
+PARAM_CMD_BAS,Freiner / reculer,Brake / reverse
+PARAM_CMD_GAUCHE,Tourner à gauche,Steer left
+PARAM_CMD_DROITE,Tourner à droite,Steer right
+PARAM_CMD_REAPPARAITRE,Dernier checkpoint,Last checkpoint
+PARAM_CMD_RECOMMENCER,Recommencer du départ,Start over
+PARAM_CMD_CAMERA,Vue cockpit / caméra,Cockpit / camera view
+PARAM_CMD_PAUSE,Pause,Pause
+PARAM_CMD_MENU,Boutons de la course,Race buttons
+PARAM_CMD_FANTOME,Afficher le fantôme,Show the ghost
+PARAM_CMD_SOLIDE,Fantôme solide,Solid ghost
+PARAM_CMD_REVOIR,Revoir le replay,Watch the replay
+PARAM_CLAVIER_NOTE,Clique sur une touche puis appuie sur la nouvelle (Échap annule). Une touche déjà prise est échangée.,Click a key then press the new one (Esc cancels). A key already in use is swapped.
+PARAM_APPUIE_TOUCHE,Appuie sur une touche…,Press a key…
+PARAM_CLAVIER_DEFAUT,Commandes clavier par défaut,Default keyboard controls
+PARAM_CONFLIT,« %s » échangé avec « %s »,"""%s"" swapped with ""%s"""
+PARAM_ABANDONNER_QUESTION,Abandonner les modifications des paramètres ?,Discard the changes to the settings?
+PARAM_ABANDONNER,Abandonner,Discard
+PARAM_ENREGISTRE,Paramètres enregistrés,Settings saved
+MANETTE_TOURNER,Tourner,Turn
+MANETTE_STICK,Stick gauche / croix,Left stick / D-pad
+MANETTE_AUCUNE,Aucune manette : branche-la puis appuie sur un bouton.,No controller: connect it then press a button.
+MANETTE_CONNECTEE,Manette : ,Controller: 
+MANETTE_COURSE,Course,Race
+MANETTE_SENSIBILITE,Sensibilité,Sensitivity
+MANETTE_ZONE,Zone morte du stick,Stick dead zone
+MANETTE_SEUIL,Seuil des gâchettes,Trigger threshold
+MANETTE_DEFAUT,Commandes manette par défaut,Default controller controls
+MANETTE_APPUIE,Appuie sur un bouton…,Press a button…
+MANETTE_BRANCHE,Branche la manette…,Connect the controller…
+NOTES_TITRE,Patch notes,Patch notes
+NOTES_AUCUNE,Aucune note de version.,No patch notes.
+REMERC_TITRE,Remerciements,Credits
+REMERC_ROLE_DEV,Créateur & Développeur,Creator & Developer
+REMERC_ROLE_COMPO,Compositeur,Composer
+REMERC_ROLE_UX,UX/UI Designer,UX/UI Designer
+REMERC_MERCI,"GoofyTrack est construit sur PolyTrack, de Kodub (kodub.com). Merci à tous les joueurs !","GoofyTrack is built on PolyTrack, by Kodub (kodub.com). Thanks to every player!"
+REMERC_POLICES,"Polices : Barlow et Barlow Condensed © The Barlow Project Authors, licence SIL Open Font 1.1.","Fonts: Barlow and Barlow Condensed © The Barlow Project Authors, SIL Open Font License 1.1."
+MANETTE_TOAST_ON,Manette connectée : ,Controller connected: 
+MANETTE_TOAST_OFF,Manette déconnectée,Controller disconnected

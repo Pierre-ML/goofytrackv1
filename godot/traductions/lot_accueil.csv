@@ -1,2 +1,64 @@
 keys,fr,en
-LOT_ACCUEIL,Lot accueil,Lot accueil
+ACC_SPLASH_PRESENTE,Présente,Presents
+ACC_VERSION,Version {v},Version {v}
+ACC_MULTIJOUEUR,Multijoueur,Multiplayer
+ACC_GARAGE,Garage,Garage
+ACC_BOUTIQUE,Boutique,Shop
+ACC_MARCHE,Marché,Market
+ACC_EDITEUR,Éditeur,Editor
+ACC_AMIS_EN_LIGNE,Amis en ligne,Friends online
+ACC_AMIS_HORS_LIGNE,"Hors ligne : les amis arrivent avec le compte GoofyTrack.","Offline: friends come with the GoofyTrack account."
+ACC_TOUS_MES_AMIS,Tous mes amis,All my friends
+ACC_TOURNOI,Tournoi en cours,Tournament on
+ACC_TOURNOI_HORS_LIGNE,"Hors ligne : les tournois arrivent avec le serveur.","Offline: tournaments come with the server."
+ACC_VOIR_TOURNOIS,Voir les tournois,See the tournaments
+ACC_SE_CONNECTER,Se connecter,Log in
+ACC_CLASSEMENTS,Classements,Rankings
+ACC_AMIS,Amis,Friends
+ACC_PARAMETRES,Paramètres,Settings
+ACC_AMBIANCE,Ambiance,Ambience
+ACC_AMBIANCE_JOUR,Jour,Day
+ACC_AMBIANCE_DOREE,Heure dorée,Golden hour
+ACC_AMBIANCE_CREPUSCULE,Crépuscule,Dusk
+ACC_AMBIANCE_COUVERT,Couvert,Overcast
+ACC_PLEIN_ECRAN,Plein écran,Full screen
+ACC_PATCH_NOTES,Patch notes,Patch notes
+ACC_REMERCIEMENTS,Remerciements,Credits
+ACC_BIENTOT,Bientôt,Coming soon
+PISTES_ONGLET_OFFICIELLES,Pistes officielles,Official tracks
+PISTES_ONGLET_PERSO,Pistes personnalisées,Custom tracks
+PISTES_ONGLET_TOURNOIS,Tournois spéciaux,Special tournaments
+PISTES_RECHERCHE,Rechercher par piste ou auteur…,Search by track or author…
+PISTES_SEMAINE,Piste de la semaine,Track of the week
+PISTES_SEMAINE_HORS_LIGNE,"Hors ligne : la piste de la semaine vient du serveur.","Offline: the track of the week comes from the server."
+PISTES_PERSO_VIDE,"Tes pistes créées avec l'éditeur apparaîtront ici (bientôt).","The tracks you make with the editor will appear here (coming soon)."
+PISTES_TOURNOIS_HORS_LIGNE,"Les tournois spéciaux viennent du serveur : bientôt.","Special tournaments come from the server: coming soon."
+PISTES_CIRCUITS,Circuits,Circuits
+PISTES_ETE,Été,Summer
+PISTES_HIVER,Hiver,Winter
+PISTES_DESERT,Désert,Desert
+PISTES_AUCUN_RESULTAT,Aucune piste ne correspond.,No track matches.
+PISTES_PAS_DE_RECORD,Pas de record,No record
+PAGE_CIRCUIT_GOOFYTRACK,Circuit GoofyTrack,GoofyTrack circuit
+PAGE_LONGUEUR,Longueur,Length
+PAGE_TON_RECORD,Ton record,Your record
+PAGE_MEILLEUR_TEMPS,Meilleur temps,Best time
+PAGE_AUTEUR,Auteur,Author
+PAGE_FANTOME_INFO,"Ton record est rejoué en fantôme à chaque course. Regarde ton chrono pour revoir ton meilleur tour.","Your record is replayed as a ghost in every run. Watch your time to see your best lap again."
+PAGE_ENDURANCE,Endurance,Endurance
+PAGE_REGARDER_CHRONO,Regarder mon chrono,Watch my time
+PAGE_REVOIR_DERNIERE,Dernière course,Last run
+PAGE_CLASSEMENT,Classement,Leaderboard
+PAGE_MONDIAL,Mondial,World
+PAGE_AMIS,Amis,Friends
+PAGE_MOI,Moi,Me
+PAGE_CLASSEMENT_CHARGEMENT,Chargement du classement…,Loading the leaderboard…
+PAGE_AMIS_CONNEXION,"Le classement des amis demande un compte GoofyTrack : bientôt.","The friends leaderboard needs a GoofyTrack account: coming soon."
+PAGE_JOUEURS,{n} joueurs,{n} players
+PAGE_CLASSEMENT_VIDE,"Aucun temps pour l'instant : sois le premier !","No time yet: be the first!"
+PAGE_CLASSEMENT_SANS_IDENTIFIANT,"Le classement en ligne n'est pas encore relié pour les pistes officielles (leur identifiant de piste vient du jeu d'origine). Ton record local est dans l'onglet Moi.","The online leaderboard is not linked yet for the official tracks (their track id comes from the original game). Your local record is in the Me tab."
+PAGE_CLASSEMENT_HORS_LIGNE,"Hors ligne : le classement n'est pas disponible. Ton record local est dans l'onglet Moi.","Offline: the leaderboard is not available. Your local record is in the Me tab."
+PAGE_MON_RECORD,Mon record,My record
+PAGE_DERNIERE_COURSE,Dernière course,Last run
+PAGE_AUCUN_RECORD,"Pas encore de record sur cette piste : lance une course.","No record on this track yet: start a run."
+PAGE_MANETTE,Manette,Pad

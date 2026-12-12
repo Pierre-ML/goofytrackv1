@@ -44,3 +44,22 @@ static func noter_secteur(cle: String, i: int, duree_pas: int) -> void:
 static func meilleur_secteur(cle: String, i: int) -> int:
 	var meilleurs: Array = meilleurs_secteurs.get(cle, [])
 	return meilleurs[i] if i < meilleurs.size() else -1
+
+
+# Le secteur i d'une course finie (ou en cours) comparé à la référence : {fond, encre, texte}. `cumul` et `ref` sont les
+# temps cumulés (Chrono.cumuls) ; `course` : vrai si c'est une vraie course (le violet n'existe qu'en course).
+static func classer(cle: String, i: int, cumul: PackedInt32Array, ref: PackedInt32Array, course: bool) -> Dictionary:
+	var texte := "S%d" % (i + 1)
+	if i >= cumul.size():
+		return {"fond": Color(1, 1, 1, 0.08), "encre": Color(0.953, 0.961, 0.973, 0.62), "texte": texte}
+	var d := duree(cumul, i)
+	if i >= ref.size():
+		return {"fond": Color(1, 1, 1, 0.16), "encre": Color("#f3f5f8"), "texte": "%s %s" % [texte, formater(d).trim_prefix("0:")]}
+	var diff := d - duree(ref, i)
+	var meilleur := meilleur_secteur(cle, i)
+	var ecart_texte := "%s %s" % [texte, ecart(diff).replace("-", "−")]
+	if course and diff <= 0 and meilleur >= 0 and d <= meilleur:
+		return {"fond": Color("#9b5cff"), "encre": Color.WHITE, "texte": ecart_texte}
+	if diff <= 0:
+		return {"fond": Color("#2bb673"), "encre": Color("#0a0c11"), "texte": ecart_texte}
+	return {"fond": Color("#f7c21a"), "encre": Color("#0a0c11"), "texte": ecart_texte}

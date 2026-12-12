@@ -122,7 +122,7 @@ window/size/viewport_height=720
 [internationalization]
 
 locale/fallback="fr"
-locale/translations=PackedStringArray("res://traductions/textes.fr.translation", "res://traductions/textes.en.translation")
+locale/translations=PackedStringArray("res://traductions/textes.fr.translation", "res://traductions/textes.en.translation", "res://traductions/lot_course.fr.translation", "res://traductions/lot_course.en.translation", "res://traductions/lot_accueil.fr.translation", "res://traductions/lot_accueil.en.translation", "res://traductions/lot_parametres.fr.translation", "res://traductions/lot_parametres.en.translation", "res://traductions/lot_garage.fr.translation", "res://traductions/lot_garage.en.translation")
 
 [physics]
 

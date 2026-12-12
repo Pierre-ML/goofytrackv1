@@ -1,0 +1,19 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://dtjjrgwvtr80t"
+
+[deps]
+
+files=["res://traductions/lot_course.fr.translation", "res://traductions/lot_course.en.translation"]
+
+source_file="res://traductions/lot_course.csv"
+dest_files=["res://traductions/lot_course.fr.translation", "res://traductions/lot_course.en.translation"]
+
+[params]
+
+compress=1
+delimiter=0
+unescape_keys=false
+unescape_translations=true

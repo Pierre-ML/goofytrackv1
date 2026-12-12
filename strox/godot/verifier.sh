@@ -43,3 +43,6 @@ echo "== Test dans Godot : replays (rejeu identique au pas près, état final co
 
 echo "== Test dans Godot : systèmes du mod (sable, boîte de vitesses, endurance, collisions entre voitures)"
 "$GODOT" --headless --path godot -s res://tests/systemes.gd -- "$RACINE/target/pilote-strox"
+
+echo "== Test dans Godot : socle d'interface (traductions, pile d'écrans, focus, modale, onglets)"
+"$GODOT" --headless --path godot -s res://tests/ui.gd

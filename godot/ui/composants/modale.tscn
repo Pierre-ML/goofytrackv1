@@ -1,0 +1,67 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://ui/composants/modale.gd" id="1"]
+[ext_resource type="Script" path="res://ui/composants/bouton.gd" id="2"]
+
+[node name="Modale" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1")
+
+[node name="Voile" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.016, 0.02, 0.031, 0.62)
+
+[node name="Centre" type="CenterContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Carte" type="PanelContainer" parent="Centre"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(560, 0)
+layout_mode = 2
+theme_type_variation = &"Modale"
+
+[node name="Colonne" type="VBoxContainer" parent="Centre/Carte"]
+layout_mode = 2
+theme_override_constants/separation = 18
+
+[node name="Message" type="Label" parent="Centre/Carte/Colonne"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(500, 0)
+layout_mode = 2
+theme_type_variation = &"Message"
+horizontal_alignment = 1
+vertical_alignment = 1
+autowrap_mode = 3
+
+[node name="Boutons" type="HBoxContainer" parent="Centre/Carte/Colonne"]
+layout_mode = 2
+theme_override_constants/separation = 12
+alignment = 2
+
+[node name="Non" type="Button" parent="Centre/Carte/Colonne/Boutons"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(150, 0)
+layout_mode = 2
+script = ExtResource("2")
+
+[node name="Oui" type="Button" parent="Centre/Carte/Colonne/Boutons"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(150, 0)
+layout_mode = 2
+script = ExtResource("2")
+variante = 1

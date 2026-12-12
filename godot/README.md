@@ -90,3 +90,80 @@ Interface de test (avant l'interface V3.0). Les calculs sont dans Strox (`strox/
 Test sans affichage : `godot --headless --path godot -s res://tests/systemes.gd -- target/pilote-strox` (appelé par `strox/godot/verifier.sh`) : (a) sur forest, un parcours (pilote automatique, sinon tout droit puis braquage) mène dans le sable, `surface()` vaut « sable », puis rejeu identique (`etat_octets`) ; (b) sur spa, 10 s à fond : le rapport monte de 1 à 4 au moins, les voyants varient ; (c) l'endurance fait baisser le carburant et user les pneus ; (d) deux simulations, chacune obstacle de l'autre, se percutent (`contacts() > 0`), deux exécutions identiques donnent le même état.
 
 Captures : `GOOFY_CIRCUIT=spa GOOFY_CAPTURE=1 godot --path godot res://scenes/circuit.tscn --write-movie <dossier>/c.png --fixed-fps 60 --quit-after 112` ; en endurance, `GOOFY_ENDURANCE=1` (variable d'environnement de `circuit.gd`) a le même effet que la case du menu.
+
+## Interface (étape 6, socle)
+
+Le socle de l'interface V3.0 (thème, composants, navigation, traductions) est dans `ui/` ; il reproduit `game/mod/apex-theme.css` sans rien importer de `game/base/`. Les écrans eux-mêmes viennent ensuite. Écran d'essai : `godot --path godot res://scenes/essai_ui.tscn` (chaque composant et chaque variante, clavier et manette, bascule FR / EN).
+
+### Fichiers
+
+| Dossier ou fichier | Rôle |
+|---|---|
+| `ui/couleurs.gd` | `class_name Couleurs` : constantes des variables `--apx-*` (`ENCRE_850`, `TEXTE`, `ACCENT`, `LIGNE`, `BOUTON_FOND`...), rayons (`RAYON_MD`...) et tailles de texte. |
+| `ui/theme.tres` | Thème du projet (`gui/theme/custom`). Généré, ne pas le modifier à la main. |
+| `ui/outils/generer_theme.gd` | Générateur du thème : `godot --headless --path godot --script res://ui/outils/generer_theme.gd` (après un import du projet). |
+| `ui/polices/` | Barlow (400, 500, 600, 700) et Barlow Condensed (600, 700), sous-ensemble latin en woff2, licence SIL OFL (`OFL.txt`). |
+| `ui/icones/` | Icônes du mod (`back`, `play`, `gear`, `trophy`, `close`...), logo, interrupteur, case, curseur. |
+| `ui/composants/` | Composants (scène `.tscn` + script `.gd`), voir plus bas. |
+| `ui/ecrans.gd`, `ui/peripherique.gd`, `ui/langue.gd` | Les trois autoloads (`Ecrans`, `Peripherique`, `Langue`). |
+| `traductions/textes.csv` | Tous les textes de l'interface (colonnes `keys,fr,en`). |
+| `tests/ui.gd` | Test sans affichage du socle : `godot --headless --path godot -s res://tests/ui.gd`. |
+
+### Thème
+
+Appliqué à tout le projet. Les couleurs viennent de `couleurs.gd` ; les polices : Barlow pour le texte, Barlow Condensed Bold pour les titres, boutons et chiffres (lettres espacées comme le CSS). Un nœud prend une variante avec sa propriété `theme_type_variation` :
+
+- `Button` : secondaire par défaut ; `BoutonPrincipal` (rouge), `BoutonDanger`, `BoutonIcone` (carré 48 px), `BoutonTexte` (pilule), `BoutonBascule` (blanc quand il est enfoncé), `BoutonOnglet`, `BoutonSegment`, `BoutonNavigation`, `BoutonRangee`. Le plus simple est `BoutonGoofy` (ci-dessous), qui les pose seul.
+- `PanelContainer` : `Carte`, `CarteVerre`, `Modale`, `PanneauColonne`, `BarreHaut`, `BarreOnglets`, `CadreSegment`, `Encart`, `Toast`, `ToastBon`, `ToastAlerte`, `ToastMauvais`, `AideTouches`, `Touche`.
+- `Label` : `TitreEcran`, `TitreSection` (filet rouge), `SurTitre`, `Valeur`, `ChiffreGrand`, `Message`, `Secondaire`, `Discret`, `Accent`, `Bon`, `Mauvais`, `Alerte`, `Or`, `Meilleur`, `RecordPerso`, `Lent`. Mettre `uppercase = true` pour les capitales du CSS.
+- Sans variante : `LineEdit`, `TextEdit`, `CheckButton` (interrupteur), `CheckBox`, `HSlider`, `VSlider`, barres de défilement, `ProgressBar`, séparateurs, infobulles, `PopupMenu`, `OptionButton`, `TabBar`, `TabContainer`.
+- Le focus (clavier, manette) est un trait rouge de 2 px autour de l'élément, comme `.apx-pad-focus` du mod.
+
+Pour changer une couleur ou un style : modifier `couleurs.gd` ou `generer_theme.gd`, relancer le générateur.
+
+### Composants (`ui/composants/`)
+
+| Composant | Utilisation |
+|---|---|
+| `BoutonGoofy` (`bouton.gd`, `bouton_icone.tscn`) | `cle` (clé de traduction, capitales automatiques), `variante` (`SECONDAIRE`, `PRINCIPAL`, `DANGER`, `ICONE`, `TEXTE`, `BASCULE`, `ONGLET`, `SEGMENT`, `NAVIGATION`), `icone_nom` (fichier de `ui/icones/` sans `.svg`), `info_cle` (infobulle). Signal `pressed`. |
+| `BarreHaut` (`barre_haut.tscn`) | Retour, repère rouge, titre, actions à droite, solde de pièces : `titre_cle`, `retour_visible`, `retour_auto` (appelle `Ecrans.retour()`), `solde_visible`, `solde` ; `actions()` donne le conteneur des boutons de droite ; signal `retour_demande`. |
+| `Carte` (`carte.tscn`) | Panneau : `titre_cle`, `style` (`CARTE`, `VERRE`, `MODALE`, `COLONNE`, `ENCART`). Les enfants posés dans la carte vont dans sa colonne ; `ajouter(noeud)`, `contenu()`. |
+| `RangeeListe` (`rangee_liste.tscn`) | Ligne cliquable : `icone`, `titre_cle`, `sous_titre_cle`, `valeur`, `chevron` ; signal `pressed`. |
+| `Onglets` (`onglets.tscn`) | `cles`, `style` (`BARRE` soulignée ou `SEGMENT`), `index` ; signal `onglet_change(index)` ; LB / RB et Ctrl+PgUp / PgDn changent d'onglet. |
+| `Modale` (`modale.tscn`) | Par `await Ecrans.confirmer(message, oui, non, danger)`. |
+| `Toast` (`notification.tscn`) | Par `Ecrans.notifier(message, Toast.Type.INFO / BON / ALERTE / MAUVAIS, duree)`. |
+| `Chargement` (`chargement.tscn`) | Cercle, texte et barre : `texte_cle`, `progression` (0 à 1, -1 sans barre). |
+| `AideTouches` (`aide_touches.tscn`) | `entrees` : `["ui_accept:AIDE_VALIDER", "ui_cancel:AIDE_RETOUR", "onglet_precedent/onglet_suivant:AIDE_ONGLET"]` ; affiche les touches du clavier ou les boutons de la manette (A / B ou ✕ / ○), selon le dernier périphérique. |
+
+### Navigation : `Ecrans`
+
+Un écran est une scène dont la racine est un `Control`, avec un script qui peut définir (tout est facultatif) `preparer(donnees)` (avant `_ready`), `au_retour(resultat)`, `gerer_retour() -> bool` (Échap / B ; renvoyer `true` pour garder la main) et `premier_focus() -> Control`.
+
+```gdscript
+Ecrans.ouvrir("res://scenes/ecrans/reglages.tscn", {"onglet": 2})  # empile (fondu court), l'écran du dessous est caché
+Ecrans.retour(resultat)            # dépile ; le focus de l'écran du dessous est retrouvé ; false s'il ne reste qu'un écran
+Ecrans.remplacer("res://scenes/ecrans/piste.tscn", donnees)
+Ecrans.chemin_accueil = "res://scenes/ecrans/accueil.tscn"; Ecrans.revenir_a_l_accueil()
+if await Ecrans.confirmer("QUITTER_QUESTION", "QUITTER", "ANNULER", true): get_tree().quit()
+Ecrans.notifier("RECORD_BATTU", Toast.Type.BON)
+```
+
+Échap et B / ○ = `ui_cancel` = retour (les actions `ui_accept` et `ui_cancel` ont leur bouton de manette dans `project.godot`, Godot 4.7 ne les met pas par défaut ; `onglet_precedent` / `onglet_suivant` = LB / RB). Le premier élément focalisable de l'écran prend le focus à l'ouverture (sauf si le dernier geste était à la souris) ; une fenêtre modale garde le focus en son sein. Un écran lancé directement (`godot res://scenes/essai_ui.tscn`) se fait ouvrir par `Ecrans` pour avoir la pile.
+
+Créer un écran : une scène `Control` ; une `BarreHaut` (titre), du contenu dans des `Carte`, une `AideTouches` en bas ; son script lit `donnees` dans `preparer`. Tous les textes visibles passent par une clé (propriétés `cle`, `titre_cle`..., ou `tr("CLE")`).
+
+### Périphérique : `Peripherique`
+
+`Peripherique.mode` (`Mode.CLAVIER_SOURIS` ou `Mode.MANETTE`), `est_manette()`, `est_playstation()`, `texte_touche(action)`, `souris_en_dernier`, signal `peripherique_change(mode)`. À la manette, le curseur est caché et le focus visible ; à la souris, un bouton cliqué ne garde pas son anneau. Comme `game/mod/apex-gamepad.js`.
+
+### Traductions : `Langue`
+
+`traductions/textes.csv` : une clé en `MAJUSCULES_SNAKE` par ligne, colonnes `keys,fr,en` ; Godot l'importe en `textes.fr.translation` et `textes.en.translation`, listés dans `project.godot` (`internationalization/locale/translations`), français par défaut et en repli. Ajouter un texte : une ligne au CSV, puis `godot --headless --path godot --import` (ou ouvrir l'éditeur). `Langue.courante()`, `Langue.changer("en")` (mémorisé dans `user://parametres.cfg`, section `[interface]`, clé `langue`), signal `langue_changee`. Les `Label`, `Button` (hors `BoutonGoofy`)... se retraduisent seuls ; les composants qui fabriquent leur texte (capitales) écoutent `NOTIFICATION_TRANSLATION_CHANGED`.
+
+### Captures de l'écran d'essai
+
+```
+GOOFY_CAPTURE_UI=1 GOOFY_LANGUE=en GOOFY_PAD=1 GOOFY_ECHELLE=0.6667 godot --path godot res://scenes/essai_ui.tscn --write-movie <dossier>/c.png --fixed-fps 30 --quit-after 50
+```
+
+`GOOFY_LANGUE=fr|en` (sans mémoriser), `GOOFY_PAD=1` simule la manette, `GOOFY_MODALE=1` ouvre la confirmation, `GOOFY_ECHELLE=0.6667` réduit l'interface pour tout voir sur une image de 1280 x 720.

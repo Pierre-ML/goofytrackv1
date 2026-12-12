@@ -1,0 +1,76 @@
+keys,fr,en
+RETOUR,Retour,Back
+FERMER,Fermer,Close
+OK,OK,OK
+OUI,Oui,Yes
+NON,Non,No
+CONFIRMER,Confirmer,Confirm
+ANNULER,Annuler,Cancel
+APPLIQUER,Appliquer,Apply
+REINITIALISER,Réinitialiser,Reset
+JOUER,Jouer,Play
+REGLAGES,Réglages,Settings
+QUITTER,Quitter,Quit
+CHARGEMENT,Chargement,Loading
+AIDE_VALIDER,Valider,Select
+AIDE_RETOUR,Retour,Back
+AIDE_ONGLET,Onglet,Tab
+AIDE_NAVIGUER,Naviguer,Move
+TOUCHE_ECHAP,Échap,Esc
+TOUCHE_ENTREE,Entrée,Enter
+TOUCHE_ESPACE,Espace,Space
+LANGUE,Langue,Language
+LANGUE_FR,Français,Français
+LANGUE_EN,English,English
+ESSAI_TITRE,Essai de l'interface,Interface test
+ESSAI_SECTION_BOUTONS,Boutons,Buttons
+ESSAI_SECTION_CARTES,Cartes et listes,Cards and lists
+ESSAI_SECTION_ONGLETS,Onglets,Tabs
+ESSAI_SECTION_CHAMPS,Champs et réglages,Fields and settings
+ESSAI_SECTION_RETOURS,Retours à l'utilisateur,Feedback
+ESSAI_SECTION_TEXTES,Textes,Text
+ESSAI_BOUTON_SECONDAIRE,Secondaire,Secondary
+ESSAI_BOUTON_PRINCIPAL,Principal,Primary
+ESSAI_BOUTON_DANGER,Danger,Danger
+ESSAI_BOUTON_TEXTE,Texte,Text
+ESSAI_BOUTON_DESACTIVE,Désactivé,Disabled
+ESSAI_BOUTON_SELECTIONNE,Sélectionné,Selected
+ESSAI_BOUTON_ICONE,Avec icône,With icon
+ESSAI_CARTE_TITRE,Carte,Card
+ESSAI_CARTE_TEXTE,Un panneau sombre aux bords fins : le contenu se place à l'intérieur.,A dark panel with hairline borders: the content goes inside.
+ESSAI_RANGEE_1,Pistes officielles,Official tracks
+ESSAI_RANGEE_1_SOUS,17 circuits,17 circuits
+ESSAI_RANGEE_2,Garage,Garage
+ESSAI_RANGEE_2_SOUS,Pièces et livrées,Parts and liveries
+ESSAI_RANGEE_3,Multijoueur,Multiplayer
+ESSAI_RANGEE_3_SOUS,Bientôt,Coming soon
+ESSAI_ONGLET_1,Pièces,Parts
+ESSAI_ONGLET_2,Couleurs,Colours
+ESSAI_ONGLET_3,Autocollants,Stickers
+ESSAI_SEGMENT_1,Course,Race
+ESSAI_SEGMENT_2,Contre-la-montre,Time trial
+ESSAI_SEGMENT_3,Endurance,Endurance
+ESSAI_CHAMP_NOM,Nom du pilote,Driver name
+ESSAI_INTERRUPTEUR,Rétroviseurs,Mirrors
+ESSAI_CASE,Afficher le fantôme,Show ghost
+ESSAI_CURSEUR,Volume,Volume
+ESSAI_SOUS_TITRE,Sous-titre en capitales espacées,Spaced capitals subtitle
+ESSAI_TEXTE_COURANT,Le texte courant utilise Barlow ; les titres et les chiffres Barlow Condensed.,Running text uses Barlow; titles and figures use Barlow Condensed.
+ESSAI_TEMPS_MEILLEUR,Meilleur tour,Best lap
+ESSAI_TEMPS_PERSO,Record personnel,Personal best
+ESSAI_TEMPS_LENT,Plus lent,Slower
+ESSAI_INFOBULLE,Survole-moi pour voir l'infobulle.,Hover me to see the tooltip.
+ESSAI_INFOBULLE_TEXTE,Une infobulle sur fond de verre sombre.,A tooltip on dark glass.
+ESSAI_OUVRIR_ECRAN,Ouvrir un écran,Open a screen
+ESSAI_ECRAN_SUIVANT,Écran empilé,Stacked screen
+ESSAI_ECRAN_SUIVANT_TEXTE,"Échap ou B revient à l'écran précédent ; le focus y est retrouvé.","Esc or B goes back to the previous screen; its focus is restored."
+ESSAI_CONFIRMER,Ouvrir la confirmation,Open the confirmation
+ESSAI_CONFIRMER_QUESTION,Quitter la course en cours ?,Leave the current race?
+ESSAI_CONFIRMER_RESULTAT_OUI,Confirmé,Confirmed
+ESSAI_CONFIRMER_RESULTAT_NON,Annulé,Cancelled
+ESSAI_NOTIF_INFO,Information enregistrée,Information saved
+ESSAI_NOTIF_BON,Record battu,New record
+ESSAI_NOTIF_ALERTE,Connexion lente,Slow connection
+ESSAI_NOTIF_MAUVAIS,Impossible de se connecter,Could not connect
+ESSAI_CHARGEMENT,Chargement de la piste,Loading the track
+ESSAI_SOLDE,Solde,Balance

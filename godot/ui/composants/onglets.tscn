@@ -1,0 +1,11 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://ui/composants/onglets.gd" id="1"]
+
+[node name="Onglets" type="PanelContainer"]
+theme_type_variation = &"BarreOnglets"
+script = ExtResource("1")
+
+[node name="Ligne" type="HBoxContainer" parent="."]
+layout_mode = 2
+theme_override_constants/separation = 0

@@ -1,0 +1,8 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://ui/composants/bouton.gd" id="1"]
+
+[node name="BoutonIcone" type="Button"]
+script = ExtResource("1")
+cle = "JOUER"
+icone_nom = "play"

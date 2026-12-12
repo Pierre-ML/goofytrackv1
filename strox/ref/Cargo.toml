@@ -10,6 +10,8 @@ publish = false
 [dependencies]
 # pièces standard de PolyTrack refaites pour Godot (Killer Loop), pour le convertisseur pistes-godot
 goofy-pieces = { path = "../../crates/goofy-pieces" }
+# les données de sable des routes des circuits du mod (les mêmes que celles d'apex-sand.js), pour le convertisseur
+goofy-circuits = { path = "../../crates/goofy-circuits" }
 anyhow = "1"
 polysim = { path = "vendor/polysim" }
 flate2 = { version = "1", default-features = false, features = ["zlib-rs"] }

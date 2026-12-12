@@ -32,8 +32,9 @@ fn ecrire(sortie: &Path, cle: &str, piste: &PisteFichier) -> Result<PathBuf> {
         bail!("{} : la relecture du fichier diffère de la piste écrite", chemin.display());
     }
     let triangles: usize = piste.types.iter().map(|t| t.triangles.len()).sum();
+    let avec_sable = piste.types.iter().filter(|t| t.sable.is_some()).count();
     println!(
-        "{cle} : {} types, {triangles} triangles, {} pièces, {:.2} Mo ({})",
+        "{cle} : {} types ({avec_sable} avec sable), {triangles} triangles, {} pièces, {:.2} Mo ({})",
         piste.types.len(),
         piste.pieces.len(),
         octets.len() as f64 / 1_048_576.0,

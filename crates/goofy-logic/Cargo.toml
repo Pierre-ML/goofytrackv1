@@ -1,9 +1,14 @@
 [package]
 name = "goofy-logic"
 version = "0.1.0"
-description = "The mod's calculation logic (collisions, sand, endurance, gearbox, scenery geometry) compiled to WebAssembly"
+description = "The mod's calculation logic (collisions, sand, endurance, gearbox, scenery geometry) compiled to WebAssembly, and used natively by Godot"
 edition = "2021"
 publish = false
 
 [lib]
 crate-type = ["cdylib", "rlib"]
+
+# En natif seulement : les fonctions mathématiques de V8 refaites (src/v8.rs) s'appuient sur `exp`, `atan` et `scalbn` de
+# fdlibm. Le wasm du jeu, lui, appelle le `Math.*` du moteur et n'a pas cette dépendance.
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+libm = "0.2"

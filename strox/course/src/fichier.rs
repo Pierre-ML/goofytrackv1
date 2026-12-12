@@ -7,7 +7,7 @@
 //! départ, maillage d'affichage) et les pièces posées, de quoi construire la piste de Strox sans le code
 //! d'export de PolyTrack ni les pièces d'origine. Voir [`crate::SimulationCourse::depuis_fichier`].
 //!
-//! # Format (version 2, petit-boutiste)
+//! # Format (version 3, petit-boutiste)
 //!
 //! ```text
 //! "GTPISTE" (7 octets) · version u16
@@ -18,12 +18,16 @@
 //!     [détecteur : genre i32, centre 3 x f32, taille 3 x f32]
 //!     [décalage de départ : 3 x f32]
 //!     affichage : chaîne · nombre de triangles u32 · 9 x f32 par triangle
+//!     sable (version 3)           : présence u8, puis [fine, sable, demi : chacun nombre u32 + f64 ; bord : présence u8, puis nombre u32 + f64]
 //! nombre de pièces u32, puis pour chaque pièce :
 //!     id u32 · x i32 · y i32 · z i32 · axe u8 · rotation u8 · présence de l'ordre u8 · ordre u32
 //! sol : présence u8, puis [y f32, frottement f32, marge f32]
 //! ```
 //!
-//! La version 1 (sans environnement) est toujours lue : son environnement est alors "".
+//! Le sable (version 3) : les tableaux que le jeu donne à `sand_add_part` pour les routes des circuits du mod
+//! (bacs à gravier et herbe, `game/mod/apex-sand.js`), des f64 écrits tels quels (leurs 8 octets).
+//!
+//! Les versions 1 (sans environnement) et 2 (sans sable) sont toujours lues : l'environnement est alors "" et le sable `None`.
 //!
 //! Il n'y a pas de montagne : elle n'est pas reprise (le terrain autour de la piste est celui de Godot).
 //!
@@ -46,7 +50,7 @@ use crate::{Course, Detecteur, DetecteurPose, ORIENTATIONS, PiecePosee, Simulati
 /// Début de tout fichier de piste.
 pub const MAGIE: &[u8; 7] = b"GTPISTE";
 /// Version du format écrite par [`ecrire`] et lue par [`lire`].
-pub const VERSION: u16 = 2;
+pub const VERSION: u16 = 3;
 
 /// Un type de pièce : sa géométrie de collision et ce qui en fait un départ, un point de passage ou une arrivée.
 #[derive(Clone, Debug, PartialEq)]
@@ -62,6 +66,22 @@ pub struct TypePiece {
     pub depart: Option<[f32; 3]>,
     /// Maillage d'affichage, relatif à `res://assets/` (ex. `circuits/spa/spa.glb#SpaRoad`).
     pub affichage: String,
+    /// Le sable de la route (circuits du mod qui ont des bacs à gravier ou de l'herbe) : `None` pour les autres.
+    pub sable: Option<DonneesSable>,
+}
+
+/// Les tableaux que le jeu donne à `sand_add_part` (`game/mod/apex-sand.js`, `crates/goofy-logic/src/sand.rs`)
+/// pour une route de circuit : dans le repère du circuit (mètres, ligne de départ à l'origine).
+#[derive(Clone, Debug, PartialEq)]
+pub struct DonneesSable {
+    /// `x, z, hauteur` de chaque point de la ligne fine, à la suite (3 par point).
+    pub fine: Vec<f64>,
+    /// `indice, gauche, droite` de chaque bac, à la suite (`[[indice, gauche, droite], ...]` aplati).
+    pub sable: Vec<f64>,
+    /// `gauche, droite` : demi-largeurs de la route à chaque point (2 par point).
+    pub demi: Vec<f64>,
+    /// `gauche, droite` : faces des barrières à chaque point (2 par point), s'il y en a.
+    pub bord: Option<Vec<f64>>,
 }
 
 /// Une pièce posée : tuile (déjà décalée du minimum de la piste), orientation et ordre.
@@ -120,16 +140,31 @@ fn flottants(sortie: &mut Vec<u8>, valeurs: &[f32]) {
     }
 }
 
+/// Un tableau de f64 : nombre u32, puis les valeurs (leurs bits).
+fn doubles(sortie: &mut Vec<u8>, valeurs: &[f64]) {
+    sortie.extend_from_slice(&(valeurs.len() as u32).to_le_bytes());
+    for v in valeurs {
+        sortie.extend_from_slice(&v.to_le_bytes());
+    }
+}
+
 /// Le fichier de `piste`, au format décrit dans le module.
 pub fn ecrire(piste: &PisteFichier) -> Vec<u8> {
+    ecrire_en(piste, VERSION)
+}
+
+/// Le fichier de `piste` dans une version du format (1 à [`VERSION`]) : ce que la version n'a pas est omis.
+fn ecrire_en(piste: &PisteFichier, version: u16) -> Vec<u8> {
     let triangles: usize = piste.types.iter().map(|t| t.triangles.len()).sum();
     let mut o = Vec::with_capacity(64 + triangles * 36 + piste.pieces.len() * 23);
     o.extend_from_slice(MAGIE);
-    o.extend_from_slice(&VERSION.to_le_bytes());
+    o.extend_from_slice(&version.to_le_bytes());
     chaine(&mut o, &piste.nom);
     chaine(&mut o, &piste.cle);
     chaine(&mut o, &piste.auteur);
-    chaine(&mut o, &piste.environnement);
+    if version >= 2 {
+        chaine(&mut o, &piste.environnement);
+    }
     o.extend_from_slice(&(piste.types.len() as u32).to_le_bytes());
     for t in &piste.types {
         o.extend_from_slice(&t.id.to_le_bytes());
@@ -149,6 +184,25 @@ pub fn ecrire(piste: &PisteFichier) -> Vec<u8> {
             for s in tri {
                 flottants(&mut o, s);
             }
+        }
+        if version < 3 {
+            continue;
+        }
+        match &t.sable {
+            Some(s) => {
+                o.push(1);
+                doubles(&mut o, &s.fine);
+                doubles(&mut o, &s.sable);
+                doubles(&mut o, &s.demi);
+                match &s.bord {
+                    Some(b) => {
+                        o.push(1);
+                        doubles(&mut o, b);
+                    }
+                    None => o.push(0),
+                }
+            }
+            None => o.push(0),
         }
     }
     o.extend_from_slice(&(piste.pieces.len() as u32).to_le_bytes());
@@ -208,6 +262,15 @@ impl<'a> Lecteur<'a> {
         Ok(f32::from_le_bytes(self.prendre(4)?.try_into().unwrap()))
     }
 
+    fn f64(&mut self) -> Result<f64, String> {
+        Ok(f64::from_le_bytes(self.prendre(8)?.try_into().unwrap()))
+    }
+
+    fn doubles(&mut self) -> Result<Vec<f64>, String> {
+        let n = self.nombre(8)?;
+        (0..n).map(|_| self.f64()).collect()
+    }
+
     fn vec3(&mut self) -> Result<[f32; 3], String> {
         Ok([self.f32()?, self.f32()?, self.f32()?])
     }
@@ -227,6 +290,23 @@ impl<'a> Lecteur<'a> {
     }
 }
 
+/// Le sable d'un type de pièce (version 3).
+fn lire_sable(r: &mut Lecteur, id: u32) -> Result<Option<DonneesSable>, String> {
+    match r.u8()? {
+        0 => Ok(None),
+        1 => {
+            let (fine, sable, demi) = (r.doubles()?, r.doubles()?, r.doubles()?);
+            let bord = match r.u8()? {
+                0 => None,
+                1 => Some(r.doubles()?),
+                n => return Err(format!("type de pièce {id} : présence {n} du bord de sable inconnue")),
+            };
+            Ok(Some(DonneesSable { fine, sable, demi, bord }))
+        }
+        n => Err(format!("type de pièce {id} : présence {n} du sable inconnue")),
+    }
+}
+
 /// Lit un fichier de piste. Les erreurs (magie, version, fichier tronqué) sont décrites en français.
 pub fn lire(octets: &[u8]) -> Result<PisteFichier, String> {
     let mut r = Lecteur { octets, au: 0 };
@@ -234,7 +314,7 @@ pub fn lire(octets: &[u8]) -> Result<PisteFichier, String> {
         return Err("ce n'est pas un fichier de piste (en-tête GTPISTE absent)".into());
     }
     let version = r.u16()?;
-    if version != VERSION && version != 1 {
+    if !(1..=VERSION).contains(&version) {
         return Err(format!("version {version} du fichier de piste non prise en charge (attendue : {VERSION})"));
     }
     let (nom, cle, auteur) = (r.chaine()?, r.chaine()?, r.chaine()?);
@@ -254,7 +334,8 @@ pub fn lire(octets: &[u8]) -> Result<PisteFichier, String> {
         for _ in 0..r.nombre(36)? {
             triangles.push([r.vec3()?, r.vec3()?, r.vec3()?]);
         }
-        types.push(TypePiece { id, triangles, frottement, marge, detecteur, depart, affichage });
+        let sable = if version >= 3 { lire_sable(&mut r, id)? } else { None };
+        types.push(TypePiece { id, triangles, frottement, marge, detecteur, depart, affichage, sable });
     }
     let mut pieces = Vec::new();
     for _ in 0..r.nombre(23)? {
@@ -362,6 +443,16 @@ mod tests {
     use super::*;
     use strox::Commandes;
 
+    /// Des valeurs qui trahissent un arrondi ou un changement de signe du zéro.
+    fn sable_exemple() -> DonneesSable {
+        DonneesSable {
+            fine: vec![0.0, -0.0, 0.1 + 0.2, 1e-300, -12.345_678_901_234_567, f64::MAX, 5.0, 6.0, 7.5],
+            sable: vec![3.0, 1.5, 2.25, 8.0, -0.5, 4.0],
+            demi: vec![7.5, 7.5, 9.0, 9.0, 1.0 / 3.0, 2.0 / 3.0],
+            bord: Some(vec![8.0, 8.5, 9.0, 9.5, 10.0, 10.5]),
+        }
+    }
+
     fn exemple() -> PisteFichier {
         let dalle = vec![[[-10.0, 0.21, -10.0], [10.0, 0.21, 10.0], [10.0, 0.21, -10.0]], [[-10.0, 0.21, -10.0], [-10.0, 0.21, 10.0], [10.0, 0.21, 10.0]]];
         PisteFichier {
@@ -370,7 +461,7 @@ mod tests {
             auteur: "moi".into(),
             environnement: "hiver".into(),
             types: vec![
-                TypePiece { id: 233, triangles: dalle.clone(), frottement: 1.0, marge: 0.01, detecteur: None, depart: Some([0.0, 0.35, 0.0]), affichage: "circuits/essai/essai.glb#EssaiStart".into() },
+                TypePiece { id: 233, triangles: dalle.clone(), frottement: 1.0, marge: 0.01, detecteur: None, depart: Some([0.0, 0.35, 0.0]), affichage: "circuits/essai/essai.glb#EssaiStart".into(), sable: Some(sable_exemple()) },
                 TypePiece {
                     id: 234,
                     triangles: dalle.clone(),
@@ -379,6 +470,7 @@ mod tests {
                     detecteur: Some(Detecteur { genre: 0, centre: [0.0, 3.5, 0.0], taille: [20.0, 7.0, 1.0] }),
                     depart: None,
                     affichage: String::new(),
+                    sable: None,
                 },
             ],
             pieces: vec![
@@ -400,15 +492,47 @@ mod tests {
         assert_eq!(lire(&ecrire(&sans_sol)).unwrap(), sans_sol);
     }
 
+    /// Les mêmes tableaux, bit à bit (`==` confond 0 et -0).
+    fn memes_bits(a: &[f64], b: &[f64]) -> bool {
+        a.len() == b.len() && a.iter().zip(b).all(|(x, y)| x.to_bits() == y.to_bits())
+    }
+
+    #[test]
+    fn sable_aller_retour_bit_a_bit() {
+        let p = exemple();
+        let lu = lire(&ecrire(&p)).unwrap();
+        let (a, b) = (p.types[0].sable.as_ref().unwrap(), lu.types[0].sable.as_ref().unwrap());
+        assert!(memes_bits(&a.fine, &b.fine) && memes_bits(&a.sable, &b.sable) && memes_bits(&a.demi, &b.demi));
+        assert!(memes_bits(a.bord.as_ref().unwrap(), b.bord.as_ref().unwrap()));
+        assert!(lu.types[1].sable.is_none());
+        // sans barrières, et avec des tableaux vides
+        let mut sans_bord = p.clone();
+        sans_bord.types[0].sable = Some(DonneesSable { bord: None, ..sable_exemple() });
+        assert_eq!(lire(&ecrire(&sans_bord)).unwrap(), sans_bord);
+        sans_bord.types[0].sable = Some(DonneesSable { fine: vec![], sable: vec![], demi: vec![], bord: Some(vec![]) });
+        assert_eq!(lire(&ecrire(&sans_bord)).unwrap(), sans_bord);
+    }
+
     #[test]
     fn lit_la_version_1() {
-        // une version 1 : sans la chaîne d'environnement (2 octets de longueur après l'auteur)
-        let p = PisteFichier { environnement: String::new(), ..exemple() };
-        let mut octets = ecrire(&p);
-        octets[7] = 1;
-        let fin_auteur = 9 + 2 + p.nom.len() + 2 + p.cle.len() + 2 + p.auteur.len();
-        octets.drain(fin_auteur..fin_auteur + 2);
+        // une version 1 : ni environnement ni sable
+        let mut p = exemple();
+        p.environnement = String::new();
+        p.types[0].sable = None;
+        let octets = ecrire_en(&p, 1);
+        assert_eq!(&octets[7..9], &[1, 0]);
         assert_eq!(lire(&octets).unwrap(), p);
+    }
+
+    #[test]
+    fn lit_la_version_2() {
+        // une version 2 : l'environnement, pas de sable (celui du type est omis)
+        let p = exemple();
+        let octets = ecrire_en(&p, 2);
+        assert_eq!(&octets[7..9], &[2, 0]);
+        let mut sans_sable = p.clone();
+        sans_sable.types[0].sable = None;
+        assert_eq!(lire(&octets).unwrap(), sans_sable);
     }
 
     #[test]
@@ -417,7 +541,7 @@ mod tests {
         assert!(lire(b"").is_err());
         assert!(lire(b"AUTRECHOSE").unwrap_err().contains("GTPISTE"));
         let mut v2 = octets.clone();
-        v2[7] = 3;
+        v2[7] = VERSION as u8 + 1;
         assert!(lire(&v2).unwrap_err().contains("version"));
         for n in [8, 20, octets.len() / 2, octets.len() - 1] {
             assert!(lire(&octets[..n]).is_err(), "tronqué à {n}");

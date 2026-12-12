@@ -14,5 +14,6 @@ pub mod osm;
 pub mod paths;
 pub mod pit_lane;
 pub mod road;
+pub mod sand;
 pub mod stunt;
 pub mod trig;

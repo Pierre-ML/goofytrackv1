@@ -1,7 +1,7 @@
 //! Maths with the exact semantics of JavaScript's `Math` (and `|0`).
 //!
 //! On wasm32 the transcendental functions are imported from the host (`Math.*` of V8), so they are bit-identical to the
-//! JavaScript code; elsewhere (native tests) the standard library stands in.
+//! JavaScript code; natively (Godot, tests) they are V8's own algorithms redone in Rust: [`crate::v8`], not the standard library's.
 
 #[cfg(target_arch = "wasm32")]
 #[link(wasm_import_module = "math")]
@@ -25,7 +25,7 @@ extern "C" {
     fn js_hypot4(a: f64, b: f64, c: f64, d: f64) -> f64;
 }
 
-/// `Math.hypot(a, b, c)` on wasm32 (the host's own); `None` elsewhere, where the caller computes it itself.
+/// `Math.hypot(a, b, c)`: the host's own on wasm32, V8's algorithm redone elsewhere.
 pub fn hypot3(a: f64, b: f64, c: f64) -> Option<f64> {
     #[cfg(target_arch = "wasm32")]
     unsafe {
@@ -33,12 +33,11 @@ pub fn hypot3(a: f64, b: f64, c: f64) -> Option<f64> {
     }
     #[cfg(not(target_arch = "wasm32"))]
     {
-        let _ = (a, b, c);
-        None
+        Some(crate::v8::hypot(&[a, b, c]))
     }
 }
 
-/// `Math.hypot(a, b, c, d)` on wasm32 (the host's own); `None` elsewhere, where the caller computes it itself.
+/// `Math.hypot(a, b, c, d)`: the host's own on wasm32, V8's algorithm redone elsewhere.
 pub fn hypot4(a: f64, b: f64, c: f64, d: f64) -> Option<f64> {
     #[cfg(target_arch = "wasm32")]
     unsafe {
@@ -46,8 +45,7 @@ pub fn hypot4(a: f64, b: f64, c: f64, d: f64) -> Option<f64> {
     }
     #[cfg(not(target_arch = "wasm32"))]
     {
-        let _ = (a, b, c, d);
-        None
+        Some(crate::v8::hypot(&[a, b, c, d]))
     }
 }
 
@@ -58,7 +56,7 @@ pub fn hypot(a: f64, b: f64) -> f64 {
         js_hypot(a, b)
     }
     #[cfg(not(target_arch = "wasm32"))]
-    a.hypot(b)
+    crate::v8::hypot(&[a, b])
 }
 
 /// `Math.atan2(y, x)`
@@ -68,7 +66,7 @@ pub fn atan2(y: f64, x: f64) -> f64 {
         js_atan2(y, x)
     }
     #[cfg(not(target_arch = "wasm32"))]
-    y.atan2(x)
+    crate::v8::atan2(y, x)
 }
 
 /// `Math.sin(x)`
@@ -78,7 +76,7 @@ pub fn sin(x: f64) -> f64 {
         js_sin(x)
     }
     #[cfg(not(target_arch = "wasm32"))]
-    x.sin()
+    crate::v8::sin(x)
 }
 
 /// `Math.cos(x)`
@@ -88,7 +86,7 @@ pub fn cos(x: f64) -> f64 {
         js_cos(x)
     }
     #[cfg(not(target_arch = "wasm32"))]
-    x.cos()
+    crate::v8::cos(x)
 }
 
 /// `Math.exp(x)`
@@ -98,7 +96,7 @@ pub fn exp(x: f64) -> f64 {
         js_exp(x)
     }
     #[cfg(not(target_arch = "wasm32"))]
-    x.exp()
+    crate::v8::exp(x)
 }
 
 /// `Math.pow(a, b)`
@@ -108,7 +106,7 @@ pub fn pow(a: f64, b: f64) -> f64 {
         js_pow(a, b)
     }
     #[cfg(not(target_arch = "wasm32"))]
-    a.powf(b)
+    crate::v8::pow(a, b)
 }
 
 /// `Math.max(a, b)`: NaN if either is NaN; `max(-0, +0)` is `+0`.

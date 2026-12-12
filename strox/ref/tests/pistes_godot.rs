@@ -176,3 +176,47 @@ fn pistes_officielles_fidelite_physique() {
     }
     println!("{comparees} pistes comparées ; non convertibles : {}", if refusees.is_empty() { "aucune".into() } else { refusees.join(", ") });
 }
+
+/// Les mêmes tableaux, bit à bit (`==` confond 0 et -0).
+fn memes_bits(a: &[f64], b: &[f64]) -> bool {
+    a.len() == b.len() && a.iter().zip(b).all(|(x, y)| x.to_bits() == y.to_bits())
+}
+
+/// Le sable des fichiers de piste (écrits puis relus) est, bit à bit, celui de la fonction qui fabrique `apex-sand.js`
+/// (`goofy_circuits::sand::sand_data`) : les tableaux que le jeu donne à `sand_add_part`.
+#[test]
+fn le_sable_des_pistes_est_celui_du_jeu() {
+    let attendu = goofy_circuits::sand::sand_data(&racine().join("assets")).unwrap();
+    assert!(!attendu.is_empty(), "aucune donnée de sable");
+    let mut vues = Vec::new();
+    for cle in pistes_mod::cles_des_pistes() {
+        let relu = fichier::lire(&fichier::ecrire(&pistes_mod::convertir(&racine(), cle).unwrap())).unwrap();
+        let mut avec_sable = 0;
+        for t in &relu.types {
+            match (attendu.get(&t.id), &t.sable) {
+                (None, None) => {}
+                (Some(a), Some(s)) => {
+                    assert!(memes_bits(&a.fine, &s.fine), "{cle} {} : fine", t.id);
+                    assert!(memes_bits(&a.sand, &s.sable), "{cle} {} : sable", t.id);
+                    assert!(memes_bits(&a.half, &s.demi), "{cle} {} : demi", t.id);
+                    match (&a.edge, &s.bord) {
+                        (None, None) => {}
+                        (Some(x), Some(y)) => assert!(memes_bits(x, y), "{cle} {} : bord", t.id),
+                        _ => panic!("{cle} {} : présence du bord", t.id),
+                    }
+                    assert_eq!(s.fine.len() % 3, 0);
+                    assert_eq!(s.demi.len(), 2 * s.fine.len() / 3);
+                    assert_eq!(s.sable.len() % 3, 0);
+                    avec_sable += 1;
+                    vues.push(t.id);
+                }
+                (a, s) => panic!("{cle} {} : sable attendu {} et lu {}", t.id, a.is_some(), s.is_some()),
+            }
+        }
+        println!("{cle} : {avec_sable} pièces avec sable");
+    }
+    // chaque donnée de sable a été retrouvée dans un fichier
+    vues.sort_unstable();
+    assert_eq!(vues, attendu.keys().copied().collect::<Vec<_>>());
+    println!("{} pièces avec sable en tout", vues.len());
+}

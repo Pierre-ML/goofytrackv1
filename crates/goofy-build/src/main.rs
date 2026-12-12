@@ -20,7 +20,6 @@ mod paths;
 mod server_data;
 mod tracks;
 
-use std::collections::BTreeMap;
 use std::path::Path;
 use std::process::{Command, Stdio};
 
@@ -268,34 +267,17 @@ fn write_prefixed_scripts(app: &Path, mod_version: &str, server_url: &str) -> Re
 }
 
 /// The gravel traps of each circuit and where its barriers stand, by the id of its road (and of its road with the
-/// pit lane open: the same road, open for the endurance races), in the order of the ids.
+/// pit lane open: the same road, open for the endurance races), in the order of the ids. The reading is
+/// goofy-circuits' (`sand::sand_data`), which the Godot track files use too.
 fn sand_data() -> Result<Value> {
-    let mut by_road: BTreeMap<u32, Value> = BTreeMap::new();
-    for circuit in CIRCUITS.iter().filter(|c| !c.stunt) {
-        let file = paths::circuit_json(circuit.key);
-        let data: Value =
-            serde_json::from_str(&files::read_text(&file)?).with_context(|| format!("{} is not valid JSON", file.display()))?;
-        let Some(sand) = data["sand"].as_array().filter(|sand| !sand.is_empty()) else {
-            continue;
-        };
-        let fine = data["fine"]
-            .as_array()
-            .with_context(|| format!("{}: no fine line", file.display()))?;
-        let columns = |picks: &[usize]| -> Vec<Value> { fine.iter().flat_map(|point| picks.iter().map(|&at| point[at].clone())).collect() };
-        let edge = if fine[0].as_array().map_or(0, Vec::len) > 5 {
-            Value::Array(columns(&[5, 6]))
-        } else {
-            Value::Null
-        };
-        let entry = json!({ "fine": columns(&[0, 1, 2]), "half": columns(&[3, 4]), "sand": sand, "edge": edge });
-        by_road.insert(circuit.ids[0], entry.clone());
-        if let Some(open_road) = circuit.open_road {
-            by_road.insert(open_road, entry); // the same road, pit lane open (endurance races)
-        }
+    let numbers = |values: &[f64]| Value::Array(values.iter().map(|&x| Value::from(x)).collect());
+    let mut by_road = serde_json::Map::new();
+    for (road, data) in goofy_circuits::sand::sand_data(&paths::assets())? {
+        let traps = Value::Array(data.sand.chunks_exact(3).map(numbers).collect());
+        let edge = data.edge.as_deref().map_or(Value::Null, numbers);
+        by_road.insert(road.to_string(), json!({ "fine": numbers(&data.fine), "half": numbers(&data.half), "sand": traps, "edge": edge }));
     }
-    Ok(Value::Object(
-        by_road.into_iter().map(|(road, entry)| (road.to_string(), entry)).collect(),
-    ))
+    Ok(Value::Object(by_road))
 }
 
 /// The audio, images and icons of the mod.

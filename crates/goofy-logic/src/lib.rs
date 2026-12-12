@@ -8,6 +8,8 @@
 //! [`js`], which calls the engine's own `Math.*` when compiled to wasm.
 
 pub mod js;
+#[cfg(not(target_arch = "wasm32"))]
+pub mod v8;
 pub mod collide;
 pub mod sand;
 pub mod endurance;
@@ -15,3 +17,5 @@ pub mod gearbox;
 pub mod scenery;
 pub mod town;
 pub mod monaco;
+#[cfg(not(target_arch = "wasm32"))]
+pub mod natif;

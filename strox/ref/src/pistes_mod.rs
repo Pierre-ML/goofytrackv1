@@ -13,13 +13,13 @@
 //! viennent de `assets/tracks/<circuit>/<circuit>.json`, la géométrie du `.glb`. Chaque maillage est vérifié
 //! contre la somme SHA-256 que le jeu contrôle lui aussi (`checksums.json`) : si elle diffère, on s'arrête.
 
-use std::{fs, path::Path, sync::OnceLock};
+use std::{collections::BTreeMap, fs, path::Path, sync::OnceLock};
 
 use anyhow::{Context, Result, anyhow, bail};
 use polysim::data_reader::{Detector, ExtraParts, SIM_DATA, TrackPart, load_assets, register_extra_parts};
 use serde_json::Value;
 use sha2::{Digest, Sha256};
-use strox_physics::{Detecteur, fichier::{PieceFichier, PisteFichier, Sol, TypePiece}};
+use strox_physics::{Detecteur, fichier::{DonneesSable, PieceFichier, PisteFichier, Sol, TypePiece}};
 
 // Le décodeur des pistes de polysim (celui qui connaît aussi les pièces du mod), inclus comme le fait
 // `geometrie.rs` : le décodage donne l'ordre des pièces, leur orientation et leurs ordres de départ et de passage.
@@ -336,11 +336,20 @@ fn type_standard(id: u32) -> Result<TypePiece> {
         detecteur: p.detecteur.map(|(genre, centre, taille)| Detecteur { genre, centre, taille }),
         depart: p.depart,
         affichage: p.affichage,
+        sable: None,
     })
 }
 
-/// Le type de pièce d'un fichier de piste pour une pièce du mod.
-fn type_du_mod(p: &PieceCircuit) -> TypePiece {
+/// Le sable des routes des circuits du mod, par identifiant de pièce (la route et la route ouverte d'un circuit ont le
+/// même) : les tableaux exacts que le jeu donne à `sand_add_part` (`goofy_circuits::sand::sand_data`, la fonction qui
+/// fabrique aussi `apex-sand.js`).
+pub fn sable_des_circuits(racine: &Path) -> Result<BTreeMap<u32, DonneesSable>> {
+    let donnees = goofy_circuits::sand::sand_data(&racine.join("assets")).context("données de sable des circuits")?;
+    Ok(donnees.into_iter().map(|(id, d)| (id, DonneesSable { fine: d.fine, sable: d.sand, demi: d.half, bord: d.edge })).collect())
+}
+
+/// Le type de pièce d'un fichier de piste pour une pièce du mod, avec son sable s'il en a.
+fn type_du_mod(p: &PieceCircuit, sable: &BTreeMap<u32, DonneesSable>) -> TypePiece {
     let t = &p.piece;
     TypePiece {
         id: t.id,
@@ -350,6 +359,7 @@ fn type_du_mod(p: &PieceCircuit) -> TypePiece {
         detecteur: t.detector.as_ref().map(|d| Detecteur { genre: d.detector_type, centre: d.center, taille: d.size }),
         depart: t.start_offset,
         affichage: format!("circuits/{0}/{0}.glb#{1}", p.cle, p.maillage),
+        sable: sable.get(&t.id).cloned(),
     }
 }
 
@@ -393,10 +403,11 @@ pub fn convertir(racine: &Path, cle: &str) -> Result<PisteFichier> {
             ids.push(p.id);
         }
     }
+    let sable = sable_des_circuits(racine)?;
     let mut types = Vec::new();
     for id in ids {
         types.push(match detail.iter().find(|p| p.piece.id == id) {
-            Some(p) => type_du_mod(p),
+            Some(p) => type_du_mod(p, &sable),
             None => type_standard(id).with_context(|| format!("piste {cle}"))?,
         });
     }

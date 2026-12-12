@@ -2174,6 +2174,7 @@ name = "goofy-build"
 version = "0.0.0"
 dependencies = [
  "anyhow",
+ "goofy-circuits",
  "goofy-models",
  "regex",
  "ryu-js",
@@ -2195,6 +2196,9 @@ dependencies = [
 [[package]]
 name = "goofy-logic"
 version = "0.1.0"
+dependencies = [
+ "libm",
+]
 
 [[package]]
 name = "goofy-models"
@@ -5079,6 +5083,7 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "flate2",
+ "goofy-circuits",
  "goofy-pieces",
  "polysim",
  "polytrack-codes",

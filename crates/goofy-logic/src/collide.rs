@@ -211,10 +211,10 @@ const OWN_FX: usize = 3;
 const OWN_FZ: usize = 4;
 
 /// What `collide_ob_probe` found out.
-const PROBE_FAR: i32 = 0; // too far or at another height
-const PROBE_APART: i32 = 1; // close but not touching
-const PROBE_UNARMED: i32 = 2; // touching, but it appeared inside the car and is not solid yet
-const PROBE_CONTACT: i32 = 3; // touching and solid
+pub const PROBE_FAR: i32 = 0; // too far or at another height
+pub const PROBE_APART: i32 = 1; // close but not touching
+pub const PROBE_UNARMED: i32 = 2; // touching, but it appeared inside the car and is not solid yet
+pub const PROBE_CONTACT: i32 = 3; // touching and solid
 
 #[allow(clippy::mut_from_ref)]
 fn record<'a>(ob: *mut f64) -> &'a mut [f64] {
@@ -499,6 +499,19 @@ pub extern "C" fn collide_place(io: *mut f64, ahead: f64, dt: f64, snap: i32) {
         io[13..16].copy_from_slice(&p);
         io[16..20].copy_from_slice(&q);
     }
+}
+
+/// The way out of the last contact (nx, nz, depth, gap, side), for the safe API of `natif` that keeps it with each obstacle.
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) fn read_contact() -> [f64; 5] {
+    let h = HIT.get();
+    [h.nx, h.nz, h.depth, h.gap, h.side]
+}
+
+/// Puts back a contact read with `read_contact`.
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) fn write_contact(c: [f64; 5]) {
+    HIT.set(Hit { nx: c[0], nz: c[1], depth: c[2], gap: c[3], side: c[4] });
 }
 
 #[cfg(test)]

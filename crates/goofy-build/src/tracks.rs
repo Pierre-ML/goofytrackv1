@@ -115,6 +115,7 @@ pub const MOD_TRACKS: [ModTrack; 8] = [
 /// 149 to 255 are free in PolyTrack 0.6.3 (240-243 are Monaco GP's). `open_road` is the id of a second road part,
 /// the same road with its pit lane open: the physics gets it during endurance races. `start_height` is how high
 /// above the start line the car appears (0.35 when absent). `stunt`: not a place on a map (Goofy Coaster).
+#[allow(dead_code)] // `ids` and `stunt`: the sand data (goofy-circuits) and the Godot track files (strox-ref) read them
 pub struct Circuit {
     pub key: &'static str,
     /// Prefix of the model's meshes (and of the part names declared in the patches).

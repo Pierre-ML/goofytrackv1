@@ -18,11 +18,11 @@ const LEVEL: f64 = 4.0; // metres: a point further above or below the car is ano
 const BOX: f64 = 30.0;
 
 /// What a car stands on.
-const ON_NONE: i32 = 0;
-const ON_SAND: i32 = 1;
-const ON_GRASS: i32 = 2;
+pub(crate) const ON_NONE: i32 = 0;
+pub(crate) const ON_SAND: i32 = 1;
+pub(crate) const ON_GRASS: i32 = 2;
 
-struct Part {
+pub(crate) struct Part {
     fine: Vec<f64>,
     n: usize,
     sand_l: Vec<f32>,
@@ -43,7 +43,7 @@ fn cell(v: f64) -> i64 {
 }
 
 /// Builds a part from its data (`sand` is the flattened [index, left, right] triples) and returns its handle.
-fn make_part(fine: Vec<f64>, sand: &[f64], half: Vec<f64>, edge: Option<Vec<f64>>) -> Part {
+pub(crate) fn make_part(fine: Vec<f64>, sand: &[f64], half: Vec<f64>, edge: Option<Vec<f64>>) -> Part {
     let n = fine.len() / 3;
     let mut sand_l = vec![0f32; n];
     let mut sand_r = vec![0f32; n];
@@ -74,7 +74,7 @@ fn make_part(fine: Vec<f64>, sand: &[f64], half: Vec<f64>, edge: Option<Vec<f64>
 }
 
 /// What is (x, y, z) of the circuit's frame on? Same as `surface` of apex-sand.js.
-fn surface(c: &Part, x: f64, y: f64, z: f64) -> i32 {
+pub(crate) fn surface(c: &Part, x: f64, y: f64, z: f64) -> i32 {
     let f = &c.fine;
     let bi = (x / BOX).floor();
     let bj = (z / BOX).floor();

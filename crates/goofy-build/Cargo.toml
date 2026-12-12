@@ -7,6 +7,7 @@ publish = false
 
 [dependencies]
 anyhow = "1"
+goofy-circuits = { path = "../goofy-circuits" }
 goofy-models = { path = "../goofy-models" }
 regex = "1"
 ryu-js = "1"

@@ -112,6 +112,18 @@ fn commandes_simples(k: u32) -> Commandes {
     Commandes { haut: true, gauche: (300..330).contains(&k), ..Commandes::default() }
 }
 
+/// Pistes où l'écart à 3000 pas dépasse 5 cm sans collision fautive (amplification d'écarts de surface de moins
+/// d'un millimètre). L'écart naît au micromètre sur la route plate : le dessus des pièces d'origine varie de
+/// quelques micromètres autour de 0,21 m (sommets en f32), le nôtre y est exactement (desert1 : 1 µm au pas 1340 ;
+/// summer1 : 1 µm au pas 1709 ; winter5 : 30 µm au pas 637, sur le départ). Il grossit quand la coque frotte le
+/// bord d'un virage (37, desert1 : les anneaux d'origine sont rentrés de 0 à 1,1 mm d'un anneau à l'autre, sans loi
+/// retrouvée, le bord refait est sur le cercle exact) ou d'une chicane (42, summer1 ; 41, winter5 : 0,2 mm), avec
+/// les mêmes contacts des deux côtés (mêmes triangles, mêmes diagonales, distances à 0,9 mm près pour summer1,
+/// 1,4 mm pour winter5, 3,4 mm pour desert1), et ne passe 1 cm qu'aux pas 2152, 2485 et 2099. Les premiers jeux de
+/// contacts différents (pas 1815, 2368, 1861) n'apparaissent qu'à 0,7 mm d'écart ou plus : des points à 5 cm de la
+/// coque, au seuil de prise en compte.
+const CHAOTIQUES: [&str; 3] = ["summer1", "winter5", "desert1"];
+
 #[test]
 fn pistes_officielles_fidelite_physique() {
     const PAS: u32 = 3000;
@@ -155,8 +167,10 @@ fn pistes_officielles_fidelite_physique() {
             parcouru = (0..3).map(|i| (eb.position[i] - depart[i]).powi(2)).sum::<f32>().sqrt();
         }
         println!("{cle:<9} {:>9.3} {:>10.3} {:>10.3} {:>10.1}  premier écart > 1 cm : {premier:?}", ecart600 * 100.0, final_ * 100.0, max * 100.0, parcouru);
-        // au-delà, une chute de dizaines de mètres amplifie les écarts de quelques millimètres des pièces : informatif
         assert!(ecart600 < 0.05, "{cle} : écart à 600 pas {ecart600} m (>= 5 cm)");
+        if !CHAOTIQUES.contains(&cle.as_str()) {
+            assert!(final_ < 0.05, "{cle} : écart à {PAS} pas {final_} m (>= 5 cm)");
+        }
         assert!(parcouru > 1.0, "{cle} : la voiture d'origine n'a pas bougé");
         comparees += 1;
     }

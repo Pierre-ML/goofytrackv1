@@ -1,9 +1,11 @@
 //! Pièces standard refaites (`goofy-pieces`) contre les pièces d'origine de PolyTrack (banc `polysim`) :
 //! rayons verticaux sur une grille de 5 cm (décalée de 2,5 cm pour ne pas tomber sur une arête), boîtes
-//! englobantes, détecteurs et décalage de départ. Les deux maillages passent par `strox::Piste`.
+//! englobantes, détecteurs et décalage de départ, puis rayons horizontaux (murs, bouts, triangles dressés sur la
+//! route, voir [`horizontal`]). Les deux maillages passent par `strox::Piste`. Une pièce par fil ; `PIECE=<id>`
+//! n'en contrôle qu'une.
 
 use strox::Piste;
-use strox::maths::v3;
+use strox::maths::{V3 as M3, v3};
 
 type Tri = [[f32; 3]; 3];
 
@@ -226,12 +228,119 @@ fn roulant(n: &[f32]) -> Option<f32> {
     n.iter().copied().find(|&h| h <= 0.95)
 }
 
-#[test]
-fn pieces_standard_contre_origine() {
+/// Résultat des rayons horizontaux d'une pièce.
+struct Horizontal {
+    rayons: u32,
+    defauts: u32,
+    premier: Option<String>,
+}
+
+/// Premier impact d'un rayon : distance depuis le départ et normale (unitaire).
+fn impact(p: &Piste, a: M3, b: M3) -> Option<(f32, M3)> {
+    p.lancer_rayon(a, b).map(|i| (i.fraction * (b - a).length(), i.normale))
+}
+
+/// Rayons horizontaux (axes ±x, ±z et les quatre diagonales), qui voient les murs, les bouts et les triangles
+/// dressés sur la route que les rayons verticaux ne voient pas :
+/// - depuis l'extérieur de la boîte : une file tous les 10 cm en travers, hauteurs de 0,05 m au haut de la boîte
+///   par pas de 10 cm, plus 0,25 / 0,35 / 0,5 m (hauteurs d'une voiture sur la route) ;
+/// - depuis l'intérieur : départs tous les 50 cm en plan, 0,3 m au-dessus de chaque dessus dégagé de l'origine.
+///
+/// Le premier impact doit être présent dans les deux maillages ou dans aucun, et à moins de 1,5 mm (4 cm pour les
+/// virages à dalles) mesurés selon la normale de la surface touchée (sur une pente douce, un écart de hauteur
+/// d'un millimètre déplace l'impact de plusieurs millimètres le long du rayon). Silhouette : un rayon en défaut
+/// est accepté si un rayon voisin (à 1 ou 2 mm, 2 ou 4 cm pour les virages à dalles, dans le plan perpendiculaire)
+/// de l'un des maillages retrouve l'impact de l'autre (le moteur élargit chaque triangle de 1e-4 fois sa hauteur :
+/// 2 mm pour un triangle de 20 m).
+fn horizontal(po: &Piste, pn: &Piste, lo: [f32; 3], hi: [f32; 3], approche: bool) -> Horizontal {
+    let (tol, rayon) = if approche { (0.04f32, 0.04f32) } else { (0.0015, 0.002) };
+    let r = std::f32::consts::FRAC_1_SQRT_2;
+    let dirs = [(1.0, 0.0), (-1.0, 0.0), (0.0, 1.0), (0.0, -1.0), (r, r), (-r, -r), (r, -r), (-r, r)];
+    let accord = |x: Option<(f32, M3)>, y: Option<(f32, M3)>, d: M3| match (x, y) {
+        (None, None) => true,
+        (Some((ta, na)), Some((tb, nb))) => (ta - tb).abs() * na.dot(d).abs().max(nb.dot(d).abs()) <= tol,
+        _ => false,
+    };
+    let mut res = Horizontal { rayons: 0, defauts: 0, premier: None };
+    let mut tester = |a: M3, b: M3, genre: &str| {
+        res.rayons += 1;
+        let d = (b - a).normalise();
+        let (ho, hn) = (impact(po, a, b), impact(pn, a, b));
+        if accord(ho, hn, d) {
+            return;
+        }
+        let e = v3(-d.z, 0.0, d.x);
+        for f in [0.5, 1.0] {
+            for k in 0..8 {
+                let t = k as f32 * std::f32::consts::TAU / 8.0;
+                let off = e * (rayon * f * t.cos()) + v3(0.0, rayon * f * t.sin(), 0.0);
+                if accord(ho, impact(pn, a + off, b + off), d) || accord(impact(po, a + off, b + off), hn, d) {
+                    return;
+                }
+            }
+        }
+        res.defauts += 1;
+        let pt = |h: Option<(f32, M3)>| h.map(|(t, n)| {
+            let p = a + d * t;
+            format!("({:.4} ; {:.4} ; {:.4}) normale ({:.2} ; {:.2} ; {:.2})", p.x, p.y, p.z, n.x, n.y, n.z)
+        });
+        res.premier.get_or_insert_with(|| {
+            format!("{genre} depuis ({:.3} ; {:.3} ; {:.3}) vers ({:.2} ; {:.2}) : origine {:?}, nôtre {:?}", a.x, a.y, a.z, d.x, d.z, pt(ho), pt(hn))
+        });
+    };
+    let coins = [(lo[0], lo[2]), (hi[0], lo[2]), (hi[0], hi[2]), (lo[0], hi[2])];
+    // extérieur
+    let mut hauteurs: Vec<f32> = Vec::new();
+    let mut y = lo[1] + 0.05;
+    while y <= hi[1] {
+        hauteurs.push(y);
+        y += 0.1;
+    }
+    hauteurs.extend([0.25f32, 0.35, 0.5].into_iter().filter(|&h| h > lo[1] && h < hi[1]));
+    for &(dx, dz) in &dirs {
+        let (d, e) = (v3(dx, 0.0, dz), v3(-dz, 0.0, dx));
+        let proj = |v: M3| coins.iter().map(|&(x, z)| x * v.x + z * v.z).fold((f32::MAX, f32::MIN), |(a, b), t| (a.min(t), b.max(t)));
+        let ((t0, t1), (s0, s1)) = (proj(d), proj(e));
+        for k in ((s0 / 0.1).floor() as i32 - 1)..=((s1 / 0.1).ceil() as i32 + 1) {
+            let s = (k as f32 + 0.5) * 0.1;
+            for &h in &hauteurs {
+                let base = e * s + v3(0.0, h, 0.0);
+                tester(base + d * (t0 - 0.5), base + d * (t1 + 0.5), "extérieur");
+            }
+        }
+    }
+    // intérieur (grille décalée de 23,71 cm en x et 21,29 cm en z pour ne pas partir sur une arête ou une face à
+    // 45 degrés) : au-dessus de chaque dessus dégagé (premier niveau, puis tout niveau de rang pair, entrée dans la
+    // matière, avec au moins 0,4 m de vide au-dessus)
+    let mut x = (lo[0] / 0.5).floor() * 0.5 + 0.2371;
+    while x < hi[0] {
+        let mut z = (lo[2] / 0.5).floor() * 0.5 + 0.2129;
+        while z < hi[2] {
+            let n = niveaux(po, x, z);
+            for j in (0..n.len()).step_by(2) {
+                if j > 0 && n[j - 1] - n[j] < 0.4 {
+                    continue;
+                }
+                let a = v3(x, n[j] + 0.3, z);
+                for &(dx, dz) in &dirs {
+                    let d = v3(dx, 0.0, dz);
+                    let t1 = coins.iter().map(|&(cx, cz)| (cx - x) * dx + (cz - z) * dz).fold(f32::MIN, f32::max);
+                    tester(a, a + d * (t1 + 0.5), "intérieur");
+                }
+            }
+            z += 0.5;
+        }
+        x += 0.5;
+    }
+    res
+}
+
+/// Contrôle d'une pièce : lignes du compte rendu et écarts.
+fn controler(id: u32) -> (Vec<String>, Vec<String>) {
     let origine = strox_ref::data_reader::assets();
+    let mut lignes = Vec::new();
     let mut echecs = Vec::new();
-    let filtre: Option<u32> = std::env::var("PIECE").ok().and_then(|v| v.parse().ok());
-    for id in goofy_pieces::identifiants().into_iter().filter(|i| filtre.is_none_or(|f| f == *i)) {
+    {
         let o = origine.track_parts.iter().find(|t| t.id == id).expect("pièce d'origine");
         let tris_o: Vec<Tri> = o.vertices.chunks_exact(9).map(|t| [[t[0], t[1], t[2]], [t[3], t[4], t[5]], [t[6], t[7], t[8]]]).collect();
         let n = goofy_pieces::piece(id).expect("pièce refaite");
@@ -340,10 +449,10 @@ fn pieces_standard_contre_origine() {
         let det_ok = det_o == n.detecteur;
         let dep_ok = o.start_offset == n.depart;
         if courbe {
-            println!("pièce {id} (courbe) : écart normal max {normal:.4} m");
+            lignes.push(format!("pièce {id} (courbe) : écart normal max {normal:.4} m"));
         }
 
-        println!(
+        lignes.push(format!(
             "pièce {id:>2} ({:<14}) : {} tri (origine {}) ; boîte {:.4} m ; {cellules} rayons : dessus max {:.4} m ({hors_mm_haut} > 1 mm), roulant max {:.4} m ({hors_mm_roulant} > 1 mm), présence {presence}, niveaux internes différents {niveaux_differents} ; détecteur {} ; départ {}",
             goofy_pieces::nom(id).unwrap(),
             n.triangles.len(),
@@ -353,13 +462,62 @@ fn pieces_standard_contre_origine() {
             max_roulant,
             if det_ok { "identique" } else { "DIFFÉRENT" },
             if dep_ok { "identique" } else { "DIFFÉRENT" },
-        );
+        ));
         if courbe && normal > limite_normale {
             echecs.push(format!("pièce {id} : écart normal {normal:.4} m > {limite_normale} m"));
         }
         if ecart_boite > 0.01 || hors_mm_haut > 0 || hors_mm_roulant > 0 || presence > 0 || !det_ok || !dep_ok {
             echecs.push(format!("pièce {id} : {}", premier.unwrap_or_else(|| format!("boîte {ecart_boite} / détecteur {det_ok} / départ {dep_ok}"))));
         }
+
+        // rayons horizontaux : murs, bouts et faces que les rayons verticaux ne voient pas
+        let (lo, hi) = ([0, 1, 2].map(|k| ao[k].min(an[k])), [0, 1, 2].map(|k| bo[k].max(bn[k])));
+        let h = horizontal(&po, &pn, lo, hi, approche);
+        lignes.push(format!(
+            "pièce {id:>3} horizontal : {} rayons, {} en défaut{}",
+            h.rayons,
+            h.defauts,
+            h.premier.as_ref().map(|p| format!(" ; premier : {p}")).unwrap_or_default()
+        ));
+        if h.defauts > 0 {
+            echecs.push(format!("pièce {id} : {} rayons horizontaux en défaut, premier : {}", h.defauts, h.premier.unwrap()));
+        }
     }
+    (lignes, echecs)
+}
+
+#[test]
+fn pieces_standard_contre_origine() {
+    let filtre: Option<u32> = std::env::var("PIECE").ok().and_then(|v| v.parse().ok());
+    let ids: Vec<u32> = goofy_pieces::identifiants().into_iter().filter(|i| filtre.is_none_or(|f| f == *i)).collect();
+    // une pièce par fil
+    let fils = std::thread::available_parallelism().map_or(4, |n| n.get()).min(8);
+    let suivant = std::sync::atomic::AtomicUsize::new(0);
+    let resultats = std::sync::Mutex::new(Vec::new());
+    let debut = std::time::Instant::now();
+    std::thread::scope(|s| {
+        for _ in 0..fils {
+            s.spawn(|| {
+                loop {
+                    let k = suivant.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                    let Some(&id) = ids.get(k) else { break };
+                    let t = std::time::Instant::now();
+                    let (l, e) = controler(id);
+                    eprintln!("pièce {id} contrôlée en {:.1} s{}", t.elapsed().as_secs_f32(), if e.is_empty() { "" } else { " (ÉCARTS)" });
+                    resultats.lock().unwrap().push((k, l, e));
+                }
+            });
+        }
+    });
+    let mut resultats = resultats.into_inner().unwrap();
+    resultats.sort_by_key(|r| r.0);
+    let mut echecs = Vec::new();
+    for (_, l, e) in resultats {
+        for x in l {
+            println!("{x}");
+        }
+        echecs.extend(e);
+    }
+    println!("{} pièces en {:.0} s", ids.len(), debut.elapsed().as_secs_f32());
     assert!(echecs.is_empty(), "écarts : {echecs:#?}");
 }

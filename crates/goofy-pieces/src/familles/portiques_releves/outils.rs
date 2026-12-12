@@ -64,7 +64,7 @@ impl Sol {
     /// Dalle droite : rectangle `x0..x1` x `y0..y1`, extrudé de `z0` à `z1`.
     pub fn boite(&mut self, x: (f64, f64), y: (f64, f64), z: (f64, f64), m: Materiau) {
         let poly = [[x.0, y.0], [x.1, y.0], [x.1, y.1], [x.0, y.1]];
-        self.prisme_z(&poly, z.0, z.1, |_, _| m, None);
+        self.prisme_z(&poly, z.0, z.1, |_, _| m, Some(m));
     }
 }
 

@@ -376,8 +376,32 @@ fn coupe_route() -> Vec<(f64, f64)> {
     v
 }
 
+/// Diagonales des quadrilatères du dessus des virages (36, 37, 83), relevées sur l'origine : un motif de période
+/// 4 anneaux, propre à chaque segment de la coupe (de gauche à droite : rampe, replat, sommet, replat, route,
+/// replat, sommet, replat, rampe), le même pour les trois rayons. `false` : diagonale de (anneau k, sommet j) à
+/// (k + 1, j + 1) ; `true` : de (k, j + 1) à (k + 1, j). La surface ne change pas, mais les points de contact de
+/// la coque contre un bord en dépendent (un point de plus ou de moins dans le jeu de contacts).
+const MOTIF_VIRAGE: [[bool; 4]; 9] = [
+    [false, true, false, true],
+    [false, true, false, true],
+    [false, true, false, true],
+    [true, true, false, true],
+    [false, false, true, true],
+    [false, true, false, false],
+    [true, true, false, false],
+    [true, true, false, false],
+    [true, true, false, false],
+];
+
+fn motif_virage(k: usize, j: usize) -> bool {
+    MOTIF_VIRAGE[j][k % 4]
+}
+
 /// Route balayée le long d'un arc polygonal de `n` segments, du point (O.x - R, O.z) vers (O.x, O.z - R)
-/// (angle de 180 à 270 degrés autour du centre `o`) ; l'axe passe par les sommets du polygone.
+/// (angle de 180 à 270 degrés autour du centre `o`) ; l'axe passe par les sommets du polygone. Dans l'origine, les
+/// anneaux tombent aux mêmes angles mais sont rentrés de 0 à 1,1 mm (R 50) d'un anneau à l'autre, motif symétrique
+/// autour du milieu sans loi retrouvée (ni polygone régulier plus fin, ni courbe de Bézier comme les chicanes) : le
+/// rayon refait est rentré d'une constante, 1,25e-5 R.
 fn virage(s: &mut Solide, o: [f64; 2], r: f64, n: usize) {
     let anneaux: Vec<([f64; 2], [f64; 2])> = (0..=n)
         .map(|k| {
@@ -386,26 +410,31 @@ fn virage(s: &mut Solide, o: [f64; 2], r: f64, n: usize) {
             { let re = r * (1.0 - 1.25e-5); ([o[0] + re * dir[0], o[1] + re * dir[1]], dir) }
         })
         .collect();
-    balayage(s, &anneaux);
+    balayage(s, &anneaux, &motif_virage);
 }
 
 /// Balaye la coupe de la route le long d'une suite d'anneaux (point de l'axe, direction latérale).
-fn balayage(s: &mut Solide, anneaux: &[([f64; 2], [f64; 2])]) {
-    balayage_coupe(s, anneaux, &coupe_route(), [true, true]);
+fn balayage(s: &mut Solide, anneaux: &[([f64; 2], [f64; 2])], motif: &dyn Fn(usize, usize) -> bool) {
+    balayage_coupe(s, anneaux, &coupe_route(), [true, true], motif);
 }
 
 /// Balayage d'une coupe quelconque (`murs` : un mur vertical au premier et/ou au dernier point de la coupe).
-fn balayage_coupe(s: &mut Solide, anneaux: &[([f64; 2], [f64; 2])], coupe: &[(f64, f64)], murs: [bool; 2]) {
+fn balayage_coupe(s: &mut Solide, anneaux: &[([f64; 2], [f64; 2])], coupe: &[(f64, f64)], murs: [bool; 2], motif: &dyn Fn(usize, usize) -> bool) {
     let pt = |a: &([f64; 2], [f64; 2]), d: f64, h: f64| [a.0[0] + a.1[0] * d, h, a.0[1] + a.1[1] * d];
     let (g, dr) = (coupe[0].0, coupe[coupe.len() - 1].0);
-    for w in anneaux.windows(2) {
+    for (k, w) in anneaux.windows(2).enumerate() {
         let (a, b) = (&w[0], &w[1]);
         // dessus
-        for c in coupe.windows(2) {
+        for (j, c) in coupe.windows(2).enumerate() {
             let (d0, h0) = c[0];
             let (d1, h1) = c[1];
             let mat = if d0.abs().max(d1.abs()) > PLAT + 1e-9 && d0.abs().min(d1.abs()) >= PLAT - 1e-9 { Materiau::Bord } else { Materiau::Route };
-            s.quad(mat, pt(a, d0, h0), pt(a, d1, h1), pt(b, d1, h1), pt(b, d0, h0), [0.0, 1.0, 0.0]);
+            let (p0, p1, p2, p3) = (pt(a, d0, h0), pt(a, d1, h1), pt(b, d1, h1), pt(b, d0, h0));
+            if motif(k, j) {
+                s.quad(mat, p1, p2, p3, p0, [0.0, 1.0, 0.0]);
+            } else {
+                s.quad(mat, p0, p1, p2, p3, [0.0, 1.0, 0.0]);
+            }
         }
         // dessous
         s.quad(Materiau::Route, pt(a, g, s.bas), pt(a, dr, s.bas), pt(b, dr, s.bas), pt(b, g, s.bas), [0.0, -1.0, 0.0]);
@@ -433,6 +462,21 @@ fn balayage_coupe(s: &mut Solide, anneaux: &[([f64; 2], [f64; 2])], coupe: &[(f6
 
 /// Nombre de segments du polygone qui approche la courbe de Bézier d'une chicane (pas régulier en paramètre).
 const CHICANE_POLYGONE: usize = 64;
+/// Diagonales des quadrilatères du dessus des chicanes à gauche (41, 164), relevées sur l'origine comme
+/// [`MOTIF_VIRAGE`] (période 4 anneaux depuis le bout z = 10) : celui des virages, segments 3 et 5 échangés.
+/// Les chicanes à droite (42, 165) en sont le miroir.
+const MOTIF_CHICANE: [[bool; 4]; 9] = [
+    [false, true, false, true],
+    [false, true, false, true],
+    [false, true, false, true],
+    [false, true, false, false],
+    [false, false, true, true],
+    [true, true, false, true],
+    [true, true, false, false],
+    [true, true, false, false],
+    [true, true, false, false],
+];
+
 /// Longueur des poignées de la courbe de Bézier d'une chicane, le long de z (m), pour 60 comme pour 80 m.
 const CHICANE_POIGNEE: f64 = 30.0;
 
@@ -492,7 +536,9 @@ fn chicane(s: &mut Solide, dz: f64, dx: f64, n: usize) {
             (q, [v[1], -v[0]])
         })
         .collect();
-    balayage(s, &anneaux);
+    // chicane à droite : le miroir de la chicane à gauche (segments de la coupe inversés, diagonales retournées)
+    let motif = |k: usize, j: usize| if dx < 0.0 { MOTIF_CHICANE[j][k % 4] } else { !MOTIF_CHICANE[8 - j][k % 4] };
+    balayage(s, &anneaux, &motif);
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -551,7 +597,7 @@ fn virage_dalles(s: &mut Solide, r: f64, n: usize, mur_dehors: bool) {
     } else {
         PROFIL.iter().rev().map(|&(u, h)| (-u, h)).collect()
     };
-    balayage_coupe(s, &anneaux, &profil_mur, if mur_dehors { [false, true] } else { [true, false] });
+    balayage_coupe(s, &anneaux, &profil_mur, if mur_dehors { [false, true] } else { [true, false] }, &|_, _| false);
     // sommets du polygone du plat, aux anneaux
     let plat: Vec<[f64; 2]> = anneaux.iter().map(|(p, d)| [p[0] + d[0] * signe * PLAT, p[1] + d[1] * signe * PLAT]).collect();
     // demi-plans : (a, b, c) avec a x + b z + c >= 0 côté dessus plat du mur (intérieur si mur dehors, extérieur sinon)

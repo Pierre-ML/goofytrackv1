@@ -145,6 +145,9 @@ pub struct Course {
     pub arrivee: Option<u32>,
     /// Transform de réapparition du dernier point de passage franchi (`hasCheckpointToRespawnAt`).
     pub reapparition: Option<(Vec3, Quat)>,
+    /// Pour chaque point de passage franchi, dans l'ordre, le compteur de pas (`frames`) à son franchissement
+    /// (sans l'arrivée) ; sert au replay.
+    pub passages: Vec<u32>,
 }
 
 impl Course {
@@ -156,7 +159,7 @@ impl Course {
             .max()
             .unwrap_or(0)
             .min(i32::from(u16::MAX)) as u16;
-        Course { detecteurs, nombre_points, prochain: 0, arrivee: None, reapparition: None }
+        Course { detecteurs, nombre_points, prochain: 0, arrivee: None, reapparition: None, passages: Vec::new() }
     }
 
     /// Teste les détecteurs après un pas (`frames` = compteur après ce pas).
@@ -170,6 +173,7 @@ impl Course {
             if let Some(d) = self.detecteurs.iter().find(|d| d.genre == POINT_DE_PASSAGE && d.ordre == attendu && d.boite.recoupe(&voiture)) {
                 self.reapparition = Some(d.reapparition);
                 self.prochain += 1;
+                self.passages.push(frames);
             }
         } else if self.detecteurs.iter().any(|d| d.genre == ARRIVEE && d.boite.recoupe(&voiture)) {
             self.arrivee = Some(frames);

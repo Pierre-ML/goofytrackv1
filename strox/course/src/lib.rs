@@ -24,10 +24,12 @@
 //! Utilisation : un [`Catalogue`] reçoit les types de pièce, puis [`SimulationCourse::nouvelle`] construit
 //! une voiture sur une piste ; [`SimulationCourse::pas`] joue 1 ms avec des [`Commandes`] ;
 //! [`SimulationCourse::etat`] (la physique) et [`SimulationCourse::course`] (index du prochain point de
-//! passage, pas d'arrivée) donnent l'état.
+//! passage, pas d'arrivée) donnent l'état ; [`SimulationCourse::passages`] donne le pas de chaque point franchi ;
+//! [`replay`] enregistre et rejoue une course (commandes + vérification de la piste).
 
 pub mod fichier;
 pub mod passage;
+pub mod replay;
 
 use std::collections::HashMap;
 
@@ -230,6 +232,12 @@ impl SimulationCourse {
     /// `finishFrames` : le pas d'arrivée, une fois la ligne franchie.
     pub fn pas_arrivee(&self) -> Option<u32> {
         self.course.arrivee
+    }
+
+    /// Pour chaque point de passage franchi, dans l'ordre, la valeur de `frames` au pas où il l'a été (sans
+    /// l'arrivée).
+    pub fn passages(&self) -> &[u32] {
+        &self.course.passages
     }
 
     /// Un pas de 1 ms, comme `updateCarModel` : réapparition sur le front montant de `reset`, pas de la

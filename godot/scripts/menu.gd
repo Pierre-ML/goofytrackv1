@@ -1,7 +1,10 @@
 extends Control
 # Menu de départ (provisoire, avant l'interface V3.0) : « Sol plat », la section « Pistes officielles » (été, hiver,
 # désert) puis les circuits du mod, un bouton par fichier de res://assets/pistes/. Navigation au clavier et à la
-# manette (focus, ui_accept ; la liste défile avec le focus) ; Échap dans une course revient ici.
+# manette (focus, ui_accept ; la liste défile avec le focus) ; « Revoir le record » à côté des pistes qui en ont un ;
+# Échap dans une course revient ici.
+
+const Stockage := preload("res://scripts/course/stockage.gd")
 
 const DOSSIER_PISTES := "res://assets/pistes/"
 # Ordre des pistes officielles : leur environnement.
@@ -24,11 +27,11 @@ func _ready() -> void:
 	if not officielles.is_empty():
 		_titre("Pistes officielles")
 		for p in officielles:
-			_bouton(p["nom"], _lancer_circuit.bind(p["cle"]))
+			_ligne_piste(p["nom"], p["cle"])
 	if not circuits.is_empty():
 		_titre("Circuits GoofyTrack")
 		for p in circuits:
-			_bouton(p["nom"], _lancer_circuit.bind(p["cle"]))
+			_ligne_piste(p["nom"], p["cle"])
 	premier.grab_focus()
 
 
@@ -39,6 +42,36 @@ func _bouton(texte: String, action: Callable) -> Button:
 	bouton.pressed.connect(action)
 	colonne.add_child(bouton)
 	return bouton
+
+
+# Une ligne par piste : le bouton de la piste et, à côté, « Revoir le record » si un record valide existe pour la
+# version actuelle de la piste.
+func _ligne_piste(nom: String, cle: String) -> void:
+	var ligne := HBoxContainer.new()
+	ligne.add_theme_constant_override("separation", 8)
+	colonne.add_child(ligne)
+	var bouton := Button.new()
+	bouton.text = nom
+	bouton.custom_minimum_size = Vector2(0, 44)
+	bouton.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	bouton.pressed.connect(_lancer_circuit.bind(cle))
+	ligne.add_child(bouton)
+	if _a_un_record(cle):
+		var revoir := Button.new()
+		revoir.text = "Revoir le record"
+		revoir.custom_minimum_size = Vector2(170, 44)
+		revoir.pressed.connect(_lancer_circuit.bind(cle, "meilleure"))
+		ligne.add_child(revoir)
+
+
+# Vrai si meilleure.gtrp existe et vient de la version actuelle de la piste (même empreinte).
+func _a_un_record(cle: String) -> bool:
+	if not Stockage.existe(cle, "meilleure"):
+		return false
+	var simulation := SimulationStrox.new()
+	if not simulation.charger_piste(FileAccess.get_file_as_bytes(DOSSIER_PISTES + cle + ".piste")):
+		return false
+	return not Stockage.valide(cle, "meilleure", simulation).is_empty()
 
 
 # Un titre de section (pas focalisable : la navigation saute de bouton en bouton).
@@ -85,9 +118,10 @@ func _lancer_sol_plat() -> void:
 	get_tree().change_scene_to_file("res://scenes/principale.tscn")
 
 
-func _lancer_circuit(cle: String) -> void:
+func _lancer_circuit(cle: String, replay := "") -> void:
 	var scene: Node = (load("res://scenes/circuit.tscn") as PackedScene).instantiate()
 	scene.cle = cle
+	scene.replay_initial = replay
 	var arbre := get_tree()
 	var ancienne := arbre.current_scene
 	arbre.root.add_child(scene)

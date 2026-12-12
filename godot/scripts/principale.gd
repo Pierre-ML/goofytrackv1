@@ -80,19 +80,30 @@ func _process(delta: float) -> void:
 			camera.definir_vue(Capture.vue(images))
 
 	if not en_pause:
-		reste += delta
+		reste += delta * _echelle_temps()
 		var pas_a_jouer := int(reste / PAS)
 		if pas_a_jouer > PAS_MAX_PAR_IMAGE:
 			pas_a_jouer = PAS_MAX_PAR_IMAGE
 			reste = 0.0
 		else:
 			reste -= pas_a_jouer * PAS
-		for i in pas_a_jouer:
-			# la commande de réapparition ne vaut que pour le premier pas
-			simulation.pas(haut, droite, bas, gauche, reapparition_demandee)
-			reapparition_demandee = false
+		_jouer_pas(pas_a_jouer, haut, droite, bas, gauche)
 	images += 1
 	_afficher(delta)
+
+
+# Facteur appliqué au temps réel avant de le convertir en pas (1 : temps réel). Change le nombre de pas joués par
+# image, jamais la durée d'un pas.
+func _echelle_temps() -> float:
+	return 1.0
+
+
+# Joue `nombre` pas de 1 ms avec ces commandes (à surcharger : circuit.gd gère le départ, l'arrivée, le replay).
+func _jouer_pas(nombre: int, haut: bool, droite: bool, bas: bool, gauche: bool) -> void:
+	for i in nombre:
+		# la commande de réapparition ne vaut que pour le premier pas
+		simulation.pas(haut, droite, bas, gauche, reapparition_demandee)
+		reapparition_demandee = false
 
 
 func _recommencer() -> void:

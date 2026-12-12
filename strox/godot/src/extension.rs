@@ -2,7 +2,7 @@
 
 use godot::prelude::*;
 use strox::{Commandes, Etat, Simulation};
-use strox_course::{PiecePosee, SimulationCourse, fichier::{self, PisteFichier}};
+use strox_course::{PiecePosee, SimulationCourse, fichier::{self, PisteFichier}, replay::{self, Replay}};
 
 use crate::rendu::{self, BoiteSon};
 use crate::sol_plat::{etat_en_octets, simulation_sol_plat};
@@ -25,10 +25,30 @@ struct SimulationStrox {
     commandes: Commandes,
     /// La boîte de vitesses du son (elle n'agit pas sur la physique).
     boite: BoiteSon,
+    /// Empreinte (`replay::empreinte`) du fichier `.piste` chargé.
+    empreinte: u64,
+    /// Les commandes de chaque pas joué depuis le départ en mode piste (`pas`, `pas_replay`).
+    enregistrement: Vec<Commandes>,
+    /// Le replay armé par `jouer_replay`.
+    lecture: Option<Replay>,
     base: Base<RefCounted>,
 }
 
 impl SimulationStrox {
+    /// Remet la course au départ et vide l'enregistrement (le replay armé reste).
+    fn remettre_au_depart(&mut self) {
+        if let Some((course, fichier)) = self.course.as_mut() {
+            *course = SimulationCourse::depuis_fichier(fichier);
+            self.etat = course.etat();
+        } else if let Some(sim) = self.sim.as_mut() {
+            sim.recommencer();
+            self.etat = sim.etat();
+        }
+        self.enregistrement.clear();
+        self.commandes = Commandes::default();
+        self.boite.recommencer();
+    }
+
     /// La physique de la voiture, en mode piste comme sur le sol plat.
     fn simulation(&self) -> Option<&Simulation> {
         self.course.as_ref().map(|(c, _)| c.simulation()).or(self.sim.as_ref())
@@ -44,6 +64,8 @@ impl SimulationStrox {
         self.etat = sim.etat();
         self.sim = Some(sim);
         self.course = None;
+        self.enregistrement.clear();
+        self.lecture = None;
         self.commandes = Commandes::default();
         self.boite.recommencer();
     }
@@ -62,6 +84,9 @@ impl SimulationStrox {
         let course = SimulationCourse::depuis_fichier(&fichier);
         self.etat = course.etat();
         self.course = Some((course, fichier));
+        self.empreinte = replay::empreinte(octets.as_slice());
+        self.enregistrement.clear();
+        self.lecture = None;
         self.sim = None;
         self.commandes = Commandes::default();
         self.boite.recommencer();
@@ -133,15 +158,7 @@ impl SimulationStrox {
     /// mode piste, la course repart de zéro (points de passage, arrivée).
     #[func]
     fn recommencer(&mut self) {
-        if let Some((course, fichier)) = self.course.as_mut() {
-            *course = SimulationCourse::depuis_fichier(fichier);
-            self.etat = course.etat();
-        } else if let Some(sim) = self.sim.as_mut() {
-            sim.recommencer();
-            self.etat = sim.etat();
-        }
-        self.commandes = Commandes::default();
-        self.boite.recommencer();
+        self.remettre_au_depart();
     }
 
     /// Avance d'un pas de 1 ms avec ces commandes. Sans effet si aucune voiture n'a été créée. En mode piste,
@@ -152,10 +169,113 @@ impl SimulationStrox {
         if let Some((course, _)) = self.course.as_mut() {
             self.commandes = commandes;
             self.etat = course.pas(commandes);
+            self.enregistrement.push(commandes);
         } else if let Some(sim) = self.sim.as_mut() {
             self.commandes = commandes;
             self.etat = sim.pas(commandes);
         }
+    }
+
+    /// Pour chaque point de passage franchi, dans l'ordre, le numéro de pas (compteur après le pas) où il l'a été,
+    /// sans l'arrivée. Vide sur le sol plat.
+    #[func]
+    fn passages(&self) -> PackedInt32Array {
+        let p: Vec<i32> = self.course.as_ref().map_or_else(Vec::new, |(c, _)| c.passages().iter().map(|&p| p as i32).collect());
+        PackedInt32Array::from(p.as_slice())
+    }
+
+    /// Le replay de la course en cours (format `GTRP`, voir `strox_course::replay`) : clé et empreinte de la piste
+    /// chargée, commandes de chaque pas joué depuis le départ, pas d'arrivée, passages. Vide sur le sol plat.
+    #[func]
+    fn replay_octets(&self) -> PackedByteArray {
+        let Some((course, fichier)) = self.course.as_ref() else { return PackedByteArray::new() };
+        let replay = Replay {
+            cle_piste: fichier.cle.clone(),
+            empreinte_piste: self.empreinte,
+            commandes: self.enregistrement.clone(),
+            pas_arrivee: course.pas_arrivee(),
+            passages: course.passages().to_vec(),
+        };
+        PackedByteArray::from(replay.en_octets().as_slice())
+    }
+
+    /// Empreinte (FNV-1a 64 bits des octets du `.piste` chargé), un `int` qui garde les bits du `u64`. 0 sur le sol plat.
+    #[func]
+    fn empreinte_piste(&self) -> i64 {
+        if self.course.is_some() { self.empreinte as i64 } else { 0 }
+    }
+
+    /// Arme un replay : vérifie le format puis que la clé et l'empreinte sont celles de la piste chargée (sinon
+    /// erreur en console et `false`, rien de changé), remet la course au départ et prépare la lecture par `pas_replay`.
+    #[func]
+    fn jouer_replay(&mut self, octets: PackedByteArray) -> bool {
+        let Some((_, fichier)) = self.course.as_ref() else {
+            godot_error!("SimulationStrox.jouer_replay : aucune piste chargée");
+            return false;
+        };
+        let replay = match Replay::depuis_octets(octets.as_slice()) {
+            Ok(r) => r,
+            Err(e) => {
+                godot_error!("SimulationStrox.jouer_replay : replay invalide : {e}");
+                return false;
+            }
+        };
+        if replay.cle_piste != fichier.cle || replay.empreinte_piste != self.empreinte {
+            godot_error!(
+                "SimulationStrox.jouer_replay : le replay est d'une autre piste (replay « {} », piste chargée « {} », ou fichier de piste différent)",
+                replay.cle_piste,
+                fichier.cle
+            );
+            return false;
+        }
+        self.remettre_au_depart();
+        self.lecture = Some(replay);
+        true
+    }
+
+    /// Joue un pas avec les commandes du replay armé (enregistré comme `pas`). `false`, sans avancer, quand le replay
+    /// est épuisé ou qu'aucun n'est armé.
+    #[func]
+    fn pas_replay(&mut self) -> bool {
+        let Some(c) = self.lecture.as_ref().and_then(|r| r.commandes.get(self.enregistrement.len())).copied() else { return false };
+        self.pas(c.haut, c.droite, c.bas, c.gauche, c.reset);
+        true
+    }
+
+    /// Infos d'un replay sans l'armer : `{valide: bool, cle_piste: String, empreinte: int, nombre_pas: int,
+    /// pas_arrivee: int (-1 si aucune), passages: PackedInt32Array}`. Un replay invalide donne `valide = false` et des
+    /// valeurs vides.
+    #[func]
+    fn replay_infos(&self, octets: PackedByteArray) -> VarDictionary {
+        match Replay::depuis_octets(octets.as_slice()) {
+            Ok(r) => {
+                let passages: Vec<i32> = r.passages.iter().map(|&p| p as i32).collect();
+                vdict! {
+                    "valide" => true,
+                    "cle_piste" => &GString::from(r.cle_piste.as_str()),
+                    "empreinte" => r.empreinte_piste as i64,
+                    "nombre_pas" => r.commandes.len() as i64,
+                    "pas_arrivee" => r.pas_arrivee.map_or(-1, i64::from),
+                    "passages" => &PackedInt32Array::from(passages.as_slice()),
+                }
+            }
+            Err(_) => vdict! {
+                "valide" => false,
+                "cle_piste" => &GString::new(),
+                "empreinte" => 0i64,
+                "nombre_pas" => 0i64,
+                "pas_arrivee" => -1i64,
+                "passages" => &PackedInt32Array::new(),
+            },
+        }
+    }
+
+    /// L'octet de commandes du pas `pas` (0 est le premier) du replay armé, pour afficher les touches : bits 1 haut,
+    /// 2 droite, 4 bas, 8 gauche, 16 reset. -1 hors bornes ou sans replay armé.
+    #[func]
+    fn commandes_replay(&self, pas: i64) -> i64 {
+        let Some(r) = self.lecture.as_ref() else { return -1 };
+        usize::try_from(pas).ok().and_then(|i| r.commandes.get(i)).map_or(-1, |&c| i64::from(replay::commandes_en_octet(c)))
     }
 
     /// Position monde du centre de la roue `i` (0, 1 avant, 2, 3 arrière) après le dernier pas. `Vector3.ZERO` si

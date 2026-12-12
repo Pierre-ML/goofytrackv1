@@ -11,6 +11,8 @@ La logique de course au-dessus du moteur [`strox`](../moteur), sans interface : 
     compteur de pas et les détecteurs ;
   - `etat()` (`strox::Etat`), `prochain_point()` (`nextCheckpointIndex`), `pas_arrivee()` (`finishFrames`),
     `course()`, `frames()`, `simulation_mut()` (vitesses du châssis entre deux pas).
+  `passages()` : pour chaque point de passage franchi, dans l'ordre, la valeur de `frames` à son franchissement (sans l'arrivée) ; ajout pur, rien d'autre ne change.
+- `replay` : une course enregistrée (`Replay { cle_piste, empreinte_piste, commandes, pas_arrivee, passages }`). Strox est déterministe : les mêmes commandes sur la même piste redonnent la même course au bit près (testé sur Spa). `en_octets` / `depuis_octets` : en-tête `GTRP`, version `u16` = 1, clé, empreinte, arrivée, passages, puis les commandes en plages (nombre de pas `u32` + octet : bits 1 haut, 2 droite, 4 bas, 8 gauche, 16 reset), petit-boutiste ; un fichier tronqué, d'une autre version, avec des octets en trop ou de plus de 10 millions de pas est refusé. `empreinte(octets)` : FNV-1a 64 bits du fichier `.piste`, pour refuser un replay sur une autre piste.
 - `passage` : points de passage, arrivée, réapparition (boîtes orientées, constantes mesurées sur l'original).
 - `appliquer_coque` : la coque de la voiture depuis le maillage `Collision`.
 - `fichier` : le fichier de piste de Godot (`.piste`, binaire petit-boutiste, en-tête `GTPISTE` + version `u16`, version 2 : l'environnement du terrain `ete`/`hiver`/`desert` ou vide ; la version 1 reste lisible).

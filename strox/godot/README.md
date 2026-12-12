@@ -59,6 +59,20 @@ Son du moteur (la boîte de vitesses du mod, `crates/goofy-logic/src/gearbox.rs`
 - `pieces_affichage() -> Array` : un `Dictionary` `{affichage: String, position: Vector3, rotation: Quaternion}` par pièce posée dont le type a un maillage d'affichage (`"circuits/<cle>/<cle>.glb#<Maillage>"`) ; position = tuile × 5 m, rotation = l'une des 24 orientations, comme la pose physique.
 - `pas(..., reset)` : `reset` (front montant) replace la voiture au dernier point de passage franchi, sans effet avant le premier. `recommencer()` refait la course de zéro (la simulation est reconstruite à partir du fichier).
 
+### Replays (étape 4)
+
+En mode piste, chaque appel de `pas(...)` ajoute ses commandes à un enregistrement ; `recommencer()` et `charger_piste()` le vident. Les replays suivent le format `GTRP` de `strox_course::replay` (voir `strox/course/README.md`). Sur le sol plat, ces méthodes renvoient vide, -1 ou `false`.
+
+- `passages() -> PackedInt32Array` : le numéro de pas (compteur après le pas) de chaque point de passage franchi, dans l'ordre, sans l'arrivée.
+- `replay_octets() -> PackedByteArray` : le replay de la course en cours (clé et empreinte du `.piste` chargé, commandes enregistrées, pas d'arrivée, passages).
+- `empreinte_piste() -> int` : FNV-1a 64 bits des octets du `.piste` chargé (bits du `u64` dans un `int`).
+- `jouer_replay(octets) -> bool` : vérifie le format et que la clé et l'empreinte sont celles de la piste chargée (sinon erreur en console et `false`, rien de changé), remet la course au départ et arme la lecture.
+- `pas_replay() -> bool` : joue un pas avec les commandes du replay armé (enregistré comme `pas`) ; `false`, sans avancer, quand le replay est épuisé ou absent.
+- `replay_infos(octets) -> Dictionary` : `{valide, cle_piste, empreinte, nombre_pas, pas_arrivee (-1 si aucune), passages}` sans armer le replay.
+- `commandes_replay(pas) -> int` : l'octet de commandes (1 haut, 2 droite, 4 bas, 8 gauche, 16 reset) du pas donné du replay armé, -1 hors bornes.
+
+Le rejeu au bit près (même arrivée, mêmes passages, même état final) est testé dans `strox-course` (`tests.rs`) ; les méthodes Godot ne se testent que dans Godot.
+
 ## Vitesse
 
 Le dev du dépôt compile `strox`, `strox-course` et `goofy-logic` en `opt-level = 3` (`[profile.dev.package.*]` du `Cargo.toml` racine) pour que l'extension chargée en debug par l'éditeur tienne 1 000 pas/s en temps réel ; cela ne change pas les résultats. Le test `cargo test -p strox-godot vitesse -- --nocapture` chronomètre 10 000 pas (avec le son et les roues une fois par image).

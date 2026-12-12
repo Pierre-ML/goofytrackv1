@@ -54,3 +54,25 @@ Produit `capture00000000.png`, etc. (images 50, 110, 170 et 230 : une par camér
 - Les pistes et glb sont générés (ignorés par git) : `cargo run -p strox-ref --release --bin pistes-godot -- tous` (ou `-- officielles` : une piste officielle dont une pièce manque encore à `goofy-pieces` n'est pas écrite, les identifiants manquants sont affichés), puis `godot --headless --path godot --import`.
 - Le décor est construit de façon synchrone (0,4 à 1,2 s) ; à passer sur un thread plus tard.
 - Captures : `GOOFY_CIRCUIT=spa GOOFY_CAPTURE=1 godot --path godot res://scenes/circuit.tscn --write-movie <dossier>/c.png --fixed-fps 60 --quit-after 112` (images 50 : poursuite, 100 : large).
+
+## Course (étape 4)
+
+Interface de test (avant l'interface V3.0). `scripts/circuit.gd` porte la course ; les pièces sont dans `scripts/course/`.
+
+- **Départ** : la voiture attend sur la ligne, simulation figée, chrono à 0:00.000. La course démarre à la première commande de conduite (accélérer, freiner, braquer) ; le pas 0 est joué avec cette commande. T / Y recommence (retour en attente) ; R / A réapparaît au dernier point de passage (géré par la simulation).
+- **Chrono et secteurs** (`hud_course.gd`, `chrono.gd`) : `m:ss.mmm` (pas × 1 ms), un secteur par point de passage plus le dernier jusqu'à l'arrivée (comme `game/mod/apex-timer.js`). Chaque secteur fini montre son écart au record : vert plus rapide, jaune plus lent, violet meilleur secteur de la session ; gris à venir. L'écart en direct est donné à chaque point de passage (`passages()` de la simulation). Sans record, les secteurs montrent leur durée.
+- **Arrivée** : écran « Arrivée — m:ss.mmm », écart au record ou « Nouveau record ». Le replay de la course (enregistré par Strox à chaque pas) est écrit dans `user://replays/<clé>/derniere.gtrp` et, si c'est un record, dans `meilleure.gtrp` (`stockage.gd`). Un replay n'est comparé qu'après `replay_infos` : clé et empreinte de la piste (FNV-1a du `.piste`) doivent être celles de la piste chargée, sinon il est ignoré (un record d'une ancienne version de la piste n'existe plus). Boutons : Recommencer (T / Y), Revoir le replay (V / X), Menu (Échap).
+- **Fantôme** (`fantome.gd`) : si un record valide existe, une seconde `SimulationStrox` (même `.piste`) rejoue le record par `pas_replay()`, un pas par pas du joueur, à partir du départ. Voiture de `voiture.tscn` aux matériaux copiés en transparence alpha, sans ombre, sans son, aucune collision avec le joueur (deux simulations séparées). G l'affiche ou le masque.
+- **Replay** : la simulation avance par `pas_replay()`. HUD « Replay » (chrono, secteurs comparés au record), P pause, 1 / 2 / 3 vitesse ×0,5 / ×1 / ×2 (le nombre de pas par image change, jamais la durée d'un pas), T / Y recommence la lecture, Échap menu. Au menu, « Revoir le record » est à côté de chaque piste qui en a un valide.
+- La simulation reste faite de pas fixes de 1 ms découplés de l'image (hooks `_echelle_temps()` et `_jouer_pas()` de `principale.gd`) ; rien d'aléatoire.
+- Actions ajoutées en code (`actions.gd`) : `fantome` (G), `revoir` (V, X de la manette), `vitesse_demi` / `vitesse_normale` / `vitesse_double` (1, 2, 3).
+
+Variables d'environnement : `GOOFY_REPLAY=meilleure|derniere` (lance directement un replay), `GOOFY_REPLAYS=<dossier>` (remplace `user://replays`, pour les tests et captures), `GOOFY_PILOTE=<fichier .cmd>` (joue les commandes du pilote automatique), `GOOFY_ECHELLE_TEMPS=5` (plus de pas par image, plafonné à 100 par image : pratique pour capturer une course entière).
+
+Test sans affichage : `godot --headless --path godot -s res://tests/replays.gd -- target/pilote-strox` (appelé par `strox/godot/verifier.sh`). Pour chaque piste ayant des commandes du pilote : course jouée avec `pas()`, `replay_infos` (même arrivée, mêmes points de passage), rejeu par `jouer_replay` + `pas_replay` sur une nouvelle simulation (même pas d'arrivée au pas près, donc même temps au millième, même état final `etat_octets`), replay d'une autre piste ou tronqué refusé, aller-retour par fichier sous `user://`. Les courses sont coupées à 300 000 pas. Les deux lignes `ERROR` de `jouer_replay` pendant ce test sont les refus attendus.
+
+Captures (exemple : course de Montbéliard avec le pilote, à 5× le temps, record déjà enregistré) :
+
+```
+GOOFY_REPLAYS=<dossier> GOOFY_CIRCUIT=montbeliard GOOFY_PILOTE=<fichier>.cmd GOOFY_ECHELLE_TEMPS=5 GOOFY_CAPTURE=1 godot --path godot res://scenes/circuit.tscn --write-movie <dossier>/c.png --fixed-fps 60 --quit-after 1020
+```

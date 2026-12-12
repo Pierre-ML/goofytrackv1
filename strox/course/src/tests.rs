@@ -128,3 +128,117 @@ fn coque_depuis_le_maillage() {
     appliquer_coque(&mut r, 0.6, &[0.0; 9]);
     assert_eq!(r.points_coque.len(), 48);
 }
+
+// ---------------------------------------------------------------- replay
+
+use crate::replay::{self, Replay};
+
+/// Une suite de commandes déterministe : gaz, virages, frein et quelques reset.
+fn commandes_de_test(k: u32) -> Commandes {
+    Commandes { haut: k % 700 < 600, droite: k % 400 > 330, bas: k % 900 > 860, gauche: k % 550 > 500, reset: k % 1300 == 1299 }
+}
+
+/// Joue `n` pas de la suite de test, puis renvoie le replay de la course.
+fn jouer_et_enregistrer(v: &mut SimulationCourse, n: u32) -> Replay {
+    let mut commandes = Vec::new();
+    for k in 0..n {
+        let c = commandes_de_test(k);
+        commandes.push(c);
+        v.pas(c);
+    }
+    Replay { cle_piste: "essai".into(), empreinte_piste: 42, commandes, pas_arrivee: v.pas_arrivee(), passages: v.passages().to_vec() }
+}
+
+#[test]
+fn replay_aller_retour_en_octets() {
+    let r = Replay {
+        cle_piste: "spa é".into(),
+        empreinte_piste: 0x0123_4567_89ab_cdef,
+        commandes: (0..3000).map(commandes_de_test).collect(),
+        pas_arrivee: Some(2999),
+        passages: vec![120, 800, 1500],
+    };
+    let o = r.en_octets();
+    assert_eq!(&o[..4], b"GTRP");
+    assert_eq!(u16::from_le_bytes([o[4], o[5]]), 1);
+    assert!(o.len() < 3000, "les commandes sont compressées en plages ({} octets)", o.len());
+    assert_eq!(Replay::depuis_octets(&o).unwrap(), r);
+    // sans arrivée ni commandes
+    let vide = Replay { cle_piste: String::new(), empreinte_piste: 0, commandes: vec![], pas_arrivee: None, passages: vec![] };
+    assert_eq!(Replay::depuis_octets(&vide.en_octets()).unwrap(), vide);
+    // octet de commandes
+    let c = Commandes { haut: true, droite: false, bas: true, gauche: true, reset: true };
+    assert_eq!(replay::commandes_en_octet(c), 1 + 4 + 8 + 16);
+    assert_eq!(replay::octet_en_commandes(29), c);
+}
+
+#[test]
+fn replay_refuse_les_fichiers_invalides() {
+    let r = Replay { cle_piste: "spa".into(), empreinte_piste: 7, commandes: vec![Commandes::default(); 10], pas_arrivee: Some(5), passages: vec![3] };
+    let o = r.en_octets();
+    // tronqué à toutes les longueurs
+    for n in 0..o.len() {
+        assert!(Replay::depuis_octets(&o[..n]).is_err(), "accepté tronqué à {n} octets");
+    }
+    // autre version, mauvais en-tête, octets en trop, octet de commandes invalide
+    let mut v = o.clone();
+    v[4] = 2;
+    assert!(Replay::depuis_octets(&v).unwrap_err().contains("version"));
+    let mut v = o.clone();
+    v[0] = b'X';
+    assert!(Replay::depuis_octets(&v).is_err());
+    let mut v = o.clone();
+    v.push(0);
+    assert!(Replay::depuis_octets(&v).is_err());
+    let mut v = o.clone();
+    *v.last_mut().unwrap() = 0xff;
+    assert!(Replay::depuis_octets(&v).is_err());
+    // une plage annonçant des milliards de pas est refusée sans allouer
+    let mut v = o;
+    let n = v.len();
+    v[n - 5..n - 1].copy_from_slice(&u32::MAX.to_le_bytes());
+    assert!(Replay::depuis_octets(&v).is_err());
+}
+
+#[test]
+fn empreinte_fnv1a() {
+    assert_eq!(replay::empreinte(b""), 0xcbf2_9ce4_8422_2325);
+    assert_eq!(replay::empreinte(b"a"), 0xaf63_dc4c_8601_ec8c);
+    assert_ne!(replay::empreinte(b"spa"), replay::empreinte(b"spb"));
+}
+
+/// Rejoue `replay` sur `neuve` et vérifie le même résultat au bit près que la course `v`.
+fn verifier_rejeu(v: &SimulationCourse, mut neuve: SimulationCourse, replay: &Replay) {
+    for c in &replay.commandes {
+        neuve.pas(*c);
+    }
+    assert_eq!(neuve.pas_arrivee(), replay.pas_arrivee);
+    assert_eq!(neuve.passages(), replay.passages.as_slice());
+    assert_eq!(neuve.frames(), v.frames());
+    assert_eq!(format!("{:?}", neuve.etat()), format!("{:?}", v.etat()));
+}
+
+#[test]
+fn replay_rejoue_la_meme_course_en_memoire() {
+    let mut v = voiture_ligne();
+    let mut replay = jouer_et_enregistrer(&mut v, 6000);
+    assert!(!replay.passages.is_empty(), "la course d'essai franchit au moins un point de passage");
+    assert_eq!(v.passages().len(), usize::from(v.prochain_point()));
+    assert!(replay.passages.windows(2).all(|p| p[0] < p[1]) && replay.passages.iter().all(|&p| p >= 1 && p <= 6000));
+    // passe par le fichier binaire
+    replay = Replay::depuis_octets(&replay.en_octets()).unwrap();
+    verifier_rejeu(&v, voiture_ligne(), &replay);
+}
+
+#[test]
+fn replay_rejoue_la_meme_course_sur_spa() {
+    let chemin = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../godot/assets/pistes/spa.piste");
+    let Ok(octets) = std::fs::read(&chemin) else { return };
+    let fichier = fichier::lire(&octets).expect("spa.piste valide");
+    let mut v = SimulationCourse::depuis_fichier(&fichier);
+    let mut replay = jouer_et_enregistrer(&mut v, 3000);
+    replay.cle_piste = fichier.cle.clone();
+    replay.empreinte_piste = replay::empreinte(&octets);
+    let replay = Replay::depuis_octets(&replay.en_octets()).unwrap();
+    verifier_rejeu(&v, SimulationCourse::depuis_fichier(&fichier), &replay);
+}

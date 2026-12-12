@@ -37,3 +37,6 @@ DOSSIER="$(cd target/godot-scenarios/references && pwd)"
 
 echo "== Test dans Godot : circuits (pistes .piste et, si présentes, commandes du pilote)"
 "$GODOT" --headless --path godot -s res://tests/circuits.gd -- "$RACINE/target/pilote-strox"
+
+echo "== Test dans Godot : replays (rejeu identique au pas près, état final compris, aller-retour par fichier)"
+"$GODOT" --headless --path godot -s res://tests/replays.gd -- "$RACINE/target/pilote-strox"

@@ -11,8 +11,8 @@ extends "res://scripts/principale.gd"
 const RUGOSITE_DECOR := {"sol": 1.0, "decor": 0.9}
 const DOSSIER_ASSETS := "res://assets/"
 
-# Environnement du terrain des pistes sans décor (ete, hiver, desert, riviera). Le fichier .piste ne porte pas encore
-# l'environnement : « ete » par défaut. Variable d'environnement GOOFY_ENVIRONNEMENT : le remplace.
+# Environnement du terrain des pistes sans décor (ete, hiver, desert, riviera) : celui du fichier .piste (pistes
+# officielles) ; « ete » par défaut si le fichier n'en porte pas. Variable d'environnement GOOFY_ENVIRONNEMENT : la remplace.
 @export var environnement := "ete"
 const GRAINE_TERRAIN := 2024
 
@@ -21,9 +21,9 @@ var _boite_pieces := AABB()  # emprise des pièces affichées (monde)
 
 
 func _preparer() -> void:
-	var environnement := OS.get_environment("GOOFY_CIRCUIT")
-	if environnement != "":
-		cle = environnement
+	var cle_env := OS.get_environment("GOOFY_CIRCUIT")
+	if cle_env != "":
+		cle = cle_env
 	camera.far = 8000.0
 	var chemin := "res://assets/pistes/%s.piste" % cle
 	var octets := FileAccess.get_file_as_bytes(chemin)
@@ -110,6 +110,8 @@ func _afficher_decor() -> void:
 # plat reste à y = 0 sous la piste : il est réduit à l'emprise + 30 m, là où le terrain commence.
 func _afficher_terrain() -> void:
 	var env := OS.get_environment("GOOFY_ENVIRONNEMENT")
+	if env == "":
+		env = simulation.environnement_piste()
 	if env == "":
 		env = environnement
 	var boite := _boite_pieces

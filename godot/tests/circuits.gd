@@ -1,6 +1,6 @@
 extends SceneTree
-# Test sans affichage : charge chaque fichier .piste de res://assets/pistes/ avec SimulationStrox.charger_piste
-# (nombre de pièces et de points de passage), puis, si le pilote automatique a enregistré ses commandes
+# Test sans affichage : charge chaque fichier .piste de res://assets/pistes/ (circuits du mod et pistes officielles) avec SimulationStrox.charger_piste
+# (nombre de pièces, de points de passage et environnement ; une piste officielle sans environnement est un échec), puis, si le pilote automatique a enregistré ses commandes
 # (target/pilote-strox/<cle>.cmd, lignes « pas,haut,droite,bas,gauche,reset »), les rejoue et affiche les points
 # franchis et le pas d'arrivée. Sans pistes ou sans commandes : signalé, sans échec.
 # Usage : godot --headless --path godot -s res://tests/circuits.gd -- [dossier des .cmd]
@@ -38,7 +38,14 @@ func _tester(cle: String, dossier_cmd: String) -> int:
 		return 1
 	var pieces := simulation.pieces_affichage().size()
 	var points := simulation.nombre_points()
+	var environnement := simulation.environnement_piste()
 	var ligne := "%s (%s) : %d pièces affichées, %d points de passage" % [cle, simulation.nom_piste(), pieces, points]
+	if environnement != "":
+		ligne += ", terrain " + environnement
+	var officielle := cle.begins_with("summer") or cle.begins_with("winter") or cle.begins_with("desert")
+	if officielle != (environnement != "") or (officielle and not environnement in ["ete", "hiver", "desert"]):
+		print(ligne, ", ECHEC (environnement « %s » inattendu)" % environnement)
+		return 1
 	if simulation.cle_piste() != cle or points <= 0 or pieces <= 0:
 		print(ligne, ", ECHEC (clé %s)" % simulation.cle_piste())
 		return 1

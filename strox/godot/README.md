@@ -54,7 +54,7 @@ Son du moteur (la boîte de vitesses du mod, `crates/goofy-logic/src/gearbox.rs`
 `strox-godot` dépend de `strox-course`. `SimulationStrox` a deux modes exclusifs : le sol plat (`creer_sol_plat`) et une piste (`charger_piste`) ; toutes les méthodes ci-dessus (pas, position, roues, `moteur_son`, `recommencer`...) marchent dans les deux, sur la simulation de course en mode piste.
 
 - `charger_piste(octets: PackedByteArray) -> bool` : lit un fichier `.piste` (`strox_course::fichier::lire`) et construit la course (`SimulationCourse::depuis_fichier`), voiture sur le départ. Fichier invalide : `false`, erreur en console, rien de changé.
-- `nom_piste()`, `cle_piste()` : `String` (vides sur le sol plat).
+- `nom_piste()`, `cle_piste()` : `String` (vides sur le sol plat). `environnement_piste()` : `ete`, `hiver` ou `desert` pour une piste officielle, vide pour un circuit qui a son décor (et pour un fichier de version 1, sur le sol plat).
 - `prochain_point()` : nombre de points de passage franchis ; `nombre_points()` : total ; `pas_arrivee()` : pas de franchissement de la ligne, -1 si la course n'est pas finie.
 - `pieces_affichage() -> Array` : un `Dictionary` `{affichage: String, position: Vector3, rotation: Quaternion}` par pièce posée dont le type a un maillage d'affichage (`"circuits/<cle>/<cle>.glb#<Maillage>"`) ; position = tuile × 5 m, rotation = l'une des 24 orientations, comme la pose physique.
 - `pas(..., reset)` : `reset` (front montant) replace la voiture au dernier point de passage franchi, sans effet avant le premier. `recommencer()` refait la course de zéro (la simulation est reconstruite à partir du fichier).
@@ -90,6 +90,6 @@ La classe `TerrainCircuit` (`src/terrain.rs` et `src/terrain/`, RefCounted) fabr
 - `statistiques()` : `sommets`, `arbres`, `rochers`, `cactus`.
 - Les bornes sont l'emprise de la piste (seuls x et z comptent ; le sol plat reste à y = 0). Le terrain ne dessine rien à moins de 30 m des bornes, son relief est exactement nul jusqu'à 40 m : jamais sous ni au-dessus de la piste. Le sol plat de la scène reste dans ce « trou » (`circuit.gd` le réduit à l'emprise + 30 m).
 - Déterministe : bruit de valeur et hasard écrits dans `src/terrain/bruit.rs` (hachage d'entiers), tirage par cellule ; mêmes arguments, même terrain. Mesuré : environ 0,35 à 0,5 million de sommets (jusqu'à 0,6 pour une piste de 2 km), 0,4 à 0,9 s en debug.
-- Branchement : `godot/scripts/circuit.gd` construit le terrain pour les pistes sans décor `DecorCircuit` (Goofy Coaster, Killer Loop, pistes officielles à venir) avec les bornes des pièces affichées. Le fichier `.piste` ne porte pas encore l'environnement : `ete` par défaut (propriété `environnement` ou variable `GOOFY_ENVIRONNEMENT`).
+- Branchement : `godot/scripts/circuit.gd` construit le terrain pour les pistes sans décor `DecorCircuit` (Goofy Coaster, Killer Loop, pistes officielles) avec les bornes des pièces affichées. L'environnement est celui du fichier `.piste` (`environnement_piste()`, pistes officielles) ; `ete` par défaut s'il est vide (propriété `environnement`) ; la variable `GOOFY_ENVIRONNEMENT` est prioritaire.
 - Scène d'essai : `godot/scenes/essai_terrain.tscn` (variable `GOOFY_TERRAIN`), emprise fictive de 300 × 300 m.
-- Il reste à faire : la mer de la Riviera, les villages ; porter l'environnement dans le `.piste`.
+- Il reste à faire : la mer de la Riviera, les villages .

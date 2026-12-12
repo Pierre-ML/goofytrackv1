@@ -106,3 +106,59 @@ fn les_pieces_standard_sont_refusees_proprement() {
         Ok(p) => assert!(p.pieces.len() > 80),
     }
 }
+
+/// Tout droit à pleine accélération, puis un léger braquage à gauche (30 pas) : de quoi rouler sur la piste.
+fn commandes_simples(k: u32) -> Commandes {
+    Commandes { haut: true, gauche: (300..330).contains(&k), ..Commandes::default() }
+}
+
+#[test]
+fn pistes_officielles_fidelite_physique() {
+    const PAS: u32 = 3000;
+    // les pièces du mod d'abord : polysim ne doit rien charger avant
+    pistes_mod::enregistrer(&racine()).unwrap();
+    println!("{:<9} {:>9} {:>10} {:>10} {:>10}", "piste", "600 (cm)", "3000 (cm)", "max (cm)", "distance (m)");
+    let (mut comparees, mut refusees) = (0, Vec::new());
+    for (cle, _, environnement) in pistes_mod::pistes_officielles() {
+        let piste = match pistes_mod::convertir_officielle(&racine(), &cle).unwrap() {
+            Ok(p) => p,
+            Err(manquantes) => {
+                refusees.push(format!("{cle} (pièces {manquantes:?})"));
+                continue;
+            }
+        };
+        assert_eq!(piste.environnement, environnement);
+        let relu = fichier::lire(&fichier::ecrire(&piste)).unwrap();
+        assert_eq!(relu, piste, "{cle} : relecture");
+        let mut a = SimulationCourse::depuis_fichier(&relu);
+        let mut b = chemin_actuel(&cle);
+        // pose de départ : celle de polysim (pièces d'origine), à 1 mm et 1e-4 près
+        let (pa, pb) = (a.etat(), b.etat());
+        let dp = (0..3).map(|i| (pa.position[i] - pb.position[i]).abs()).fold(0.0f32, f32::max);
+        let dq = (0..4).map(|i| (pa.rotation[i] - pb.rotation[i]).abs()).fold(0.0f32, f32::max);
+        println!("{cle}: départ position {:?} rotation {:?} ; écart {dp:.5} m, {dq:.6}", pb.position, pb.rotation);
+        assert!(dp < 0.001 && dq < 1e-4, "{cle} : pose de départ différente : {:?} {:?} contre {:?} {:?}", pa.position, pa.rotation, pb.position, pb.rotation);
+        let depart = b.pas(commandes_simples(0)).position;
+        a.pas(commandes_simples(0));
+        let (mut final_, mut max, mut parcouru, mut ecart600) = (0.0f32, 0.0f32, 0.0f32, 0.0f32);
+        let mut premier = None;
+        for k in 1..PAS {
+            let (ea, eb) = (a.pas(commandes_simples(k)), b.pas(commandes_simples(k)));
+            final_ = (0..3).map(|i| (ea.position[i] - eb.position[i]).powi(2)).sum::<f32>().sqrt();
+            max = max.max(final_);
+            if k == 599 {
+                ecart600 = final_;
+            }
+            if final_ > 0.01 && premier.is_none() {
+                premier = Some((k, eb.position, final_));
+            }
+            parcouru = (0..3).map(|i| (eb.position[i] - depart[i]).powi(2)).sum::<f32>().sqrt();
+        }
+        println!("{cle:<9} {:>9.3} {:>10.3} {:>10.3} {:>10.1}  premier écart > 1 cm : {premier:?}", ecart600 * 100.0, final_ * 100.0, max * 100.0, parcouru);
+        // au-delà, une chute de dizaines de mètres amplifie les écarts de quelques millimètres des pièces : informatif
+        assert!(ecart600 < 0.05, "{cle} : écart à 600 pas {ecart600} m (>= 5 cm)");
+        assert!(parcouru > 1.0, "{cle} : la voiture d'origine n'a pas bougé");
+        comparees += 1;
+    }
+    println!("{comparees} pistes comparées ; non convertibles : {}", if refusees.is_empty() { "aucune".into() } else { refusees.join(", ") });
+}

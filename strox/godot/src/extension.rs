@@ -80,6 +80,13 @@ impl SimulationStrox {
         self.course.as_ref().map_or_else(GString::new, |(_, f)| GString::from(f.cle.as_str()))
     }
 
+    /// Environnement du terrain de la piste chargée : `ete`, `hiver` ou `desert` (pistes officielles) ; vide pour un
+    /// circuit qui a son propre décor, pour une piste d'une ancienne version du format et sur le sol plat.
+    #[func]
+    fn environnement_piste(&self) -> GString {
+        self.course.as_ref().map_or_else(GString::new, |(_, f)| GString::from(f.environnement.as_str()))
+    }
+
     /// Index du prochain point de passage à franchir, c'est-à-dire le nombre de points franchis (0 sur le sol plat).
     #[func]
     fn prochain_point(&self) -> i64 {

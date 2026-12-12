@@ -1,7 +1,7 @@
 //! Portiques (départs, points de passage, arrivées) et virages relevés des pistes officielles.
 //!
 //! F1, portiques : 5, 6, 52 (route étroite de 13,1 m, murs des deux côtés), 75, 76, 77, 78 (dalle plate de
-//! 20 ou 40 m) et 92, 93 (départ plat). F6, virages relevés : 159, 163, 166, 167 (module `releves`).
+//! 20 ou 40 m) et 92, 93 (départ plat). F6, virages relevés : 159, 166, 167 (module `releves`) et 163 (module `virage`).
 //! Les chiffres viennent de mesures au rayon sur les pièces d'origine (profil du portique, détecteur,
 //! décalage de départ, voir `strox/ref/tests/pieces_standard.rs`) ; la géométrie est écrite ici.
 
@@ -11,9 +11,10 @@ use outils::Sol;
 
 mod outils;
 mod releves;
+mod virage;
 
 pub const FAMILLE: Famille = Famille {
-    ids: &[5, 6, 52, 75, 76, 77, 78, 92, 93, 159],
+    ids: &[5, 6, 52, 75, 76, 77, 78, 92, 93, 159, 163, 166, 167],
     nom,
     solide,
     decor,
@@ -77,10 +78,12 @@ fn portique(s: &mut Sol, m: Materiau, centre: f64, g: &Pied) {
     p.push([g.haut_fin[0], POUTRE_HAUT]);
     p.push(g.haut_fin);
     p.push(g.haut_debut);
-    s.prisme_z(&p, -DEMI_EPAISSEUR, DEMI_EPAISSEUR, |_, _| m, m);
+    s.prisme_z(&p, -DEMI_EPAISSEUR, DEMI_EPAISSEUR, |_, _| m, Some(m));
 }
 
-/// Route de 13,1 m à murs des deux côtés, dessus plat à 0,21 m entre les bords.
+/// Route de 13,1 m à murs des deux côtés, dessus plat à 0,21 m entre les bords. Les deux bouts sont fermés
+/// comme à l'origine : une dalle pleine sur toute la largeur et, au-dessus, un polygone par mur (pas de
+/// face au-dessus de la route entre les murs).
 fn route_etroite(s: &mut Sol) {
     let mut p = vec![[-BORD, BAS], [BORD, BAS]];
     for &(x, y) in PROFIL_BORD.iter().rev() {
@@ -89,7 +92,15 @@ fn route_etroite(s: &mut Sol) {
     for &(x, y) in PROFIL_BORD.iter() {
         p.push([-x, y]);
     }
-    s.prisme_z(&p, -DEMI_Z, DEMI_Z, |a, b| if a[1] < DESSUS + 1e-9 && b[1] < DESSUS + 1e-9 { Materiau::Route } else { Materiau::Bord }, Materiau::Route);
+    s.prisme_z(&p, -DEMI_Z, DEMI_Z, |a, b| if a[1] < DESSUS + 1e-9 && b[1] < DESSUS + 1e-9 { Materiau::Route } else { Materiau::Bord }, None);
+    for (z, vers) in [(DEMI_Z, [0.0, 0.0, 1.0]), (-DEMI_Z, [0.0, 0.0, -1.0])] {
+        let f = |q: [f64; 2]| [q[0], q[1], z];
+        s.eventail(Materiau::Route, &[f([-BORD, BAS]), f([BORD, BAS]), f([BORD, DESSUS]), f([-BORD, DESSUS])], vers);
+        for signe in [1.0, -1.0] {
+            let mur: Vec<[f64; 3]> = PROFIL_BORD.iter().map(|&(x, y)| f([signe * x, y])).collect();
+            s.eventail(Materiau::Bord, &mur, vers);
+        }
+    }
 }
 
 /// Dalle plate de 20 m de profondeur, de `x0` à `x1`, dessus à 0,21 m.
@@ -117,7 +128,7 @@ fn nom(id: u32) -> Option<&'static str> {
         78 => "ArriveeDalle40",
         92 => "DepartDalle20",
         93 => "DepartDalle40",
-        _ => return releves::nom(id),
+        _ => return releves::nom(id).or_else(|| virage::nom(id)),
     })
 }
 
@@ -139,6 +150,7 @@ fn solide(id: u32) -> Option<Vec<(Materiau, Triangle)>> {
         }
         92 => dalle(&mut s, -10.0, 10.0),
         93 => dalle(&mut s, -10.0, 30.0),
+        163 => return virage::solide(id),
         _ => return releves::solide(id),
     }
     Some(s.tris)

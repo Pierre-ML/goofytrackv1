@@ -404,10 +404,74 @@ pub fn convertir(racine: &Path, cle: &str) -> Result<PisteFichier> {
         nom: mod_track.name.to_string(),
         cle: cle.to_string(),
         auteur: mod_track.author.to_string(),
+        // le circuit a son décor ; sans décor (Coaster, Killer Loop), Godot prend l'été par défaut
+        environnement: String::new(),
         types,
         pieces,
         sol: Some(Sol { y: 0.0, frottement: 1.0, marge: strox::piste::MARGE_TRIANGLES }),
     })
+}
+
+// ---------------------------------------------------------------- pistes officielles
+
+/// Les pistes officielles de PolyTrack, dans l'ordre du menu : (clé, nom affiché, environnement du fichier).
+pub fn pistes_officielles() -> Vec<(String, String, &'static str)> {
+    let mut liste = Vec::new();
+    for (prefixe, nombre, nom, environnement) in [("summer", 7, "Été", "ete"), ("winter", 5, "Hiver", "hiver"), ("desert", 5, "Désert", "desert")] {
+        for i in 1..=nombre {
+            liste.push((format!("{prefixe}{i}"), format!("{nom} {i}"), environnement));
+        }
+    }
+    liste
+}
+
+/// Convertit une piste officielle (`game/base/tracks/official/<cle>.track`, seul le placement des pièces est lu) en
+/// fichier de piste de Godot : toutes les pièces viennent de `goofy-pieces`, le terrain est celui de Godot
+/// (`environnement`), sol `y = 0`, pas de montagne.
+///
+/// `Ok(Err(ids))` : la piste n'est pas convertible, `goofy-pieces` n'a pas encore ces pièces (triées, sans doublon).
+pub fn convertir_officielle(racine: &Path, cle: &str) -> Result<std::result::Result<PisteFichier, Vec<u32>>> {
+    let (_, nom, environnement) = pistes_officielles().into_iter().find(|(c, _, _)| c == cle).with_context(|| format!("piste officielle inconnue : {cle}"))?;
+    enregistrer(racine)?;
+    let chemin = racine.join("game/base/tracks/official").join(format!("{cle}.track"));
+    let code = fs::read_to_string(&chemin).with_context(|| format!("lecture de {}", chemin.display()))?;
+    let info = track::decode_track(code.trim()).with_context(|| format!("décodage de {cle}.track"))?;
+
+    let mut pieces = Vec::new();
+    for partie in &info.parts {
+        for b in &partie.blocks {
+            pieces.push(PieceFichier {
+                id: u32::from(partie.id),
+                x: b.x as i32 + info.min_x,
+                y: b.y as i32 + info.min_y,
+                z: b.z as i32 + info.min_z,
+                axe: b.dir as u8,
+                rotation: b.rotation,
+                ordre: b.cp_order.map(u32::from).or(b.start_order),
+            });
+        }
+    }
+    let mut ids: Vec<u32> = Vec::new();
+    for p in &pieces {
+        if !ids.contains(&p.id) {
+            ids.push(p.id);
+        }
+    }
+    let mut manquantes: Vec<u32> = ids.iter().copied().filter(|&id| goofy_pieces::piece(id).is_none()).collect();
+    if !manquantes.is_empty() {
+        manquantes.sort_unstable();
+        return Ok(Err(manquantes));
+    }
+    let types = ids.into_iter().map(type_standard).collect::<Result<Vec<_>>>()?;
+    Ok(Ok(PisteFichier {
+        nom,
+        cle: cle.to_string(),
+        auteur: "PolyTrack".to_string(),
+        environnement: environnement.to_string(),
+        types,
+        pieces,
+        sol: Some(Sol { y: 0.0, frottement: 1.0, marge: strox::piste::MARGE_TRIANGLES }),
+    }))
 }
 
 #[cfg(test)]

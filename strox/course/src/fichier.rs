@@ -7,11 +7,12 @@
 //! départ, maillage d'affichage) et les pièces posées, de quoi construire la piste de Strox sans le code
 //! d'export de PolyTrack ni les pièces d'origine. Voir [`crate::SimulationCourse::depuis_fichier`].
 //!
-//! # Format (version 1, petit-boutiste)
+//! # Format (version 2, petit-boutiste)
 //!
 //! ```text
 //! "GTPISTE" (7 octets) · version u16
 //! nom, cle, auteur            : chaîne = longueur u16 + UTF-8
+//! environnement (version 2)   : chaîne ; "" (le circuit a son décor), "ete", "hiver" ou "desert"
 //! nombre de types u32, puis pour chaque type :
 //!     id u32 · frottement f32 · marge f32 · drapeaux u8 (1 : détecteur, 2 : décalage de départ)
 //!     [détecteur : genre i32, centre 3 x f32, taille 3 x f32]
@@ -21,6 +22,8 @@
 //!     id u32 · x i32 · y i32 · z i32 · axe u8 · rotation u8 · présence de l'ordre u8 · ordre u32
 //! sol : présence u8, puis [y f32, frottement f32, marge f32]
 //! ```
+//!
+//! La version 1 (sans environnement) est toujours lue : son environnement est alors "".
 //!
 //! Il n'y a pas de montagne : elle n'est pas reprise (le terrain autour de la piste est celui de Godot).
 //!
@@ -43,7 +46,7 @@ use crate::{Course, Detecteur, DetecteurPose, ORIENTATIONS, PiecePosee, Simulati
 /// Début de tout fichier de piste.
 pub const MAGIE: &[u8; 7] = b"GTPISTE";
 /// Version du format écrite par [`ecrire`] et lue par [`lire`].
-pub const VERSION: u16 = 1;
+pub const VERSION: u16 = 2;
 
 /// Un type de pièce : sa géométrie de collision et ce qui en fait un départ, un point de passage ou une arrivée.
 #[derive(Clone, Debug, PartialEq)]
@@ -90,6 +93,9 @@ pub struct PisteFichier {
     pub nom: String,
     pub cle: String,
     pub auteur: String,
+    /// Terrain à construire autour de la piste : "" pour un circuit qui a son propre décor, sinon "ete", "hiver"
+    /// ou "desert" (pistes officielles).
+    pub environnement: String,
     pub types: Vec<TypePiece>,
     /// Dans l'ordre d'ajout au monde de Strox.
     pub pieces: Vec<PieceFichier>,
@@ -123,6 +129,7 @@ pub fn ecrire(piste: &PisteFichier) -> Vec<u8> {
     chaine(&mut o, &piste.nom);
     chaine(&mut o, &piste.cle);
     chaine(&mut o, &piste.auteur);
+    chaine(&mut o, &piste.environnement);
     o.extend_from_slice(&(piste.types.len() as u32).to_le_bytes());
     for t in &piste.types {
         o.extend_from_slice(&t.id.to_le_bytes());
@@ -227,10 +234,11 @@ pub fn lire(octets: &[u8]) -> Result<PisteFichier, String> {
         return Err("ce n'est pas un fichier de piste (en-tête GTPISTE absent)".into());
     }
     let version = r.u16()?;
-    if version != VERSION {
+    if version != VERSION && version != 1 {
         return Err(format!("version {version} du fichier de piste non prise en charge (attendue : {VERSION})"));
     }
     let (nom, cle, auteur) = (r.chaine()?, r.chaine()?, r.chaine()?);
+    let environnement = if version >= 2 { r.chaine()? } else { String::new() };
     let mut types = Vec::new();
     for _ in 0..r.nombre(19)? {
         let id = r.u32()?;
@@ -264,7 +272,7 @@ pub fn lire(octets: &[u8]) -> Result<PisteFichier, String> {
     if r.au != octets.len() {
         return Err(format!("fichier de piste : {} octets en trop à la fin", octets.len() - r.au));
     }
-    Ok(PisteFichier { nom, cle, auteur, types, pieces, sol })
+    Ok(PisteFichier { nom, cle, auteur, environnement, types, pieces, sol })
 }
 
 // ---------------------------------------------------------------- construction
@@ -360,6 +368,7 @@ mod tests {
             nom: "Essai é".into(),
             cle: "essai".into(),
             auteur: "moi".into(),
+            environnement: "hiver".into(),
             types: vec![
                 TypePiece { id: 233, triangles: dalle.clone(), frottement: 1.0, marge: 0.01, detecteur: None, depart: Some([0.0, 0.35, 0.0]), affichage: "circuits/essai/essai.glb#EssaiStart".into() },
                 TypePiece {
@@ -392,12 +401,23 @@ mod tests {
     }
 
     #[test]
+    fn lit_la_version_1() {
+        // une version 1 : sans la chaîne d'environnement (2 octets de longueur après l'auteur)
+        let p = PisteFichier { environnement: String::new(), ..exemple() };
+        let mut octets = ecrire(&p);
+        octets[7] = 1;
+        let fin_auteur = 9 + 2 + p.nom.len() + 2 + p.cle.len() + 2 + p.auteur.len();
+        octets.drain(fin_auteur..fin_auteur + 2);
+        assert_eq!(lire(&octets).unwrap(), p);
+    }
+
+    #[test]
     fn refuse_les_fichiers_abimes() {
         let octets = ecrire(&exemple());
         assert!(lire(b"").is_err());
         assert!(lire(b"AUTRECHOSE").unwrap_err().contains("GTPISTE"));
         let mut v2 = octets.clone();
-        v2[7] = 2;
+        v2[7] = 3;
         assert!(lire(&v2).unwrap_err().contains("version"));
         for n in [8, 20, octets.len() / 2, octets.len() - 1] {
             assert!(lire(&octets[..n]).is_err(), "tronqué à {n}");

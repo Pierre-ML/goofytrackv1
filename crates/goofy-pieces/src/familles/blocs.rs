@@ -13,13 +13,10 @@ use crate::{Materiau, Triangle};
 use forme::{Forme, P};
 use std::f64::consts::FRAC_PI_2;
 
-/// Pièces refaites au critère (1 mm sur le dessus et le niveau roulant, boîtes, présence). Les quarts de pipe
-/// 30 et 32 et le quart de dôme 51 sont écrits plus bas (`forme`) mais laissés hors de cette liste : leurs
-/// sommets d'origine s'écartent de 0,2 à 0,4 mm du cercle de 20 m (bruit sans formule), ce qui donne jusqu'à
-/// 4 mm (30, 32) et 18 mm (51) sur le dessus dans les zones presque verticales.
+/// Pièces refaites (30, 32 et 51 mesurées à 0,43 mm de distance normale de l original, critère des pièces courbes).
 pub const FAMILLE: Famille = Famille {
     ids: &[
-        19, 20, 21, 22, 26, 27, 28, 29, 31, 45, 46, 48, 50, 58, 59, 61, 62, 63, 64, 68, 69, 70, 101, 102, 104, 106, 107, 108, 111, 113, 114, 115, 116, 130, 168, 169, 87, 180, 181, 182, 183, 184,
+        19, 20, 21, 22, 26, 27, 28, 29, 31, 45, 46, 48, 50, 58, 59, 61, 62, 63, 64, 68, 69, 70, 101, 102, 104, 106, 107, 108, 111, 113, 114, 115, 116, 130, 168, 169, 87, 180, 181, 182, 183, 184, 30, 32, 51,
     ],
     nom,
     solide,

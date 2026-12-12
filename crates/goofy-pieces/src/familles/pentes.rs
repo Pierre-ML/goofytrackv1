@@ -2,10 +2,12 @@
 //! Même règle que les pièces de Killer Loop : mêmes dimensions que l'origine, géométrie écrite ici
 //! (profils décrits par des formules d'après des mesures au rayon), aucun triangle copié.
 //!
-//! - F3a, pentes à murs de bord : 2, 3, 4, 13 à 18, 38, 39, 147 à 150 (98 et 156 non refaites : murs mis à l'échelle sur courbe raide).
-//! - F3b, pentes pleine largeur : 33, 34, 35, 85, 86, 88, 145, 146, 151, 152 (142, 143, 144 non refaites : sommets de départ de la courbe cisaillée).
+//! - F3a, pentes à murs de bord : 2, 3, 4, 13 à 18, 38, 39, 98, 147 à 150, 156 (98 et 156 : coques courbes à murs le long de la normale, `coque.rs`).
+//! - F3b, pentes pleine largeur : 33, 34, 35, 85, 86, 88, 142 à 146, 151, 152 (142, 143, 144 et 156 : quart de cercle cisaillé
+//!   échantillonné à pas d'arc égal depuis le bout vertical, épaisseur croissante le long de la normale, voir `courbes::coque_cisaillee`).
 //! - F3c, rampes, coins et triangles : 53 à 56, 66, 67, 71 à 73, 155, 170 à 177, 188.
 
+mod coque;
 mod courbes;
 mod dalle;
 mod prisme;
@@ -17,7 +19,7 @@ use dalle::{BORD, Fond, Pente, lineaire, quadratique};
 use prisme::{Sommet, extruder};
 
 pub const FAMILLE: Famille = Famille {
-    ids: &[2, 3, 4, 13, 14, 15, 16, 17, 18, 38, 39, 147, 148, 149, 150, 33, 34, 35, 85, 86, 145, 146, 151, 152, 88, 53, 54, 55, 56, 66, 67, 71, 72, 73, 155, 170, 171, 173, 174, 175, 176, 177, 188],
+    ids: &[2, 3, 4, 13, 14, 15, 16, 17, 18, 38, 39, 147, 148, 149, 150, 33, 34, 35, 85, 86, 145, 146, 151, 152, 88, 98, 142, 143, 144, 156, 53, 54, 55, 56, 66, 67, 71, 72, 73, 155, 170, 171, 173, 174, 175, 176, 177, 188],
     nom,
     solide,
     decor,
@@ -48,6 +50,11 @@ fn nom(id: u32) -> Option<&'static str> {
         85 => "PentePleine85",
         86 => "PentePleine86",
         88 => "PentePleine88",
+        98 => "PenteMurs98",
+        156 => "PenteMurs156",
+        142 => "PentePleine142",
+        143 => "PentePleine143",
+        144 => "PentePleine144",
         145 => "PentePleine145",
         146 => "PentePleine146",
         151 => "PentePleine151",
@@ -110,6 +117,8 @@ fn solide(id: u32) -> Option<Vec<(Materiau, Triangle)>> {
         151 => pente(-10.0, 10.0, false, false, quadratique(-30.0, 10.0, 10.0 + BAS, BAS, false), Fond::Plein(BAS)),
         152 => pente(-10.0, 10.0, false, false, quadratique(-10.0, 30.0, BAS, 10.0 + BAS, false), Fond::Plein(BAS)),
         88 => pente(-10.0, 10.0, false, false, courbes::quart_de_cercle(31), Fond::Plein(0.0)),
+        98 => Some(courbes::coque_98().solide()),
+        142 | 143 | 144 | 156 => Some(courbes::coque_cisaillee(id).solide()),
         _ => rampe(id),
     }
 }

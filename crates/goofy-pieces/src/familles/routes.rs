@@ -13,9 +13,10 @@ type Tri = (Materiau, Triangle);
 
 pub const FAMILLE: Famille = Famille { ids: IDS, nom, solide, decor, detecteur, depart };
 
-/// Pièces au niveau du millimètre. Les virages 36, 37 et 83 sont codés (`virage`) mais laissés dehors : leurs sommets d'origine
-/// s'écartent de l'arc exact de 0,1 à 1,1 mm (en rampe, 5,5 mm de hauteur par mm de décalage), ce qu'un arc calculé ne reproduit pas.
-const IDS: &[u32] = &[0, 7, 8, 9, 23, 24, 25, 44, 119];
+/// Pièces au millimètre (test `pieces_standard`, écart normal : virages 36, 37, 83 : 0,5 / 0,8 / 1,3 mm ;
+/// chicanes 41, 42, 164, 165 : 0,2 mm). Virages à dalles 94, 96, 97 : dalle au millimètre, bord approché à quelques
+/// centimètres (voir `virage_dalles` et la tolérance `PIECES_BORD_APPROCHE` du test).
+const IDS: &[u32] = &[0, 7, 8, 9, 23, 24, 25, 44, 119, 36, 37, 83, 41, 42, 164, 165, 94, 96, 97];
 
 /// Dessus roulant (m).
 const DESSUS: f64 = 0.21;
@@ -56,6 +57,13 @@ fn nom(id: u32) -> Option<&'static str> {
         36 => "VirageR30",
         37 => "VirageR50",
         83 => "VirageR90",
+        94 => "VirageDallesR50",
+        96 => "VirageDallesR70",
+        97 => "VirageDallesInterieurR50",
+        41 => "ChicaneGauche60",
+        42 => "ChicaneDroite60",
+        164 => "ChicaneGauche80",
+        165 => "ChicaneDroite80",
         _ => return None,
     })
 }
@@ -120,6 +128,13 @@ fn solide(id: u32) -> Option<Vec<Tri>> {
         36 => virage(&mut s, [30.0, 10.0], 30.0, 48),
         37 => virage(&mut s, [50.0, 10.0], 50.0, 80),
         83 => virage(&mut s, [90.0, 10.0], 90.0, 144),
+        94 => virage_dalles(&mut s, 50.0, 64, true),
+        96 => virage_dalles(&mut s, 70.0, 96, true),
+        97 => virage_dalles(&mut s, 50.0, 96, false),
+        41 => chicane(&mut s, 60.0, -20.0, 68),
+        42 => chicane(&mut s, 60.0, 20.0, 68),
+        164 => chicane(&mut s, 80.0, -20.0, 84),
+        165 => chicane(&mut s, 80.0, 20.0, 84),
         _ => return None,
     }
     Some(s.tris)
@@ -376,7 +391,11 @@ fn virage(s: &mut Solide, o: [f64; 2], r: f64, n: usize) {
 
 /// Balaye la coupe de la route le long d'une suite d'anneaux (point de l'axe, direction latérale).
 fn balayage(s: &mut Solide, anneaux: &[([f64; 2], [f64; 2])]) {
-    let coupe = coupe_route();
+    balayage_coupe(s, anneaux, &coupe_route(), [true, true]);
+}
+
+/// Balayage d'une coupe quelconque (`murs` : un mur vertical au premier et/ou au dernier point de la coupe).
+fn balayage_coupe(s: &mut Solide, anneaux: &[([f64; 2], [f64; 2])], coupe: &[(f64, f64)], murs: [bool; 2]) {
     let pt = |a: &([f64; 2], [f64; 2]), d: f64, h: f64| [a.0[0] + a.1[0] * d, h, a.0[1] + a.1[1] * d];
     let (g, dr) = (coupe[0].0, coupe[coupe.len() - 1].0);
     for w in anneaux.windows(2) {
@@ -391,7 +410,10 @@ fn balayage(s: &mut Solide, anneaux: &[([f64; 2], [f64; 2])]) {
         // dessous
         s.quad(Materiau::Route, pt(a, g, s.bas), pt(a, dr, s.bas), pt(b, dr, s.bas), pt(b, g, s.bas), [0.0, -1.0, 0.0]);
         // murs de part et d'autre
-        for (d, h, signe) in [(g, coupe[0].1, -1.0), (dr, coupe[coupe.len() - 1].1, 1.0)] {
+        for (i, (d, h, signe)) in [(g, coupe[0].1, -1.0), (dr, coupe[coupe.len() - 1].1, 1.0)].into_iter().enumerate() {
+            if !murs[i] {
+                continue;
+            }
             let vers = [a.1[0] * signe, 0.0, a.1[1] * signe];
             s.quad(Materiau::Route, pt(a, d, s.bas), pt(b, d, s.bas), pt(b, d, h), pt(a, d, h), vers);
         }
@@ -406,5 +428,210 @@ fn balayage(s: &mut Solide, anneaux: &[([f64; 2], [f64; 2])]) {
             let (d1, h1) = c[1];
             s.quad(Materiau::Route, pt(an, d0, s.bas), pt(an, d1, s.bas), pt(an, d1, h1), pt(an, d0, h0), t);
         }
+    }
+}
+
+/// Nombre de segments du polygone qui approche la courbe de Bézier d'une chicane (pas régulier en paramètre).
+const CHICANE_POLYGONE: usize = 64;
+/// Longueur des poignées de la courbe de Bézier d'une chicane, le long de z (m), pour 60 comme pour 80 m.
+const CHICANE_POIGNEE: f64 = 30.0;
+
+/// Chicane en S de (0 ; 10) à (`dx` ; 10 - `dz`), construction relevée sur l'origine (41, 42, 164, 165) :
+/// 1. l'axe est une courbe de Bézier cubique aux poignées de 30 m le long de z (tangente le long de z aux deux
+///    bouts, symétrique par rotation de 180 degrés autour du milieu) ;
+/// 2. la courbe est remplacée par le polygone de ses 65 points à pas régulier en paramètre (64 segments) ;
+/// 3. chaque sommet du polygone reçoit une direction : la bissectrice des deux côtés qui s'y joignent (aux deux
+///    bouts, la tangente de la courbe) ;
+/// 4. les `n` + 1 anneaux de la route sont posés à pas régulier en longueur d'arc le long du polygone (sur ses
+///    côtés, pas sur la courbe), et tournés selon l'angle interpolé linéairement entre les directions des deux
+///    sommets du côté où ils tombent.
+/// Écart à l'origine : position des anneaux 0,02 mm, angle 0,0001 degré. Une courbe lissée (Bézier échantillonnée
+/// finement, ou anneaux tournés selon la tangente exacte) laissait 2 à 4 mm d'écart en dents de scie le long de
+/// la route : c'est la marque du polygone de 64 côtés.
+fn chicane(s: &mut Solide, dz: f64, dx: f64, n: usize) {
+    let p = [[0.0, 10.0], [0.0, 10.0 - CHICANE_POIGNEE], [dx, 10.0 - dz + CHICANE_POIGNEE], [dx, 10.0 - dz]];
+    let bezier = |t: f64| -> [f64; 2] {
+        let u = 1.0 - t;
+        let c = [u * u * u, 3.0 * u * u * t, 3.0 * u * t * t, t * t * t];
+        [0, 1].map(|k| (0..4).map(|i| c[i] * p[i][k]).sum())
+    };
+    let m = CHICANE_POLYGONE;
+    let poly: Vec<[f64; 2]> = (0..=m).map(|i| bezier(i as f64 / m as f64)).collect();
+    let unitaire = |a: [f64; 2], b: [f64; 2]| {
+        let v = [b[0] - a[0], b[1] - a[1]];
+        let l = (v[0] * v[0] + v[1] * v[1]).sqrt();
+        [v[0] / l, v[1] / l]
+    };
+    // angle de la direction de chaque sommet (bissectrice ; aux bouts, tangente le long de -z)
+    let angles: Vec<f64> = (0..=m)
+        .map(|i| {
+            let d = if i == 0 || i == m {
+                [0.0, -1.0]
+            } else {
+                let (a, b) = (unitaire(poly[i - 1], poly[i]), unitaire(poly[i], poly[i + 1]));
+                [a[0] + b[0], a[1] + b[1]]
+            };
+            d[1].atan2(d[0])
+        })
+        .collect();
+    let mut cumul = vec![0.0f64; m + 1];
+    for i in 1..=m {
+        let (a, b) = (poly[i - 1], poly[i]);
+        cumul[i] = cumul[i - 1] + ((b[0] - a[0]).powi(2) + (b[1] - a[1]).powi(2)).sqrt();
+    }
+    let total = cumul[m];
+    let anneaux: Vec<([f64; 2], [f64; 2])> = (0..=n)
+        .map(|k| {
+            let cible = total * k as f64 / n as f64;
+            let i = cumul.partition_point(|&c| c < cible).clamp(1, m);
+            let f = ((cible - cumul[i - 1]) / (cumul[i] - cumul[i - 1])).clamp(0.0, 1.0);
+            let (a, b) = (poly[i - 1], poly[i]);
+            let q = [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f];
+            let angle = angles[i - 1] + (angles[i] - angles[i - 1]) * f;
+            let v = [angle.cos(), angle.sin()];
+            (q, [v[1], -v[0]])
+        })
+        .collect();
+    balayage(s, &anneaux);
+}
+
+// ---------------------------------------------------------------------------------------------
+// Virages à dalles (94, 96, 97) : un mur en arc sur un côté, de l'autre côté des dalles de 20 m
+//
+// Relevé sur l'origine (la dalle est refaite au millimètre, le bord seulement approché) :
+// - 94 (R 50, 702 triangles), 96 (R 70, 1038), 97 (R 50, mur à l'intérieur, 1038) : un seul bord (le demi-profil de
+//   la route : sommets à 5,18 / 5,5667 m de l'axe à 0,21 m, 5,683 et 6,45 m à 0,8477 m, 6,0667 m à 0,942 m, 6,5667 m
+//   à 0,21 et -0,0007 m), balayé en anneaux rigides (largeur de chaque anneau exacte au centième de mm) ;
+// - les anneaux tombent sur une grille de 64 (94) ou 96 (96, 97) pas réguliers en longueur d'arc, sauf les pas
+//   2 mod 4 qui manquent (49 et 73 anneaux) ; leur orientation suit l'angle du pas à 0,02 degré près ;
+// - le dessus plat est un seul polygone à 0,21 m : la ligne des sommets à 5,18 m et l'escalier des dalles gardées,
+//   les carrés de 20 m de la grille qui touchent le côté plat du bord, sauf ceux dont le centre est à plus de 10 m du
+//   rayon d'axe de l'autre côté (94 et 97 : (0 ; 0), (0 ; -20), (20 ; -20), (20 ; -40), (40 ; -40) ; 96 : (0 ; 0),
+//   (0 ; -20), (0 ; -40), (20 ; -40), (20 ; -60), (40 ; -60), (60 ; -60)), coupés par le bord ; ses 5 coins d'escalier
+//   sont à 0,21 et 0 m (le dessous est un polygone entre ces coins à 0 m et le pied du bord à -0,0007 m) ;
+// - mais chaque anneau est décalé vers le centre du virage de 0 à 26 mm (94) ou 0 à 39 mm (96, 97), d'un anneau à
+//   l'autre, sans suite simple : ni sagitta d'un polygone (régulier en angle, en paramètre de Bézier ou en longueur,
+//   de 2 à 200 côtés), ni rééchantillonnage d'un chemin. Les décalages de 96 (R 70) et de 97 (R 50) sont les mêmes au
+//   centième de mm, anneau par anneau : ils ne viennent donc pas de la courbe mais de la bande droite de départ, et
+//   ne se recalculent pas à partir de quelques paramètres. Le bord refait est donc posé sur le cercle exact, rentré
+//   d'un décalage constant (`DALLES_DECALAGE_PAR_PAS`), avec les mêmes pas manquants que l'origine.
+
+/// Décalage du bord d'un virage à dalles vers le centre, par pas d'anneau (m) : la meilleure loi simple trouvée.
+/// L'origine décale ses anneaux de 0 à 0,4 mm fois le nombre de pas (26 mm pour 64 pas, 39 mm pour 96), sauf les
+/// deux anneaux de bout, posés juste ; un décalage constant à mi-chemin divise par deux l'écart maximal.
+const DALLES_DECALAGE_PAR_PAS: f64 = 0.000_2;
+
+/// Anneaux d'un quart de cercle de rayon `r` autour de `o`, de 180 à 270 degrés, `n` segments, tous rentrés de
+/// `rentre` vers le centre sauf les deux anneaux de bout. Comme dans l'origine, les pas 2 mod 4 n'ont pas d'anneau
+/// (le bord y est une corde de deux pas, plus rentrée au milieu).
+fn anneaux_arc(o: [f64; 2], r: f64, n: usize, rentre: f64) -> Vec<([f64; 2], [f64; 2])> {
+    (0..=n)
+        .filter(|k| k % 4 != 2)
+        .map(|k| {
+            let a = (180.0 + 90.0 * k as f64 / n as f64).to_radians();
+            let dir = [a.cos(), a.sin()];
+            let re = if k == 0 || k == n { r } else { r - rentre };
+            ([o[0] + re * dir[0], o[1] + re * dir[1]], dir)
+        })
+        .collect()
+}
+
+/// Virage à dalles de rayon d'axe `r` autour de `o` = (r ; 10). `mur_dehors` : le mur en arc est sur le bord extérieur
+/// (rayon r + BORD) et les dalles sont à l'intérieur du cercle (94, 96) ; sinon le mur est sur le bord intérieur
+/// (rayon r - BORD) et les dalles sont à l'extérieur du cercle (97). Les dalles sont les carrés de 20 m de la grille
+/// qui touchent le côté plat du bord, sauf ceux dont le centre est à plus de 10 m du rayon d'axe du côté opposé
+/// (mesuré sur l'origine) ; le dessus plat s'arrête au bas du bord.
+fn virage_dalles(s: &mut Solide, r: f64, n: usize, mur_dehors: bool) {
+    let o = [r, 10.0];
+    let anneaux = anneaux_arc(o, r, n, DALLES_DECALAGE_PAR_PAS * n as f64);
+    let signe = if mur_dehors { 1.0 } else { -1.0 };
+    // coupe du mur : du côté du mur (mur au premier point si intérieur, au dernier si extérieur) vers le plat
+    let profil_mur: Vec<(f64, f64)> = if mur_dehors {
+        PROFIL.to_vec()
+    } else {
+        PROFIL.iter().rev().map(|&(u, h)| (-u, h)).collect()
+    };
+    balayage_coupe(s, &anneaux, &profil_mur, if mur_dehors { [false, true] } else { [true, false] });
+    // sommets du polygone du plat, aux anneaux
+    let plat: Vec<[f64; 2]> = anneaux.iter().map(|(p, d)| [p[0] + d[0] * signe * PLAT, p[1] + d[1] * signe * PLAT]).collect();
+    // demi-plans : (a, b, c) avec a x + b z + c >= 0 côté dessus plat du mur (intérieur si mur dehors, extérieur sinon)
+    let plans: Vec<[f64; 3]> = plat
+        .windows(2)
+        .map(|w| {
+            let (p, q) = (w[0], w[1]);
+            let (mut a, mut b) = (q[1] - p[1], p[0] - q[0]);
+            let l = (a * a + b * b).sqrt();
+            a /= l;
+            b /= l;
+            let mut c = -(a * p[0] + b * p[1]);
+            // orienter vers le centre `o` (intérieur du cercle)
+            if a * o[0] + b * o[1] + c < 0.0 {
+                a = -a;
+                b = -b;
+                c = -c;
+            }
+            [a, b, c]
+        })
+        .collect();
+    let present = |cx: f64, cz: f64| -> bool {
+        // distances au centre : du centre du carré, de son point le plus proche, de son coin le plus loin
+        let d = ((cx - o[0]).powi(2) + (cz - o[1]).powi(2)).sqrt();
+        let proche = ((cx - o[0]).abs() - 10.0).max(0.0).hypot(((cz - o[1]).abs() - 10.0).max(0.0));
+        let loin = ((cx - o[0]).abs() + 10.0).hypot((cz - o[1]).abs() + 10.0);
+        let garde = if mur_dehors { d > r - 10.0 && proche < r + PLAT } else { d < r + 10.0 && loin > r - PLAT };
+        garde && cx - 10.0 >= -10.0 - 1e-9 && cx + 10.0 <= r + 1e-9 && cz + 10.0 <= 10.0 + 1e-9 && cz - 10.0 >= -r - 1e-9
+    };
+    let mut cx = 0.0;
+    while cx + 10.0 <= r + 1e-9 {
+        let mut cz = 0.0;
+        while cz - 10.0 >= -r - 1e-9 {
+            if present(cx, cz) {
+                let carre = vec![[cx - 10.0, cz - 10.0], [cx + 10.0, cz - 10.0], [cx + 10.0, cz + 10.0], [cx - 10.0, cz + 10.0]];
+                let mut morceaux: Vec<Vec<[f64; 2]>> = Vec::new();
+                if mur_dehors {
+                    let mut p = carre.clone();
+                    for pl in &plans {
+                        p = coupe(&p, *pl);
+                    }
+                    morceaux.push(p);
+                } else {
+                    // carré moins le disque : morceaux convexes (dehors du plan i, dedans des plans précédents)
+                    let mut dedans = carre.clone();
+                    for pl in &plans {
+                        let moins = [-pl[0], -pl[1], -pl[2]];
+                        morceaux.push(coupe(&dedans, moins));
+                        dedans = coupe(&dedans, *pl);
+                    }
+                }
+                for p in morceaux.into_iter().filter(|p| p.len() >= 3) {
+                    // murs : arêtes sur un bord de dalle dont la dalle voisine est absente
+                    let mut murs = Vec::new();
+                    for i in 0..p.len() {
+                        let (a, b) = (p[i], p[(i + 1) % p.len()]);
+                        let sur = |v: f64, w: f64| (a[0] - v).abs() < 1e-7 && (b[0] - v).abs() < 1e-7 && w == 0.0;
+                        let surz = |v: f64| (a[1] - v).abs() < 1e-7 && (b[1] - v).abs() < 1e-7;
+                        let voisin = if sur(cx - 10.0, 0.0) {
+                            Some((cx - 20.0, cz))
+                        } else if sur(cx + 10.0, 0.0) {
+                            Some((cx + 20.0, cz))
+                        } else if surz(cz - 10.0) {
+                            Some((cx, cz - 20.0))
+                        } else if surz(cz + 10.0) {
+                            Some((cx, cz + 20.0))
+                        } else {
+                            None
+                        };
+                        if let Some((vx, vz)) = voisin {
+                            if !present(vx, vz) {
+                                murs.push(i);
+                            }
+                        }
+                    }
+                    s.zone(&Zone { poly: p, u: None, murs });
+                }
+            }
+            cz -= 20.0;
+        }
+        cx += 20.0;
     }
 }

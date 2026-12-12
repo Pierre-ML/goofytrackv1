@@ -16,19 +16,33 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 color = Color(0.08, 0.09, 0.12, 1)
 
-[node name="Centre" type="CenterContainer" parent="."]
+[node name="Marge" type="MarginContainer" parent="."]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
+theme_override_constants/margin_top = 24
+theme_override_constants/margin_bottom = 24
 
-[node name="Colonne" type="VBoxContainer" parent="Centre"]
-custom_minimum_size = Vector2(420, 0)
+[node name="Boite" type="VBoxContainer" parent="Marge"]
 layout_mode = 2
-theme_override_constants/separation = 10
+theme_override_constants/separation = 12
 
-[node name="Titre" type="Label" parent="Centre/Colonne"]
+[node name="Titre" type="Label" parent="Marge/Boite"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 36
 text = "GoofyTrack"
 horizontal_alignment = 1
+
+[node name="Defilement" type="ScrollContainer" parent="Marge/Boite"]
+custom_minimum_size = Vector2(460, 0)
+layout_mode = 2
+size_flags_horizontal = 4
+size_flags_vertical = 3
+follow_focus = true
+horizontal_scroll_mode = 0
+
+[node name="Colonne" type="VBoxContainer" parent="Marge/Boite/Defilement"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 10

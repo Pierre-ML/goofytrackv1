@@ -42,12 +42,12 @@ impl Sol {
 
     /// Prisme : polygone simple (x, y) dans le sens trigonométrique, extrudé de `z0` à `z1`. `mat` donne le
     /// matériau de la face latérale portée par l'arête (p, q) ; les deux bouts prennent `bouts`.
-    pub fn prisme_z(&mut self, poly: &[[f64; 2]], z0: f64, z1: f64, mat: impl Fn([f64; 2], [f64; 2]) -> Materiau, bouts: Materiau) {
+    pub fn prisme_z(&mut self, poly: &[[f64; 2]], z0: f64, z1: f64, mat: impl Fn([f64; 2], [f64; 2]) -> Materiau, bouts: Option<Materiau>) {
         let poly = &sans_doublons(poly);
-        for (i, j, k) in oreilles(poly) {
+        for (i, j, k) in oreilles(poly).into_iter().filter(|_| bouts.is_some()) {
             for (z, vers) in [(z1, 1.0), (z0, -1.0)] {
                 let f = |q: [f64; 2]| [q[0], q[1], z];
-                self.tri(bouts, f(poly[i]), f(poly[j]), f(poly[k]), [0.0, 0.0, vers]);
+                self.tri(bouts.unwrap(), f(poly[i]), f(poly[j]), f(poly[k]), [0.0, 0.0, vers]);
             }
         }
         for i in 0..poly.len() {
@@ -64,7 +64,7 @@ impl Sol {
     /// Dalle droite : rectangle `x0..x1` x `y0..y1`, extrudé de `z0` à `z1`.
     pub fn boite(&mut self, x: (f64, f64), y: (f64, f64), z: (f64, f64), m: Materiau) {
         let poly = [[x.0, y.0], [x.1, y.0], [x.1, y.1], [x.0, y.1]];
-        self.prisme_z(&poly, z.0, z.1, |_, _| m, m);
+        self.prisme_z(&poly, z.0, z.1, |_, _| m, None);
     }
 }
 

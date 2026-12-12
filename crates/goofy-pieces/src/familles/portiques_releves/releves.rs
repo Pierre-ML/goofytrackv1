@@ -1,4 +1,4 @@
-//! F6, routes relevées (159 active ; 166 et 167 prêtes mais hors `ids` : 4 à 5 cellules de silhouette à 0,2 mm du bord, voir le compte rendu) : la route de 13,1 m à murs, inclinée en travers. L'inclinaison
+//! F6, routes relevées (159, 166, 167) : la route de 13,1 m à murs, inclinée en travers. L'inclinaison
 //! est une rotation de la section autour de l'axe de la route, avec une hauteur multipliée par `kappa`
 //! (la section est d'abord écrasée en hauteur, puis tournée) ; sur 166 et 167 l'angle croît de 0 à
 //! 26,565 degrés sur 60 m (loi mesurée rangée par rangée, symétrique autour du milieu), `kappa` baissant
@@ -9,9 +9,11 @@ use super::{BAS, BORD, DESSUS, PROFIL_BORD};
 use crate::{Materiau, Triangle};
 
 /// Hauteur du centre de la route au-dessus du sol de la grille (m).
-const NIVEAU: f64 = 5.0;
+pub(super) const NIVEAU: f64 = 5.0;
 /// Pas des colonnes sur le dessus plat (m).
 const PAS_COLONNE: f64 = 0.6477;
+/// Nombre de colonnes (arêtes) du dessous.
+const FOND: usize = 4;
 /// Angle de roulis de 166 aux rangées z = 10 - k (une rangée par mètre), k de 0 à 30 ; la seconde moitié se
 /// déduit par symétrie autour du milieu (z = -20) : angle(k) = ANGLE_FIN - angle(60 - k).
 const ANGLES_166: [f64; 31] = [
@@ -20,9 +22,9 @@ const ANGLES_166: [f64; 31] = [
     0.231_824_5,
 ];
 /// Angle final (arctangente de 1/2).
-const ANGLE_FIN: f64 = 0.463_647_609;
+pub(super) const ANGLE_FIN: f64 = 0.463_647_609;
 /// Facteur de hauteur au bout de 166 (cosinus de l'angle final).
-const KAPPA_FIN: f64 = 0.894_427_191;
+pub(super) const KAPPA_FIN: f64 = 0.894_427_191;
 
 pub fn nom(id: u32) -> Option<&'static str> {
     Some(match id {
@@ -38,10 +40,10 @@ pub fn nom(id: u32) -> Option<&'static str> {
 fn anneau(saillie: f64) -> Vec<[f64; 2]> {
     let bord = BORD - 1.0;
     let n = (bord / PAS_COLONNE).floor() as i32;
-    // dessous, découpé comme le dessus (des triangles courts : un rayon qui rase le bord ne porte pas loin)
+    // dessous : 4 colonnes de demi-largeur BORD / 2 (relevé sur l origine)
     let mut p = vec![[-BORD, BAS]];
-    for k in -n..=n {
-        p.push([k as f64 * PAS_COLONNE, BAS]);
+    for k in -1..=1 {
+        p.push([k as f64 * BORD / 2.0, BAS]);
     }
     p.push([BORD + saillie, BAS]);
     for &(x, y) in PROFIL_BORD.iter().rev() {
@@ -85,10 +87,11 @@ const DIAGONALES_MURS: [[bool; 11]; 4] = [
 /// rangée amont au sommet `e + 1` de la rangée aval. Relevé sur l'origine : sur le dessus plat une parité
 /// de bande, avec les trois dernières colonnes inversées et la première (à gauche) décalée.
 fn diagonale_directe(bande: usize, e: usize, colonnes: usize) -> bool {
-    if e < colonnes {
-        return true; // dessous
+    let fond = FOND;
+    if e < fond {
+        return e < 1; // dessous : la première colonne à gauche, relevé sur l origine
     }
-    let e = e - colonnes + 1; // numérotation des relevés : 0 dessous, 1 chute, 2 à 5 mur, 6 à 23 dessus
+    let e = e - fond + 1; // numérotation des relevés : 0 dessous, 1 chute, 2 à 5 mur, 6 à 23 dessus
 
     let (pair, r) = (bande % 2 == 0, bande % 4);
     if e >= 6 && e < 6 + colonnes {
@@ -108,11 +111,11 @@ fn diagonale_directe(bande: usize, e: usize, colonnes: usize) -> bool {
 }
 
 /// Solide balayé entre les rangées (z décroissant), fermé par deux bouts.
-fn balayage(s: &mut Sol, rangees: &[Rangee], saillie: f64) {
+fn balayage(s: &mut Sol, rangees: &[Rangee], saillie: f64, bouts: bool) {
     let a = anneau(saillie);
     let sections: Vec<Vec<[f64; 3]>> = rangees.iter().map(|&r| section(&a, r)).collect();
     let n = a.len();
-    let colonnes = (n - 10) / 2;
+    let colonnes = n - 10 - FOND;
     for (bande, w) in sections.windows(2).enumerate() {
         for j in 0..n {
             let k = (j + 1) % n;
@@ -130,13 +133,20 @@ fn balayage(s: &mut Sol, rangees: &[Rangee], saillie: f64) {
             }
         }
     }
-    // bouts : le polygone de la section vu de face (x, y)
+    // bouts (relevé sur l origine) : la dalle mince du corps de la route sur toute la largeur, plus les deux
+    // murs ; l intérieur de chaque mur sous la dalle n existe pas
+    let _ = bouts;
+    let dalle: Vec<usize> = (0..=FOND).chain([FOND + 1, FOND + 5, FOND + 6, n - 6, n - 5, n - 1]).collect();
+    let mur_droit: Vec<usize> = (FOND + 1..=FOND + 5).collect();
+    let mur_gauche: Vec<usize> = (n - 5..n).collect();
     for (idx, vers) in [(0usize, [0.0, 0.0, 1.0]), (sections.len() - 1, [0.0, 0.0, -1.0])] {
-        let poly: Vec<[f64; 2]> = sections[idx].iter().map(|p| [p[0], p[1]]).collect();
-        for (i, j, k) in oreilles(&poly) {
+        for forme in [&dalle, &mur_droit, &mur_gauche] {
+            let poly: Vec<[f64; 2]> = forme.iter().map(|&q| [sections[idx][q][0], sections[idx][q][1]]).collect();
             let z = sections[idx][0][2];
-            let f = |q: [f64; 2]| [q[0], q[1], z];
-            s.tri(Materiau::Route, f(poly[i]), f(poly[j]), f(poly[k]), vers);
+            for (i, j, k) in oreilles(&poly) {
+                let f = |q: [f64; 2]| [q[0], q[1], z];
+                s.tri(Materiau::Route, f(poly[i]), f(poly[j]), f(poly[k]), vers);
+            }
         }
     }
 }
@@ -146,7 +156,7 @@ pub fn solide(id: u32) -> Option<Vec<(Materiau, Triangle)>> {
     match id {
         159 => {
             let r = |z| Rangee { z, angle: -0.463_619_8, kappa: 0.894_419 };
-            balayage(&mut s, &[r(10.0), r(-10.0)], 0.0);
+            balayage(&mut s, &[r(10.0), r(-10.0)], 0.0, true);
         }
         166 | 167 => {
             let rangees: Vec<Rangee> = (0..=60)
@@ -155,7 +165,7 @@ pub fn solide(id: u32) -> Option<Vec<(Materiau, Triangle)>> {
                     Rangee { z: 10.0 - k as f64, angle, kappa: 1.0 - k as f64 / 60.0 * (1.0 - KAPPA_FIN) }
                 })
                 .collect();
-            balayage(&mut s, &rangees, 0.0);
+            balayage(&mut s, &rangees, 0.0, false);
             if id == 167 {
                 // 167 est le symétrique exact de 166 (x devient -x, le sens des triangles s'inverse)
                 for (_, t) in s.tris.iter_mut() {

@@ -110,7 +110,7 @@ impl Sortie {
 
 impl Pente {
     /// Abscisses des cassures de la coupe en x.
-    fn coupes(&self) -> Vec<f64> {
+    pub fn coupes(&self) -> Vec<f64> {
         let mut xs = vec![self.x0];
         if self.mur_g {
             xs.extend(MUR[1..].iter().map(|&(d, _)| self.x0 + d));
@@ -124,7 +124,7 @@ impl Pente {
     }
 
     /// Surélévation du dessus en x.
-    fn mur(&self, x: f64) -> f64 {
+    pub fn mur(&self, x: f64) -> f64 {
         let g = if self.mur_g { mur(x - self.x0) } else { 0.0 };
         let d = if self.mur_d { mur(self.x1 - x) } else { 0.0 };
         g.max(d)

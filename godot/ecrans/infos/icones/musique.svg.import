@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://btfdevtb0byft"
-path="res://.godot/imported/helmet.svg-84cbd0685a3617895407f44344c4107b.ctex"
+uid="uid://bhpfy5flyuq06"
+path="res://.godot/imported/musique.svg-b364f398a943f84b3254dea0ea020557.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://ecrans/infos/icones/helmet.svg"
-dest_files=["res://.godot/imported/helmet.svg-84cbd0685a3617895407f44344c4107b.ctex"]
+source_file="res://ecrans/infos/icones/musique.svg"
+dest_files=["res://.godot/imported/musique.svg-b364f398a943f84b3254dea0ea020557.ctex"]
 
 [params]
 

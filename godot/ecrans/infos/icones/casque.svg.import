@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://vhffx02oma3u"
-path="res://.godot/imported/music_on.svg-945ee0fe434f8cfe03276a7e118ee014.ctex"
+uid="uid://cmgtru1sy7crx"
+path="res://.godot/imported/casque.svg-691891b49c0e692eff624d10f9789ef5.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://ecrans/infos/icones/music_on.svg"
-dest_files=["res://.godot/imported/music_on.svg-945ee0fe434f8cfe03276a7e118ee014.ctex"]
+source_file="res://ecrans/infos/icones/casque.svg"
+dest_files=["res://.godot/imported/casque.svg-691891b49c0e692eff624d10f9789ef5.ctex"]
 
 [params]
 

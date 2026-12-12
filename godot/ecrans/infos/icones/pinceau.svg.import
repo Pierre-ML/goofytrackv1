@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://blc8kadg58hh8"
-path="res://.godot/imported/paint.svg-b6672621aabe79f6ddaf32555107f27a.ctex"
+uid="uid://cjuuykb1fxrve"
+path="res://.godot/imported/pinceau.svg-1779ffd5c0ee3dee960fabea248f0a27.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://ecrans/infos/icones/paint.svg"
-dest_files=["res://.godot/imported/paint.svg-b6672621aabe79f6ddaf32555107f27a.ctex"]
+source_file="res://ecrans/infos/icones/pinceau.svg"
+dest_files=["res://.godot/imported/pinceau.svg-1779ffd5c0ee3dee960fabea248f0a27.ctex"]
 
 [params]
 

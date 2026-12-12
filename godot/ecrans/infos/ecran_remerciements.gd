@@ -4,10 +4,10 @@ extends Control
 ## Ouvert par : Ecrans.ouvrir("res://ecrans/infos/remerciements.tscn"). Échap / B / la croix ferment.
 
 const PERSONNES := [
-	["Julio", "REMERC_ROLE_DEV", "helmet"],
-	["Shyn", "REMERC_ROLE_DEV", "helmet"],
-	["Teknah", "REMERC_ROLE_COMPO", "music_on"],
-	["Wakuri", "REMERC_ROLE_UX", "paint"],
+	["Julio", "REMERC_ROLE_DEV", "casque"],
+	["Shyn", "REMERC_ROLE_DEV", "casque"],
+	["Teknah", "REMERC_ROLE_COMPO", "musique"],
+	["Wakuri", "REMERC_ROLE_UX", "pinceau"],
 ]
 
 var _fermer: BoutonGoofy
